@@ -163,34 +163,8 @@
     "› %@" : {
 
     },
-    "\"Add audio fade in and out in Studio\"" : {
-
-    },
-    "\"Add border frame to photo in Studio\"" : {
-
-    },
-    "\"Add diagonal proof watermark in Studio\"" : {
-
-    },
-    "\"Add PDF cover page in Studio\"" : {
-
-    },
-    "\"Add PDF header and footer in Studio\"" : {
-
-    },
-    "\"Add PDF page numbers in Studio\"" : {
-
-    },
-    "\"Add PDF watermark or page numbers in Studio\"" : {
-
-    },
-    "\"Add text overlay on video in Studio\"" : {
-
-    },
-    "\"Add video fade in and out in Studio\"" : {
-
-    },
     "\"Analyze audio BPM and beat grid in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -206,10 +180,8 @@
         }
       }
     },
-    "\"Analyze audio loudness and spectrum in Studio\"" : {
-
-    },
     "\"Analyze audio spectrogram in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -274,6 +246,7 @@
       }
     },
     "\"Analyze body pose in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -337,19 +310,8 @@
         }
       }
     },
-    "\"Analyze contract PDF in Studio\"" : {
-
-    },
-    "\"Analyze data file in Studio\"" : {
-
-    },
-    "\"Analyze document metrics in Studio\"" : {
-
-    },
-    "\"Analyze document sentiment in Studio\"" : {
-
-    },
     "\"Analyze photo body pose in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -413,10 +375,8 @@
         }
       }
     },
-    "\"Analyze photo quality with Vision in Studio\"" : {
-
-    },
     "\"Analyze video body pose in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -481,6 +441,7 @@
       }
     },
     "\"Analyze video hook and pacing in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -495,9 +456,6 @@
           }
         }
       }
-    },
-    "\"Anonymize and optimize photo in Studio\"" : {
-
     },
     "\"Apply 3D color LUT in Studio\"" : {
       "extractionState" : "manual",
@@ -564,13 +522,8 @@
         }
       }
     },
-    "\"Apply artistic effect to image in Studio\"" : {
-
-    },
-    "\"Apply black and white filter to video in Studio\"" : {
-
-    },
     "\"Apply cinematic depth bokeh in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -634,31 +587,8 @@
         }
       }
     },
-    "\"Apply duotone filter in Studio\"" : {
-
-    },
-    "\"Apply selective color pop in Studio\"" : {
-
-    },
-    "\"Apply sepia filter in Studio\"" : {
-
-    },
-    "\"Apply studio lighting backdrop in Studio\"" : {
-
-    },
-    "\"Apply tilt-shift effect in Studio\"" : {
-
-    },
-    "\"Apply vintage film look in Studio\"" : {
-
-    },
-    "\"Apply vivid color filter in Studio\"" : {
-
-    },
-    "\"Apply warm tone filter in Studio\"" : {
-
-    },
     "\"Archive email as PDF in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -722,10 +652,8 @@
         }
       }
     },
-    "\"Audit document risks with Studio\"" : {
-
-    },
     "\"Audit String Catalog in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -789,10 +717,8 @@
         }
       }
     },
-    "\"Audit UI design screenshot in Studio\"" : {
-
-    },
     "\"Audit WCAG color contrast in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -809,6 +735,7 @@
       }
     },
     "\"Audit X.509 certificate in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -872,22 +799,8 @@
         }
       }
     },
-    "\"Auto-level and enhance photos with Studio\"" : {
-
-    },
-    "\"Auto-trim image margins in Studio\"" : {
-
-    },
-    "\"Batch rename files in Studio\"" : {
-
-    },
-    "\"Blur faces in photo with Studio\"" : {
-
-    },
-    "\"Blur photo background in Studio\"" : {
-
-    },
     "\"Build Excel XLSX workbook in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -952,6 +865,7 @@
       }
     },
     "\"Build PowerPoint PPTX deck in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1016,6 +930,7 @@
       }
     },
     "\"Build RSS podcast feed in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1080,6 +995,7 @@
       }
     },
     "\"Build semantic document atlas in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1095,16 +1011,8 @@
         }
       }
     },
-    "\"Burn subtitles and compress video in Studio\"" : {
-
-    },
-    "\"Burn subtitles into video with Studio\"" : {
-
-    },
-    "\"Capture video frame at 5 seconds in Studio\"" : {
-
-    },
     "\"Chain follow-up in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1168,82 +1076,8 @@
         }
       }
     },
-    "\"Change audio speed in Studio\"" : {
-
-    },
-    "\"Change video speed with MyConverter\"" : {
-
-    },
-    "\"Classify audio sounds with Studio\"" : {
-
-    },
-    "\"Clean audio and create waveform video in Studio\"" : {
-
-    },
-    "\"Clean subtitle transcript in Studio\"" : {
-
-    },
-    "\"Combine photos into a PDF with MyConverter\"" : {
-
-    },
-    "\"Combine these photos into a PDF with MyConverter\"" : {
-
-    },
-    "\"Combine this video and audio in Studio\"" : {
-
-    },
-    "\"Compare documents with Studio AI\"" : {
-
-    },
-    "\"Compare text documents in Studio\"" : {
-
-    },
-    "\"Compare two media files with MyConverter\"" : {
-
-    },
-    "\"Compress PDFs in Studio\"" : {
-
-    },
-    "\"Compress this PDF\"" : {
-
-    },
-    "\"Compress video under %@ MB with MyConverter\"" : {
-
-    },
-    "\"Compress video under %lld MB with MyConverter\"" : {
-
-    },
-    "\"Compress video under 8 MB with MyConverter\"" : {
-
-    },
-    "\"Compress video under 10 MB with MyConverter\"" : {
-
-    },
-    "\"Compress videos under 10 MB with MyConverter\"" : {
-
-    },
-    "\"Convert audio to %@ with MyConverter\"" : {
-
-    },
-    "\"Convert audio to FLAC with MyConverter\"" : {
-
-    },
-    "\"Convert audio to M4A with MyConverter\"" : {
-
-    },
-    "\"Convert audio to MP3 with MyConverter\"" : {
-
-    },
-    "\"Convert audio to Opus with MyConverter\"" : {
-
-    },
-    "\"Convert audio to WAV with MyConverter\"" : {
-
-    },
-    "\"Convert audio with MyConverter\"" : {
-
-    },
     "\"Convert bibliography to CSV in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1308,6 +1142,7 @@
       }
     },
     "\"Convert certificate format in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1372,6 +1207,7 @@
       }
     },
     "\"Convert certificate to DER in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1436,6 +1272,7 @@
       }
     },
     "\"Convert certificate to PEM in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1500,6 +1337,7 @@
       }
     },
     "\"Convert config to JSON in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1564,6 +1402,7 @@
       }
     },
     "\"Convert config to TOML in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1628,6 +1467,7 @@
       }
     },
     "\"Convert config to YAML in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1691,16 +1531,8 @@
         }
       }
     },
-    "\"Convert CSV or JSON in Studio\"" : {
-
-    },
-    "\"Convert CSV to JSON in Studio\"" : {
-
-    },
-    "\"Convert document to structured Markdown in Studio\"" : {
-
-    },
     "\"Convert Excel XLSX to CSV in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1765,6 +1597,7 @@
       }
     },
     "\"Convert Excel XLSX to JSON in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1828,28 +1661,8 @@
         }
       }
     },
-    "\"Convert image to HEIC with MyConverter\"" : {
-
-    },
-    "\"Convert image to PNG with MyConverter\"" : {
-
-    },
-    "\"Convert images to %@ with MyConverter\"" : {
-
-    },
-    "\"Convert images to AVIF with MyConverter\"" : {
-
-    },
-    "\"Convert images to JPEG with MyConverter\"" : {
-
-    },
-    "\"Convert images to WebP with MyConverter\"" : {
-
-    },
-    "\"Convert JSON to CSV in Studio\"" : {
-
-    },
     "\"Convert LaTeX to Markdown in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1914,6 +1727,7 @@
       }
     },
     "\"Convert LaTeX to PDF in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1977,10 +1791,8 @@
         }
       }
     },
-    "\"Convert Markdown to HTML in Studio\"" : {
-
-    },
     "\"Convert MIDI to MusicXML in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2044,10 +1856,8 @@
         }
       }
     },
-    "\"Convert mixed media batch with MyConverter\"" : {
-
-    },
     "\"Convert OPML to Markdown in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2112,6 +1922,7 @@
       }
     },
     "\"Convert OPML to PPTX in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2175,16 +1986,8 @@
         }
       }
     },
-    "\"Convert PDF pages to JPEG in Studio\"" : {
-
-    },
-    "\"Convert PDF pages to PNG images\"" : {
-
-    },
-    "\"Convert PDF to Dark Mode in Studio\"" : {
-
-    },
     "\"Convert PDF to Word DOCX in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2248,10 +2051,8 @@
         }
       }
     },
-    "\"Convert photo to black and white in Studio\"" : {
-
-    },
     "\"Convert plist to JSON in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2316,6 +2117,7 @@
       }
     },
     "\"Convert PPTX to PDF in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2380,6 +2182,7 @@
       }
     },
     "\"Convert RSS feed to Markdown in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2444,6 +2247,7 @@
       }
     },
     "\"Convert RSS to JSON Feed in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2508,6 +2312,7 @@
       }
     },
     "\"Convert structured config in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2572,6 +2377,7 @@
       }
     },
     "\"Convert to Word DOCX in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2635,16 +2441,8 @@
         }
       }
     },
-    "\"Convert video to 30fps MP4 in Studio\"" : {
-
-    },
-    "\"Convert video to MP4 with MyConverter\"" : {
-
-    },
-    "\"Convert video to WebM with MyConverter\"" : {
-
-    },
     "\"Convert Word DOCX to Markdown in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2709,6 +2507,7 @@
       }
     },
     "\"Convert Word DOCX to PDF in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2772,10 +2571,8 @@
         }
       }
     },
-    "\"Create 2-up handout PDF in Studio\"" : {
-
-    },
     "\"Create 2.5D depth-parallax video in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2905,6 +2702,7 @@
       }
     },
     "\"Create 3D parallax card from photo in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2921,6 +2719,7 @@
       }
     },
     "\"Create 3D parallax card in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3001,13 +2800,8 @@
         }
       }
     },
-    "\"Create 4-up handout PDF in Studio\"" : {
-
-    },
-    "\"Create a photo slideshow video in Studio\"" : {
-
-    },
     "\"Create action chrono-sequence in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3170,13 +2964,8 @@
         }
       }
     },
-    "\"Create animated GIF from images in Studio\"" : {
-
-    },
-    "\"Create animated GIF with MyConverter\"" : {
-
-    },
     "\"Create Anki flashcard deck in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3240,10 +3029,8 @@
         }
       }
     },
-    "\"Create app icon set in Studio\"" : {
-
-    },
     "\"Create Apple Wallet pass in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3306,15 +3093,6 @@
           }
         }
       }
-    },
-    "\"Create artwork with Image Playground in Studio\"" : {
-
-    },
-    "\"Create audio summary of PDF in Studio\"" : {
-
-    },
-    "\"Create audiogram quote video in Studio\"" : {
-
     },
     "\"Create beat-synced visualizer video in Studio\"" : {
       "extractionState" : "manual",
@@ -3381,10 +3159,8 @@
         }
       }
     },
-    "\"Create before and after comparison in Studio\"" : {
-
-    },
     "\"Create before and after wipe video in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3448,13 +3224,8 @@
         }
       }
     },
-    "\"Create bilingual subtitles in Studio\"" : {
-
-    },
-    "\"Create Boomerang video in Studio\"" : {
-
-    },
     "\"Create brand color system in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3511,18 +3282,6 @@
           }
         }
       }
-    },
-    "\"Create certificate PDF in Studio\"" : {
-
-    },
-    "\"Create checklist from PDF in Studio\"" : {
-
-    },
-    "\"Create checklist PDF with Studio\"" : {
-
-    },
-    "\"Create circular avatar PNG in Studio\"" : {
-
     },
     "\"Create code architecture blueprint in Studio\"" : {
       "extractionState" : "manual",
@@ -3589,9 +3348,6 @@
         }
       }
     },
-    "\"Create comparison matrix in Studio\"" : {
-
-    },
     "\"Create contact card in Studio\"" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3657,10 +3413,8 @@
         }
       }
     },
-    "\"Create data chart in Studio\"" : {
-
-    },
     "\"Create decision matrix in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3677,6 +3431,7 @@
       }
     },
     "\"Create depth-layered cover poster in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3735,6 +3490,7 @@
       }
     },
     "\"Create dynamic Light Dark wallpaper in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3799,6 +3555,7 @@
       }
     },
     "\"Create dynamic wallpaper in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3863,6 +3620,7 @@
       }
     },
     "\"Create Excel workbook in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3926,13 +3684,8 @@
         }
       }
     },
-    "\"Create flashcards PDF in Studio\"" : {
-
-    },
-    "\"Create flashcards PDF with Studio\"" : {
-
-    },
     "\"Create font type specimen in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4061,13 +3814,8 @@
         }
       }
     },
-    "\"Create ID photo sheet in Studio\"" : {
-
-    },
-    "\"Create Instagram carousel in Studio\"" : {
-
-    },
     "\"Create interactive beat grid in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4083,10 +3831,8 @@
         }
       }
     },
-    "\"Create interactive data dashboard in Studio\"" : {
-
-    },
     "\"Create interactive executive briefing in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4210,6 +3956,7 @@
       }
     },
     "\"Create interactive study sheet in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4290,16 +4037,8 @@
         }
       }
     },
-    "\"Create interactive video storyboard in Studio\"" : {
-
-    },
-    "\"Create invoice PDF in Studio\"" : {
-
-    },
-    "\"Create iPhone ringtone in Studio\"" : {
-
-    },
     "\"Create Jupyter EDA notebook in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4446,6 +4185,7 @@
       }
     },
     "\"Create light-trails photo in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4509,9 +4249,6 @@
         }
       }
     },
-    "\"Create line chart in Studio\"" : {
-
-    },
     "\"Create Liquid Glass app icon kit in Studio\"" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4530,6 +4267,7 @@
       }
     },
     "\"Create long-exposure photo in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4594,6 +4332,7 @@
       }
     },
     "\"Create meeting action hub in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4609,22 +4348,8 @@
         }
       }
     },
-    "\"Create meeting minutes in Studio\"" : {
-
-    },
-    "\"Create meeting notes with Studio\"" : {
-
-    },
-    "\"Create mind map from PDF in Studio\"" : {
-
-    },
-    "\"Create mind map with Studio\"" : {
-
-    },
-    "\"Create multi-link QR card in Studio\"" : {
-
-    },
     "\"Create Nightcore remix in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4689,6 +4414,7 @@
       }
     },
     "\"Create OPML mind map in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4752,10 +4478,8 @@
         }
       }
     },
-    "\"Create pencil sketch in Studio\"" : {
-
-    },
     "\"Create pet sticker PNG in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4819,22 +4543,8 @@
         }
       }
     },
-    "\"Create photo contact sheet PDF in Studio\"" : {
-
-    },
-    "\"Create photo slideshow with music in Studio\"" : {
-
-    },
-    "\"Create Picture-in-Picture video in Studio\"" : {
-
-    },
-    "\"Create pie chart in Studio\"" : {
-
-    },
-    "\"Create pixel art in Studio\"" : {
-
-    },
     "\"Create podcast show notes in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4892,13 +4602,8 @@
         }
       }
     },
-    "\"Create Polaroid frame in Studio\"" : {
-
-    },
-    "\"Create poster card in Studio\"" : {
-
-    },
     "\"Create product studio packshot in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4956,25 +4661,8 @@
         }
       }
     },
-    "\"Create quote card in Studio\"" : {
-
-    },
-    "\"Create resume PDF in Studio\"" : {
-
-    },
-    "\"Create roadmap infographic in Studio\"" : {
-
-    },
-    "\"Create screenshot mockup in Studio\"" : {
-
-    },
-    "\"Create slide deck in Studio\"" : {
-
-    },
-    "\"Create slide deck with Studio\"" : {
-
-    },
     "\"Create Slowed and Reverb audio in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5038,13 +4726,8 @@
         }
       }
     },
-    "\"Create social carousel from PDF in Studio\"" : {
-
-    },
-    "\"Create social carousel with Studio\"" : {
-
-    },
     "\"Create social media crop pack in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5108,22 +4791,8 @@
         }
       }
     },
-    "\"Create split-screen video in Studio\"" : {
-
-    },
-    "\"Create sticker PNG in Studio\"" : {
-
-    },
-    "\"Create study guide from audio in Studio\"" : {
-
-    },
-    "\"Create study notes from video in Studio\"" : {
-
-    },
-    "\"Create study notes in Studio\"" : {
-
-    },
     "\"Create synced lyric video in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5187,10 +4856,8 @@
         }
       }
     },
-    "\"Create timeline infographic in Studio\"" : {
-
-    },
     "\"Create travel photo journal in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5313,19 +4980,8 @@
         }
       }
     },
-    "\"Create video storyboard in Studio\"" : {
-
-    },
-    "\"Create waveform video in Studio\"" : {
-
-    },
-    "\"Create weekly planner PDF in Studio\"" : {
-
-    },
-    "\"Create Wi-Fi QR card in Studio\"" : {
-
-    },
     "\"Create widescreen lyric video in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5389,19 +5045,8 @@
         }
       }
     },
-    "\"Create YouTube thumbnail in Studio\"" : {
-
-    },
-    "\"Create ZIP archive in Studio\"" : {
-
-    },
-    "\"Crop video to %@ in Studio\"" : {
-
-    },
-    "\"Crop video to 9:16 in Studio\"" : {
-
-    },
     "\"Cross-match audio with ShazamKit in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5418,6 +5063,7 @@
       }
     },
     "\"Decode binary plist in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5499,6 +5145,7 @@
       }
     },
     "\"Design SQL ER schema in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5514,10 +5161,8 @@
         }
       }
     },
-    "\"Detect video scenes with Studio\"" : {
-
-    },
     "\"Develop Camera RAW photo in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5582,6 +5227,7 @@
       }
     },
     "\"Develop monochrome RAW in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5646,6 +5292,7 @@
       }
     },
     "\"Develop warm filmic RAW in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5709,10 +5356,8 @@
         }
       }
     },
-    "\"Diarize speech in Studio\"" : {
-
-    },
     "\"Draft share email from file in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5777,6 +5422,7 @@
       }
     },
     "\"Embed invisible watermark seal in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5841,6 +5487,7 @@
       }
     },
     "\"Encode binary plist in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5904,10 +5551,8 @@
         }
       }
     },
-    "\"Encode image as Base64 in Studio\"" : {
-
-    },
     "\"Encrypt file in AES-256 vault\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5972,6 +5617,7 @@
       }
     },
     "\"Enhance clean document scan in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6035,10 +5681,8 @@
         }
       }
     },
-    "\"Enhance voice clarity in Studio\"" : {
-
-    },
     "\"Explain Mermaid diagram in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6103,6 +5747,7 @@
       }
     },
     "\"Explore SQLite database in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6167,6 +5812,7 @@
       }
     },
     "\"Export APA bibliography in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6231,6 +5877,7 @@
       }
     },
     "\"Export ChordPro PDF songbook in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6295,6 +5942,7 @@
       }
     },
     "\"Export HAR to cURL in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6359,6 +6007,7 @@
       }
     },
     "\"Export Jupyter notebook to Markdown\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6423,6 +6072,7 @@
       }
     },
     "\"Export Jupyter notebook to PDF\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6487,6 +6137,7 @@
       }
     },
     "\"Export Jupyter notebook to Python script\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6551,6 +6202,7 @@
       }
     },
     "\"Export SQLite database to JSON in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6615,6 +6267,7 @@
       }
     },
     "\"Export SQLite table to CSV in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6679,6 +6332,7 @@
       }
     },
     "\"Export SQLite to Excel XLSX in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6743,6 +6397,7 @@
       }
     },
     "\"Export String Catalog audit CSV in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6807,6 +6462,7 @@
       }
     },
     "\"Export synced LRC lyrics in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6871,6 +6527,7 @@
       }
     },
     "\"Extract %lld-color Adobe Swatch palette in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7000,6 +6657,7 @@
       }
     },
     "\"Extract Adobe Swatch palette in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7063,16 +6721,8 @@
         }
       }
     },
-    "\"Extract AI video highlight with Studio\"" : {
-
-    },
-    "\"Extract animated image frames in Studio\"" : {
-
-    },
-    "\"Extract best video thumbnail with MyConverter\"" : {
-
-    },
     "\"Extract BibTeX citations in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7136,16 +6786,8 @@
         }
       }
     },
-    "\"Extract calendar event in Studio\"" : {
-
-    },
-    "\"Extract calendar event with Studio\"" : {
-
-    },
-    "\"Extract color palette in Studio\"" : {
-
-    },
     "\"Extract email attachments in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7209,25 +6851,8 @@
         }
       }
     },
-    "\"Extract expense ledger CSV with Studio\"" : {
-
-    },
-    "\"Extract M4A audio with MyConverter\"" : {
-
-    },
-    "\"Extract MP3 audio from videos in Studio\"" : {
-
-    },
-    "\"Extract MP3 audio with MyConverter\"" : {
-
-    },
-    "\"Extract PDF pages in Studio\"" : {
-
-    },
-    "\"Extract PDF table to CSV in Studio\"" : {
-
-    },
     "\"Extract PPTX speaker notes in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7292,6 +6917,7 @@
       }
     },
     "\"Extract smart receipt splitter in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7307,34 +6933,8 @@
         }
       }
     },
-    "\"Extract sound event highlight clip in Studio\"" : {
-
-    },
-    "\"Extract structured JSON data with Studio\"" : {
-
-    },
-    "\"Extract table to CSV with Studio\"" : {
-
-    },
-    "\"Extract table with Table Forge in Studio\"" : {
-
-    },
-    "\"Extract text from this image with MyConverter\"" : {
-
-    },
-    "\"Extract this ZIP archive in Studio\"" : {
-
-    },
-    "\"Extract topics and tags in Studio\"" : {
-
-    },
-    "\"Extract transparent signature with Studio\"" : {
-
-    },
-    "\"Extract video frames in Studio\"" : {
-
-    },
     "\"Extract video highlights in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7350,13 +6950,8 @@
         }
       }
     },
-    "\"Extract WAV audio with MyConverter\"" : {
-
-    },
-    "\"Find duplicate photos in Studio\"" : {
-
-    },
     "\"Fingerprint audio with ShazamKit in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7372,22 +6967,8 @@
         }
       }
     },
-    "\"Fit image to %@ in Studio\"" : {
-
-    },
-    "\"Fit image to 9:16 in Studio\"" : {
-
-    },
-    "\"Fit image to 9:16 story in Studio\"" : {
-
-    },
-    "\"Flip image horizontally in Studio\"" : {
-
-    },
-    "\"Flip video horizontally in Studio\"" : {
-
-    },
     "\"Format bibliography citations in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7451,10 +7032,8 @@
         }
       }
     },
-    "\"Generate barcode in Studio\"" : {
-
-    },
     "\"Generate ChordPro lead sheet in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7519,6 +7098,7 @@
       }
     },
     "\"Generate haptic pattern in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7583,6 +7163,7 @@
       }
     },
     "\"Generate LaTeX document in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7646,10 +7227,8 @@
         }
       }
     },
-    "\"Generate media chapters with Studio\"" : {
-
-    },
     "\"Generate Mermaid diagram in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7713,10 +7292,8 @@
         }
       }
     },
-    "\"Generate QR code in Studio\"" : {
-
-    },
     "\"Generate smart video thumbnail pack in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7781,6 +7358,7 @@
       }
     },
     "\"Generate SQL ER schema in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7796,13 +7374,8 @@
         }
       }
     },
-    "\"Generate SRT from audio in Studio\"" : {
-
-    },
-    "\"Generate SRT subtitles with MyConverter\"" : {
-
-    },
     "\"Generate unified diff patch in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7866,10 +7439,8 @@
         }
       }
     },
-    "\"Generate voiceover audio in Studio\"" : {
-
-    },
     "\"Group faces across photos in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7886,6 +7457,7 @@
       }
     },
     "\"Group faces in video in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7901,10 +7473,8 @@
         }
       }
     },
-    "\"Highlight keywords in PDF with Studio\"" : {
-
-    },
     "\"Inspect Anki deck in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7969,6 +7539,7 @@
       }
     },
     "\"Inspect Apple Wallet pass in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8033,6 +7604,7 @@
       }
     },
     "\"Inspect email EML in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8097,6 +7669,7 @@
       }
     },
     "\"Inspect Excel workbook in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8161,6 +7734,7 @@
       }
     },
     "\"Inspect HAR trace in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8225,6 +7799,7 @@
       }
     },
     "\"Inspect ICC color profile in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8289,6 +7864,7 @@
       }
     },
     "\"Inspect Jupyter notebook in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8352,10 +7928,8 @@
         }
       }
     },
-    "\"Inspect media batch summary with MyConverter\"" : {
-
-    },
     "\"Inspect Mermaid diagram in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8420,6 +7994,7 @@
       }
     },
     "\"Inspect OPML mind map in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8483,13 +8058,8 @@
         }
       }
     },
-    "\"Inspect PDF structure in Studio\"" : {
-
-    },
-    "\"Inspect photo EXIF metadata in Studio\"" : {
-
-    },
     "\"Inspect PowerPoint deck in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8554,6 +8124,7 @@
       }
     },
     "\"Inspect RSS feed in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8618,6 +8189,7 @@
       }
     },
     "\"Inspect Word DOCX in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8681,28 +8253,8 @@
         }
       }
     },
-    "\"Inspect ZIP contents in Studio\"" : {
-
-    },
-    "\"Lock PDF in Studio\"" : {
-
-    },
-    "\"Loop audio in Studio\"" : {
-
-    },
-    "\"Loop video in Studio\"" : {
-
-    },
-    "\"Make a photo collage in Studio\"" : {
-
-    },
-    "\"Make photos privacy-safe with Studio\"" : {
-
-    },
-    "\"Make scanned PDF searchable with Studio\"" : {
-
-    },
     "\"Master audio to -%lld LUFS in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8767,6 +8319,7 @@
       }
     },
     "\"Master audio track in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8830,37 +8383,8 @@
         }
       }
     },
-    "\"Master podcast audio in Studio\"" : {
-
-    },
-    "\"Merge audio clips in Studio\"" : {
-
-    },
-    "\"Merge text files in Studio\"" : {
-
-    },
-    "\"Merge these PDFs into one\"" : {
-
-    },
-    "\"Merge video clips with MyConverter\"" : {
-
-    },
-    "\"Mix background music into this video in Studio\"" : {
-
-    },
-    "\"Mute video in Studio\"" : {
-
-    },
-    "\"Normalize audio loudness in Studio\"" : {
-
-    },
-    "\"OCR and summarize PDF in Studio\"" : {
-
-    },
-    "\"Open 3D Spatial Soundstage in Studio\"" : {
-
-    },
     "\"Open CBZ comic book in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8925,6 +8449,7 @@
       }
     },
     "\"Open ChordPro lead sheet in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8988,10 +8513,8 @@
         }
       }
     },
-    "\"Open Neural Relight Studio\"" : {
-
-    },
     "\"Open writing style lab in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9007,28 +8530,8 @@
         }
       }
     },
-    "\"Optimize image for sharing in Studio\"" : {
-
-    },
-    "\"Optimize image to WebP with MyConverter\"" : {
-
-    },
-    "\"Overlay logo on video in Studio\"" : {
-
-    },
-    "\"Pick best photos in Studio\"" : {
-
-    },
-    "\"Prepare Instagram photo in Studio\"" : {
-
-    },
-    "\"Prepare product photo in Studio\"" : {
-
-    },
-    "\"Prepare vertical Shorts video in Studio\"" : {
-
-    },
     "\"Preview LaTeX document in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9093,6 +8596,7 @@
       }
     },
     "\"Profile audio mastering EQ in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9108,10 +8612,8 @@
         }
       }
     },
-    "\"Profile dataset in Studio\"" : {
-
-    },
     "\"Profile dataset with DataScope in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9193,6 +8695,7 @@
       }
     },
     "\"Publish CBZ comic archive in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9257,6 +8760,7 @@
       }
     },
     "\"Rank best shot burst photos in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9273,6 +8777,7 @@
       }
     },
     "\"Recover RAW highlights in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9336,46 +8841,8 @@
         }
       }
     },
-    "\"Redact sensitive info in Studio\"" : {
-
-    },
-    "\"Reframe and compress video in Studio\"" : {
-
-    },
-    "\"Reframe video and burn subtitles in Studio\"" : {
-
-    },
-    "\"Reframe video to %@ in Studio\"" : {
-
-    },
-    "\"Reframe video to 1:1 in Studio\"" : {
-
-    },
-    "\"Reframe video to 4:5 in Studio\"" : {
-
-    },
-    "\"Reframe video to 9:16 in Studio\"" : {
-
-    },
-    "\"Reframe video to 16:9 in Studio\"" : {
-
-    },
-    "\"Reframe videos to 9:16 in Studio\"" : {
-
-    },
-    "\"Remove backgrounds and combine into PDF in Studio\"" : {
-
-    },
-    "\"Remove image background with MyConverter\"" : {
-
-    },
-    "\"Remove silent pauses from video in Studio\"" : {
-
-    },
-    "\"Remux video to MP4 with MyConverter\"" : {
-
-    },
     "\"Render 3D spatial 8D audio in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9439,10 +8906,8 @@
         }
       }
     },
-    "\"Render audio waveform PNG in Studio\"" : {
-
-    },
     "\"Render MIDI electric piano in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9507,6 +8972,7 @@
       }
     },
     "\"Render MIDI score to audio in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9570,36 +9036,6 @@
         }
       }
     },
-    "\"Replace image background color in Studio\"" : {
-
-    },
-    "\"Resize images with MyConverter\"" : {
-
-    },
-    "\"Resize video to 720p with MyConverter\"" : {
-
-    },
-    "\"Resize video to 1080p with MyConverter\"" : {
-
-    },
-    "\"Reverse PDF page order in Studio\"" : {
-
-    },
-    "\"Reverse video in Studio\"" : {
-
-    },
-    "\"Rotate image in Studio\"" : {
-
-    },
-    "\"Rotate PDF pages in Studio\"" : {
-
-    },
-    "\"Rotate video in Studio\"" : {
-
-    },
-    "\"Round image corners in Studio\"" : {
-
-    },
     "\"Run clause risk X-Ray in Studio\"" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9617,10 +9053,8 @@
         }
       }
     },
-    "\"Run EXIF Forensics Lab in Studio\"" : {
-
-    },
     "\"Run JavaScriptCore Code Forge in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9637,6 +9071,7 @@
       }
     },
     "\"Run photo composition coach in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9653,6 +9088,7 @@
       }
     },
     "\"Run privacy shield audit in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9669,6 +9105,7 @@
       }
     },
     "\"Run sound event radar in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9685,6 +9122,7 @@
       }
     },
     "\"Sanitize HAR network trace in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9748,10 +9186,8 @@
         }
       }
     },
-    "\"Scan and summarize document in Studio\"" : {
-
-    },
     "\"Scan barcode in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9815,16 +9251,8 @@
         }
       }
     },
-    "\"Scan business card with Studio\"" : {
-
-    },
-    "\"Scan document photo in Studio\"" : {
-
-    },
-    "\"Scan QR code in Studio\"" : {
-
-    },
     "\"Scan receipt bill splitter in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9840,16 +9268,8 @@
         }
       }
     },
-    "\"Scan receipt to expense CSV with Studio\"" : {
-
-    },
-    "\"Scan whiteboard to PDF in Studio\"" : {
-
-    },
-    "\"Scrub PDF metadata in Studio\"" : {
-
-    },
     "\"Sculpt 3D STL relief in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9914,6 +9334,7 @@
       }
     },
     "\"Separate audio vocals and instrumental in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9977,40 +9398,8 @@
         }
       }
     },
-    "\"Separate photo subjects with Vision in Studio\"" : {
-
-    },
-    "\"Sharpen image in Studio\"" : {
-
-    },
-    "\"Shift subtitle timing earlier in Studio\"" : {
-
-    },
-    "\"Shift subtitle timing in Studio\"" : {
-
-    },
-    "\"Sign PDF with Studio\"" : {
-
-    },
-    "\"Slow down audio in Studio\"" : {
-
-    },
-    "\"Slow down video in Studio\"" : {
-
-    },
-    "\"Smart auto-rename files with Studio\"" : {
-
-    },
-    "\"Smart convert media with MyConverter\"" : {
-
-    },
-    "\"Smart crop image to %@ in Studio\"" : {
-
-    },
-    "\"Smart crop image with MyConverter\"" : {
-
-    },
     "\"Smart crop images to 4:5 in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10068,40 +9457,8 @@
         }
       }
     },
-    "\"Split audio in Studio\"" : {
-
-    },
-    "\"Split image into 3x3 grid in Studio\"" : {
-
-    },
-    "\"Split image into carousel tiles in Studio\"" : {
-
-    },
-    "\"Split PDF in Studio\"" : {
-
-    },
-    "\"Split video into equal clips in Studio\"" : {
-
-    },
-    "\"Stamp retro film date on photo in Studio\"" : {
-
-    },
-    "\"Stitch images horizontally in Studio\"" : {
-
-    },
-    "\"Stitch images vertically in Studio\"" : {
-
-    },
-    "\"Straighten photo horizon in Studio\"" : {
-
-    },
-    "\"Strip image metadata with MyConverter\"" : {
-
-    },
-    "\"Strip subtitle timestamps in Studio\"" : {
-
-    },
     "\"Summarize and reply to email in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10165,16 +9522,8 @@
         }
       }
     },
-    "\"Summarize audio files in Studio\"" : {
-
-    },
-    "\"Summarize audio recordings in Studio\"" : {
-
-    },
-    "\"Summarize documents in Studio\"" : {
-
-    },
     "\"Summarize file diff in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10238,22 +9587,8 @@
         }
       }
     },
-    "\"Summarize files in Studio\"" : {
-
-    },
-    "\"Summarize this file in Studio\"" : {
-
-    },
-    "\"Summarize this PDF in Studio\"" : {
-
-    },
-    "\"Summarize transcript in Studio\"" : {
-
-    },
-    "\"Summarize video with Studio\"" : {
-
-    },
     "\"Synthesize multi-document research matrix in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10317,13 +9652,8 @@
         }
       }
     },
-    "\"Synthesize voiceover audio in Studio\"" : {
-
-    },
-    "\"Transcribe and translate audio in Studio\"" : {
-
-    },
     "\"Transcribe audio to MIDI in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10388,6 +9718,7 @@
       }
     },
     "\"Transcribe audio to MusicXML in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10517,6 +9848,7 @@
       }
     },
     "\"Transform audio to Lo-Fi Vinyl in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10580,19 +9912,8 @@
         }
       }
     },
-    "\"Translate document into English in Studio\"" : {
-
-    },
-    "\"Translate document into Japanese in Studio\"" : {
-
-    },
-    "\"Translate file into %@ with Studio\"" : {
-
-    },
-    "\"Translate file with Studio\"" : {
-
-    },
     "\"Translate lyrics in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10656,28 +9977,8 @@
         }
       }
     },
-    "\"Translate PDF in Studio\"" : {
-
-    },
-    "\"Translate PDF into English in Studio\"" : {
-
-    },
-    "\"Translate PDF into Korean in Studio\"" : {
-
-    },
-    "\"Translate subtitles with Studio\"" : {
-
-    },
-    "\"Translate text in image with Studio\"" : {
-
-    },
-    "\"Translate this file in Studio\"" : {
-
-    },
-    "\"Translate video subtitles in Studio\"" : {
-
-    },
     "\"Transpose ChordPro chords in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10742,6 +10043,7 @@
       }
     },
     "\"Transpose MusicXML score in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10805,16 +10107,8 @@
         }
       }
     },
-    "\"Trim 30-second video clip in Studio\"" : {
-
-    },
-    "\"Trim audio in Studio\"" : {
-
-    },
-    "\"Trim video clip with MyConverter\"" : {
-
-    },
     "\"Unlock encrypted Studio vault\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10877,15 +10171,6 @@
           }
         }
       }
-    },
-    "\"Unlock PDF in Studio\"" : {
-
-    },
-    "\"Upscale and denoise image in Studio\"" : {
-
-    },
-    "\"Upscale and optimize image in Studio\"" : {
-
     },
     "\"Vectorize image to SVG in Studio\"" : {
       "extractionState" : "manual",
@@ -10953,6 +10238,7 @@
       }
     },
     "\"Verify file checksum in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11017,6 +10303,7 @@
       }
     },
     "\"Verify invisible image watermark in Studio\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11079,9 +10366,6 @@
           }
         }
       }
-    },
-    "\"Watermark image in Studio\"" : {
-
     },
     "(%lld)" : {
 
@@ -16556,6 +15840,7 @@
 
     },
     "Add a \"%@\" watermark to every PDF page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16620,6 +15905,7 @@
       }
     },
     "Add a \"%@\" watermark to this image" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16684,6 +15970,7 @@
       }
     },
     "Add a bold title banner text overlay on the video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16748,6 +16035,7 @@
       }
     },
     "Add a clean minimalist white gallery border frame" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16812,6 +16100,7 @@
       }
     },
     "Add a clean styled title cover page to this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16876,6 +16165,7 @@
       }
     },
     "Add a clean watermark to the image" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17005,6 +16295,7 @@
       }
     },
     "add a white die-cut sticker border" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17133,6 +16424,7 @@
       }
     },
     "Add custom header and footer text to every PDF page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17374,6 +16666,7 @@
       }
     },
     "Add page numbers or a watermark to every page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17438,6 +16731,7 @@
       }
     },
     "Add page numbers to all %lld PDFs" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17502,6 +16796,7 @@
       }
     },
     "Add smooth fade-in and fade-out to this audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17566,6 +16861,7 @@
       }
     },
     "Add smooth fade-in and fade-out transitions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18078,6 +17374,7 @@
       }
     },
     "Adjust audio playback speed to %@×" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18142,6 +17439,7 @@
       }
     },
     "Adjust video playback speed to %@×" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19664,6 +18962,7 @@
 
     },
     "Analyze %lld-joint body pose & angles with Vision AI HUD (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19731,6 +19030,7 @@
 
     },
     "Analyze and summarize key insights from this data" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19865,6 +19165,7 @@
       }
     },
     "analyze body pose & joint angles with Vision AI" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19935,6 +19236,7 @@
 
     },
     "Analyze BPM with Accelerate vDSP into a live 16-step beat grid (.beatgrid.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20192,6 +19494,7 @@
       }
     },
     "Analyze full-body pose & joint angles with Vision AI HUD" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20256,6 +19559,7 @@
       }
     },
     "Analyze full-body pose & joint angles with Vision AI HUD (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20329,6 +19633,7 @@
 
     },
     "Analyze overall tone and sentiment with Apple NaturalLanguage" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20543,6 +19848,7 @@
 
     },
     "Analyze word count, reading time, entities, and keywords" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20607,6 +19913,7 @@
       }
     },
     "Analyze writing tone & morph across 4 styles (.stylelab.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22020,6 +21327,7 @@
 
     },
     "animate photo into a 2.5D depth-parallax video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23174,6 +22482,12 @@
         }
       }
     },
+    "Apple Intelligence could not complete this request: %@" : {
+
+    },
+    "Apple Intelligence could not produce a result for this request." : {
+
+    },
     "Apple Intelligence Image Playground is not available on this device." : {
       "localizations" : {
         "de" : {
@@ -23232,7 +22546,16 @@
         }
       }
     },
+    "Apple Intelligence is currently unavailable (%@)." : {
+
+    },
+    "Apple Intelligence is turned off. Enable it in System Settings to use Studio." : {
+
+    },
     "Apple Intelligence is unavailable on this device to summarize this file." : {
+
+    },
+    "Apple Intelligence on-device model is still downloading or preparing. Try again shortly." : {
 
     },
     "Apple Metal Shader · %@() · SwiftUI [[ stitchable ]]" : {
@@ -23672,6 +22995,7 @@
       }
     },
     "Apply a 35mm vintage film look with grain" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23736,6 +23060,7 @@
       }
     },
     "Apply a classic black & white cinema filter to this video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23800,6 +23125,7 @@
       }
     },
     "Apply a classic high-contrast black & white look" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23864,6 +23190,7 @@
       }
     },
     "Apply a classic warm sepia vintage tone" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23928,6 +23255,7 @@
       }
     },
     "Apply a miniature tilt-shift toy-camera blur effect" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23992,6 +23320,7 @@
       }
     },
     "Apply a warm golden-hour color grade" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24056,6 +23385,7 @@
       }
     },
     "Apply an editorial duotone artwork color grade" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24126,6 +23456,7 @@
 
     },
     "Apply cinematic portrait bokeh depth blur with Vision" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25065,6 +24396,7 @@
 
     },
     "Archive this email (.eml) as a printable A4 PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25193,6 +24525,7 @@
       }
     },
     "Arrange into a 4-up compact print handout PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25251,6 +24584,7 @@
       }
     },
     "Arrange into a compact 2-up landscape handout PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25945,6 +25279,7 @@
 
     },
     "Attach a file or try asking to generate a QR code, poster card, or Markdown/PDF document." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26623,6 +25958,9 @@
       }
     },
     "Attaches one or more files directly into the MyConverter Studio tab and optionally runs a natural-language AI instruction immediately." : {
+
+    },
+    "Attaching cover art to %@…" : {
 
     },
     "attachments" : {
@@ -27579,6 +26917,7 @@
 
     },
     "Audit .xcstrings localization (%lld missing across %lld languages)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27643,6 +26982,7 @@
       }
     },
     "audit .xcstrings localization coverage" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27707,6 +27047,7 @@
       }
     },
     "Audit .xcstrings localization coverage & missing translations" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27783,6 +27124,7 @@
 
     },
     "Audit expired SSL/TLS certificate '%@' (expired %lld days ago)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28039,6 +27381,7 @@
 
     },
     "Audit SSL/TLS certificate '%@' (%lld days remaining)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28171,6 +27514,7 @@
 
     },
     "Audit UI color contrast & colorblindness legibility (.a11y.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28320,6 +27664,7 @@
       }
     },
     "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28342,6 +27687,7 @@
 
     },
     "Audit X.509 certificate '%@', SANs & SHA-256 fingerprint" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28406,6 +27752,7 @@
       }
     },
     "Audit X.509 SSL/TLS certificate expiry, SANs & SHA-256 fingerprint" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29301,6 +28648,9 @@
     "auto rename" : {
 
     },
+    "Auto-Crop Black Bars" : {
+
+    },
     "Auto-fixed" : {
       "localizations" : {
         "en" : {
@@ -29321,6 +28671,7 @@
 
     },
     "auto-level and enhance" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29452,6 +28803,7 @@
       }
     },
     "Auto-level tilted horizon with Vision" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29723,6 +29075,7 @@
 
     },
     "Auto-rename files using capture date and Vision AI content" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29845,6 +29198,7 @@
       }
     },
     "Auto-scan and perspective-straighten this document" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29909,6 +29263,7 @@
       }
     },
     "Auto-scan document and extract tables into a CSV spreadsheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29973,6 +29328,7 @@
       }
     },
     "Auto-scan perspective, extract text, and summarize" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30220,6 +29576,7 @@
       }
     },
     "auto-trim outer margins" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30429,6 +29786,7 @@
       }
     },
     "Automatically cut silent pauses for tight jump-cuts" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30491,6 +29849,9 @@
           }
         }
       }
+    },
+    "Automatically detected and cropped black letterbox/pillarbox bars from %lld video(s)." : {
+
     },
     "Automatically detects silent dead-air pauses in a video on-device and creates a tight jump-cut MP4 keeping active speech." : {
 
@@ -31146,6 +30507,7 @@
 
     },
     "Batch convert and optimize all images to WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31329,6 +30691,7 @@
       }
     },
     "Batch rename files with clean sequential numbering" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32338,6 +31701,7 @@
       }
     },
     "Blend %lld aligned frames into a silky ND long-exposure (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32402,6 +31766,7 @@
       }
     },
     "Blend %lld aligned frames into neon light trails (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32469,6 +31834,7 @@
 
     },
     "Blend all %lld photos into glowing neon light trails (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32533,6 +31899,7 @@
       }
     },
     "Blend frames into a silky ND long-exposure photo (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32597,6 +31964,7 @@
       }
     },
     "Blend frames into glowing neon light trails (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32661,6 +32029,7 @@
       }
     },
     "blend into a silky ND long-exposure photo (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32926,6 +32295,7 @@
 
     },
     "Blur faces and redact sensitive text for privacy" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33049,6 +32419,7 @@
       }
     },
     "Blur only the background for portrait depth" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33369,6 +32740,7 @@
       }
     },
     "Boost color vibrance and contrast for social sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33663,6 +33035,7 @@
       }
     },
     "Bring this photo to life as a 2.5D neural depth-parallax video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33745,6 +33118,7 @@
 
     },
     "Build a %lld-card Anki spaced-repetition deck (.apkg)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33809,6 +33183,7 @@
       }
     },
     "Build a %lld-frame storyboard contact sheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33938,6 +33313,7 @@
       }
     },
     "Build a 6-frame storyboard contact sheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34002,6 +33378,7 @@
       }
     },
     "Build a live weighted decision matrix simulator (.matrix.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34018,6 +33395,7 @@
       }
     },
     "Build a macOS Light/Dark Dynamic Appearance Wallpaper (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34082,6 +33460,7 @@
       }
     },
     "build a macOS Light/Dark dynamic wallpaper (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34146,6 +33525,7 @@
       }
     },
     "build a presentation slide deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34210,6 +33590,7 @@
       }
     },
     "Build a styled 16:9 PowerPoint presentation (.pptx) with speaker notes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34274,6 +33655,7 @@
       }
     },
     "Build an Anki spaced-repetition flashcard deck (.apkg)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34338,6 +33720,7 @@
       }
     },
     "Build an Anki spaced-repetition flashcard deck (.apkg) from this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34402,6 +33785,7 @@
       }
     },
     "Build an Apple Wallet boarding pass (.pkpass) with barcode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34466,6 +33850,7 @@
       }
     },
     "Build an Apple Wallet coupon pass (.pkpass) with barcode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34530,6 +33915,7 @@
       }
     },
     "build an interactive Apple Wallet pass (.pkpass)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34594,6 +33980,7 @@
       }
     },
     "Build an interactive brand color system & WCAG style guide (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34652,6 +34039,7 @@
       }
     },
     "build an interactive CoreText type specimen (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34716,6 +34104,7 @@
       }
     },
     "Build an interactive CoreText Type Specimen & CSS kit for %@ (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34909,6 +34298,7 @@
       }
     },
     "Build an interactive Liquid Glass data dashboard webpage (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34990,6 +34380,7 @@
       }
     },
     "Build an interactive podcast show notes & transcript webpage (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35048,6 +34439,7 @@
       }
     },
     "Build an interactive travel photo map & journal webpage (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37221,6 +36613,7 @@
 
     },
     "Bundle all %lld documents into a ZIP archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37285,6 +36678,7 @@
       }
     },
     "Bundle all %lld videos into a single ZIP archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37349,6 +36743,7 @@
       }
     },
     "Bundle all attached files into a single ZIP archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37413,6 +36808,7 @@
       }
     },
     "Bundle all attached files into a ZIP archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37541,6 +36937,7 @@
       }
     },
     "Bundle attached files into a ZIP archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37804,6 +37201,7 @@
 
     },
     "Burn subtitles onto the video and compress under 10 MB" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37868,6 +37266,7 @@
       }
     },
     "burn synchronized subtitles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37932,6 +37331,7 @@
       }
     },
     "Burn these subtitles directly onto the video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39247,6 +38647,7 @@
 
     },
     "Capture a crisp PNG still frame at 5 seconds" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39651,6 +39052,7 @@
 
     },
     "Center-crop video to fill %@ with zero borders" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39715,6 +39117,7 @@
       }
     },
     "Center-crop video to fill 9:16 with zero borders" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40693,6 +40096,7 @@
 
     },
     "Chinese" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41503,6 +40907,7 @@
 
     },
     "Classify sound events with Apple SoundAnalysis" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42262,6 +41667,7 @@
 
     },
     "Clip smooth rounded corners with transparent background" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42836,6 +42242,7 @@
       }
     },
     "Code Forge Sandbox" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -43163,6 +42570,7 @@
 
     },
     "Combine all %lld images into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43230,6 +42638,7 @@
 
     },
     "combine into a PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43294,6 +42703,7 @@
       }
     },
     "Combine Light & Dark photos into a macOS Dynamic Wallpaper (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43416,6 +42826,7 @@
       }
     },
     "Combine the images into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43480,6 +42891,7 @@
       }
     },
     "Combine the output images into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43544,6 +42956,7 @@
       }
     },
     "Combine the photos into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43608,6 +43021,7 @@
       }
     },
     "Combine these 2 images into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44209,6 +43623,7 @@
 
     },
     "Compare resolution, duration, codecs, and sizes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44273,6 +43688,7 @@
       }
     },
     "Compare these documents and highlight differences" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44819,6 +44235,7 @@
 
     },
     "compile an Anki spaced-repetition deck (.apkg)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44883,6 +44300,7 @@
       }
     },
     "Compile clean LaTeX math & scientific notes (.tex) with offline preview" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44947,6 +44365,7 @@
       }
     },
     "Compile this table into an Anki spaced-repetition deck (.apkg)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45902,6 +45321,7 @@
       }
     },
     "Composite a %lld-frame stroboscopic action chrono-sequence (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45966,6 +45386,7 @@
       }
     },
     "Composite a stroboscopic action chrono-sequence photo (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46161,6 +45582,7 @@
 
     },
     "Compress all %lld PDFs to smaller file sizes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46225,6 +45647,7 @@
       }
     },
     "Compress all %lld videos under 10 MB" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46288,17 +45711,8 @@
         }
       }
     },
-    "Compress and optimize image under %@ %@ as WebP" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Compress and optimize image under %1$@ %2$@ as WebP"
-          }
-        }
-      }
-    },
     "Compress audio to ultra-compact Opus for sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46357,6 +45771,7 @@
       }
     },
     "Compress both videos under 10 MB for sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46421,6 +45836,7 @@
       }
     },
     "compress file size" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46543,6 +45959,7 @@
       }
     },
     "Compress PDF and scrub hidden metadata for sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46610,6 +46027,7 @@
 
     },
     "Compress the video under 10 MB for sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46738,6 +46156,7 @@
       }
     },
     "Compress this PDF to reduce file size" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46801,17 +46220,8 @@
         }
       }
     },
-    "Compress this PDF to target under %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Compress this PDF to target under %1$@ %2$@"
-          }
-        }
-      }
-    },
     "Compress this video under 10 MB for Discord or messenger sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46940,6 +46350,7 @@
       }
     },
     "compress under %@ MB" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46998,6 +46409,7 @@
       }
     },
     "Compress under %lld MB for easy sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47185,6 +46597,7 @@
       }
     },
     "Compress under 10 MB for easy sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47313,6 +46726,7 @@
 
     },
     "Compress video under %@ MB for sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47376,10 +46790,8 @@
         }
       }
     },
-    "Compress video under %lld MB for sharing" : {
-
-    },
     "Compress video under 8 MB for Discord or messaging" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47444,6 +46856,7 @@
       }
     },
     "Compress video under 10 MB for fast sharing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47839,6 +47252,7 @@
       }
     },
     "Compute SHA-256 checksum for this vault container" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47903,6 +47317,7 @@
       }
     },
     "Compute SHA-256 integrity checksums for all attached files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50076,6 +49491,7 @@
 
     },
     "Convert all %lld audio files to lossless FLAC" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50140,6 +49556,7 @@
       }
     },
     "Convert all Excel sheets into structured JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50204,6 +49621,7 @@
       }
     },
     "Convert and compress images to ultra-compact AVIF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50271,6 +49689,7 @@
 
     },
     "Convert and optimize image to lightweight WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50335,6 +49754,7 @@
       }
     },
     "Convert and optimize images to %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50399,6 +49819,7 @@
       }
     },
     "Convert and optimize images to WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50463,6 +49884,7 @@
       }
     },
     "convert Apple .plist to formatted JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50643,6 +50065,7 @@
       }
     },
     "Convert audio or subtitles into synced LRC lyrics (.lrc)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50706,10 +50129,8 @@
         }
       }
     },
-    "Convert audio to %@ kbps MP3" : {
-
-    },
     "Convert audio to crisp Apple M4A (AAC)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50774,6 +50195,7 @@
       }
     },
     "Convert audio to MP3 or lossless FLAC" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50838,6 +50260,7 @@
       }
     },
     "Convert audio to uncompressed studio WAV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50896,6 +50319,7 @@
       }
     },
     "Convert audio to universally compatible MP3" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50960,6 +50384,7 @@
       }
     },
     "Convert both audio files to lossless FLAC" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51088,6 +50513,7 @@
       }
     },
     "Convert CSV table cleanly into formatted JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51207,6 +50633,7 @@
       }
     },
     "Convert each file to its most compatible format" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51338,6 +50765,7 @@
 
     },
     "Convert HEIC or PNG photos to universal JPEG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51460,6 +50888,7 @@
       }
     },
     "Convert image to crisp lossless PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51524,6 +50953,7 @@
       }
     },
     "Convert image to space-saving Apple HEIC" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51588,6 +51018,7 @@
       }
     },
     "convert into structured Markdown" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51646,6 +51077,7 @@
       }
     },
     "Convert JSON records cleanly into an Excel-ready CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51710,6 +51142,7 @@
 
     },
     "Convert photo into comic art, pixel art, or line sketch" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51841,6 +51274,7 @@
 
     },
     "Convert the video to MP4 and audio to M4A" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51905,6 +51339,7 @@
       }
     },
     "Convert this %@ config cleanly to formatted JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52097,6 +51532,7 @@
       }
     },
     "Convert this configuration cleanly to formatted JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52161,6 +51597,7 @@
       }
     },
     "Convert this configuration cleanly to TOML (.toml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52225,6 +51662,7 @@
       }
     },
     "Convert this configuration cleanly to YAML (.yaml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52289,6 +51727,7 @@
       }
     },
     "Convert this dataset into a styled Excel workbook (.xlsx)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52353,6 +51792,7 @@
       }
     },
     "Convert this document into an editable styled Word file (.docx)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52539,6 +51979,7 @@
       }
     },
     "Convert this LaTeX document (.tex) to Markdown with math blocks" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52667,6 +52108,7 @@
       }
     },
     "Convert this OPML mind map into hierarchical Markdown (.md)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52731,6 +52173,7 @@
       }
     },
     "Convert this PDF into an editable styled Word document (.docx)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52859,6 +52302,7 @@
       }
     },
     "Convert this photo into a coloring-book pencil sketch" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52923,6 +52367,7 @@
       }
     },
     "Convert this photo into retro 8-bit pixel art PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53115,6 +52560,7 @@
       }
     },
     "Convert this RSS / Atom feed to JSON Feed 1.1 (.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53179,6 +52625,7 @@
       }
     },
     "Convert this Word document (.docx) to clean Markdown" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53243,6 +52690,7 @@
       }
     },
     "Convert this X.509 certificate between PEM and binary DER format" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53435,6 +52883,7 @@
       }
     },
     "convert to AVIF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53560,6 +53009,7 @@
       }
     },
     "convert to Dark Mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53682,6 +53132,7 @@
       }
     },
     "Convert to the most compatible format" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53746,6 +53197,7 @@
       }
     },
     "convert to WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53932,6 +53384,7 @@
       }
     },
     "Convert video to a smooth %lldfps animated GIF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53996,6 +53449,7 @@
       }
     },
     "Convert video to an animated GIF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54060,6 +53514,7 @@
       }
     },
     "Convert video to compatible MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54124,6 +53579,7 @@
       }
     },
     "Convert video to crisp %lldfps MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54188,6 +53644,7 @@
       }
     },
     "Convert video to crisp 30fps MP4 for universal playback" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54252,6 +53709,7 @@
       }
     },
     "Convert video to lightweight WebM for web embedding" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54316,6 +53774,7 @@
       }
     },
     "Convert videos to MP4 and images to WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54647,6 +54106,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已將 %lld 個 Excel 工作表（%lld 列）轉換為格式化 JSON。"
+          }
+        }
+      }
+    },
+    "Converted %lld file(s) (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converted %1$lld file(s) (%2$@)."
           }
         }
       }
@@ -55952,6 +55421,9 @@
           }
         }
       }
+    },
+    "Converting to %@…" : {
+
     },
     "Converting Video" : {
       "localizations" : {
@@ -63598,6 +63070,9 @@
         }
       }
     },
+    "Could you clarify how you would like to proceed?" : {
+
+    },
     "Count" : {
 
     },
@@ -64059,6 +63534,7 @@
       }
     },
     "Create a %lld-second iPhone ringtone (.m4r)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64123,6 +63599,7 @@
       }
     },
     "Create a 5-slide 4:5 Instagram carousel on any topic" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64316,6 +63793,7 @@
       }
     },
     "create a before & after liquid wipe reveal video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64380,6 +63858,7 @@
       }
     },
     "Create a clean printable weekly planner PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64444,6 +63923,7 @@
       }
     },
     "Create a clean single-page resume PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64508,6 +63988,7 @@
       }
     },
     "Create a clean, printable invoice PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64572,6 +64053,7 @@
       }
     },
     "Create a forward-and-reverse Boomerang loop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64636,6 +64118,7 @@
       }
     },
     "Create a playable ChordPro guitar lead sheet (.cho) with chord diagrams" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64700,6 +64183,7 @@
       }
     },
     "Create a printable 2×2 contact sheet PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64764,6 +64248,7 @@
       }
     },
     "Create a printable 2×2 photo contact sheet PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64828,6 +64313,7 @@
       }
     },
     "Create a printable 4×6-inch 6-up ID photo sheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64892,6 +64378,7 @@
       }
     },
     "Create a printable 4×6-inch 6-up ID/passport photo sheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64956,6 +64443,7 @@
       }
     },
     "Create a printable checklist, invoice, or weekly planner PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65020,6 +64508,7 @@
       }
     },
     "Create a printable Wi-Fi guest QR code card PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65084,6 +64573,7 @@
       }
     },
     "Create a side-by-side before & after comparison" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65148,6 +64638,7 @@
       }
     },
     "Create a side-by-side before & after comparison image" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65276,6 +64767,7 @@
       }
     },
     "Create a stroboscopic action chrono-sequence photo (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65340,6 +64832,7 @@
       }
     },
     "Create a Vision-aligned Before & After liquid wipe reveal video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65404,6 +64897,7 @@
       }
     },
     "Create a visual side-by-side comparison matrix PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65468,6 +64962,7 @@
       }
     },
     "Create a white-bordered die-cut sticker PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65555,6 +65050,7 @@
       }
     },
     "Create an interactive 3D spatial parallax glass card (.parallax.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -65828,6 +65324,7 @@
       }
     },
     "create bilingual dual-language subtitles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -66803,6 +66300,7 @@
 
     },
     "Create printable Q&A study flashcards from this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -68958,6 +68456,7 @@
 
     },
     "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -68993,6 +68492,7 @@
 
     },
     "Crop into a clean circular profile avatar PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69249,6 +68749,7 @@
       }
     },
     "Cross-check all %lld documents into a cited Research Matrix & conflict brief (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69313,6 +68814,7 @@
       }
     },
     "Cross-check all %lld PDFs into a cited Research Matrix & conflict brief (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69377,6 +68879,7 @@
       }
     },
     "Cross-check all documents into a cited Research Matrix & conflict brief (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69441,6 +68944,7 @@
       }
     },
     "cross-check documents into a cited research matrix (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70116,6 +69620,7 @@
       }
     },
     "Custom FFmpeg" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70354,6 +69859,7 @@
 
     },
     "cut silent pauses" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70418,6 +69924,7 @@
       }
     },
     "Cut silent pauses, reframe 9:16, and burn subtitles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -71240,6 +70747,7 @@
       }
     },
     "Decode this Binary .plist into readable XML & inspect keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -71685,6 +71193,7 @@
 
     },
     "Decrypt & unlock AES-256 vault '%@' (.myvault)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -71749,6 +71258,7 @@
       }
     },
     "Decrypt & unlock this AES-256 encrypted Studio vault (.myvault)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72093,6 +71603,7 @@
 
     },
     "Design a bold YouTube cover thumbnail with title text" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72157,6 +71668,7 @@
       }
     },
     "Design a formal printable certificate award PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72221,6 +71733,7 @@
       }
     },
     "Design a gradient typography poster or quote card PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72302,6 +71815,7 @@
       }
     },
     "Design a minimalist typography quote card PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72366,6 +71880,7 @@
       }
     },
     "Design a relational SQL ER schema & SwiftData @Model (.sql)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -72382,6 +71897,7 @@
       }
     },
     "Design a visual project roadmap or timeline infographic PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72989,6 +72505,7 @@
       }
     },
     "Detect & group cast faces across video frames (.facecast.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -73005,6 +72522,7 @@
       }
     },
     "Detect and timestamp sound events with SoundAnalysis" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -73069,6 +72587,7 @@
       }
     },
     "Detect scene transitions and export chapter keyframes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -73680,6 +73199,9 @@
         }
       }
     },
+    "Detecting and cropping black bars…" : {
+
+    },
     "Detecting and trimming audio silence…" : {
       "localizations" : {
         "de" : {
@@ -74072,6 +73594,7 @@
 
     },
     "develop Camera RAW in Display P3 (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74136,6 +73659,7 @@
       }
     },
     "Develop Camera RAW into crisp Editorial Monochrome (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74264,6 +73788,7 @@
       }
     },
     "Develop Camera RAW photo at %@ in Display P3 (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74328,6 +73853,7 @@
       }
     },
     "Develop Camera RAW with Filmic Warm color grade (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74392,6 +73918,7 @@
       }
     },
     "Develop Camera RAW with HDR highlight & shadow recovery (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74456,6 +73983,7 @@
       }
     },
     "Develop this %@ RAW photo in Natural Display P3 (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74520,6 +74048,7 @@
       }
     },
     "Develop this Camera RAW photo in Natural Display P3 (.heic)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -75103,12 +74632,6 @@
 
     },
     "diarize" : {
-
-    },
-    "Diarize speakers & build a clickable transcript lab (.diarize.json)" : {
-
-    },
-    "Diarize speakers & build an interactive clickable transcript (.diarize.json)" : {
 
     },
     "Diarize Speakers & Transcript" : {
@@ -76044,6 +75567,7 @@
       }
     },
     "Downscale video to lightweight 720p MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -76111,6 +75635,7 @@
 
     },
     "Draft a ready-to-send email summary for sharing this file" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -76173,9 +75698,6 @@
           }
         }
       }
-    },
-    "Draft a ready-to-send email summary of this file" : {
-
     },
     "Draft share email from ${inputFiles}" : {
 
@@ -77423,6 +76945,7 @@
       }
     },
     "Embed an invisible SHA-256 copyright seal inside this PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77904,6 +77427,7 @@
       }
     },
     "Encode this image as a Base64 Data URI for HTML/CSS" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77968,6 +77492,7 @@
       }
     },
     "Encode this XML .plist into compact Apple Binary format" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -78173,6 +77698,7 @@
 
     },
     "Encrypt attached file(s) inside a zero-knowledge AES-256 vault (.myvault)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -78237,6 +77763,7 @@
       }
     },
     "Encrypt attached file(s) into an AES-256 vault with passphrase \"%@\"" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -78365,6 +77892,7 @@
       }
     },
     "Encrypt this config in a zero-knowledge AES-256 vault (.myvault)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -78429,6 +77957,7 @@
       }
     },
     "Encrypt this file inside a zero-knowledge AES-256 vault (.myvault)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -78636,6 +78165,7 @@
 
     },
     "Engrave this MIDI score into MusicXML sheet music (.musicxml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -79090,6 +78620,7 @@
       }
     },
     "enhance voice clarity" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -80525,6 +80056,7 @@
       }
     },
     "Explore '%@' & %lld SQLite tables as an interactive dashboard (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -80653,6 +80185,7 @@
       }
     },
     "explore SQLite database as an interactive dashboard (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -80935,6 +80468,7 @@
       }
     },
     "Export all SQLite tables into structured JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -80999,6 +80533,7 @@
       }
     },
     "export as MP3" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81185,6 +80720,7 @@
       }
     },
     "Export every PDF page as lightweight JPEG images" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81243,6 +80779,7 @@
       }
     },
     "Export every SQLite table as a multi-sheet Excel workbook (.xlsx)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81438,6 +80975,7 @@
 
     },
     "Export safe cURL replay commands (.sh) from this HAR trace" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81505,6 +81043,7 @@
 
     },
     "export synced LRC lyrics (.lrc)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81569,6 +81108,7 @@
       }
     },
     "Export table '%@' from this SQLite database to CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81633,6 +81173,7 @@
       }
     },
     "Export the main SQLite table to a clean CSV spreadsheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81761,6 +81302,7 @@
       }
     },
     "Export these bibliographic references to a CSV literature table" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81828,6 +81370,7 @@
 
     },
     "Export this Jupyter notebook (.ipynb) to Markdown (.md)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81892,6 +81435,7 @@
       }
     },
     "Export this OPML mind map as a Mermaid diagram (.mmd)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83130,6 +82674,7 @@
 
     },
     "Extract 6 evenly spaced key frames as PNGs" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83194,6 +82739,7 @@
       }
     },
     "Extract a %lld-color AI-named Adobe Swatch palette (.ase)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83258,6 +82804,7 @@
       }
     },
     "Extract a %lld-second AI highlight clip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83387,6 +82934,7 @@
       }
     },
     "Extract a 10-second AI highlight clip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83451,6 +82999,7 @@
       }
     },
     "Extract academic BibTeX citations (.bib) with live APA/MLA/IEEE formatting" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83515,6 +83064,7 @@
       }
     },
     "Extract actionable tasks from this PDF into a printable checklist PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83640,6 +83190,7 @@
 
     },
     "Extract all %lld attachment(s) from this email (.eml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83704,6 +83255,7 @@
       }
     },
     "Extract all content and summarize into a PDF report" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83768,6 +83320,7 @@
       }
     },
     "Extract all downloadable attachments from this email (.eml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83954,6 +83507,7 @@
       }
     },
     "Extract all slides & speaker notes to Markdown (.md)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84018,6 +83572,7 @@
       }
     },
     "Extract all text and summarize key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84082,6 +83637,7 @@
       }
     },
     "Extract all visible text and summarize it" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84146,6 +83702,7 @@
       }
     },
     "extract an Adobe Swatch color palette (.ase)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84210,6 +83767,7 @@
       }
     },
     "Extract an AI-named Adobe Swatch color palette (.ase)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84512,6 +84070,7 @@
 
     },
     "Extract clean Apple M4A audio track from this video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84708,6 +84267,7 @@
       }
     },
     "Extract dates and schedules into an Apple Calendar (.ics) invite" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -84831,6 +84391,7 @@
       }
     },
     "Extract event details into an Apple Calendar (.ics) invite" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85079,6 +84640,7 @@
       }
     },
     "Extract handwritten signature as a transparent PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85146,6 +84708,7 @@
 
     },
     "Extract ICC color profile (.icc) & inspect CIE 1931 gamut triangle" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85210,6 +84773,7 @@
       }
     },
     "Extract key clauses, dates, obligations, and parties from this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85392,9 +84956,6 @@
     "Extract key insights with Apple Intelligence" : {
 
     },
-    "Extract live editable spreadsheet table with Vision OCR (.tableforge.json)" : {
-
-    },
     "Extract live editable table from ${mediaFiles}" : {
 
     },
@@ -85402,6 +84963,7 @@
 
     },
     "Extract MP3 audio from every attached video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85466,6 +85028,7 @@
       }
     },
     "Extract MP3 audio from every video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85597,6 +85160,7 @@
 
     },
     "Extract neural highlight reel & hero KeyFrame with MediaIntelligence (.highlights.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -85629,6 +85193,7 @@
       }
     },
     "Extract or convert audio to %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85756,10 +85321,8 @@
         }
       }
     },
-    "Extract pages %@ into a new PDF" : {
-
-    },
     "Extract pages %lld to %lld into a new PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85824,6 +85387,7 @@
       }
     },
     "Extract pages 1 to 3 into a new PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -85949,6 +85513,7 @@
       }
     },
     "Extract receipt line items into a smart bill splitter (.receipt.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -85965,6 +85530,7 @@
       }
     },
     "Extract receipts and invoices into an expense ledger CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86087,6 +85653,7 @@
       }
     },
     "extract semantic topics and tags" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86225,6 +85792,7 @@
 
     },
     "Extract structured fields and items into clean JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86295,6 +85863,7 @@
 
     },
     "Extract table from this document into a CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86359,6 +85928,7 @@
       }
     },
     "Extract table from this image into a CSV spreadsheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86423,6 +85993,7 @@
       }
     },
     "Extract table from this screenshot into a CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86487,6 +86058,7 @@
       }
     },
     "Extract table or receipt data into a styled Excel workbook (.xlsx)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86557,6 +86129,7 @@
 
     },
     "Extract tables from this PDF into a clean CSV spreadsheet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86615,6 +86188,7 @@
       }
     },
     "Extract tables from this scanned PDF into CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86750,6 +86324,7 @@
 
     },
     "Extract text from this image and translate it naturally" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86814,6 +86389,7 @@
       }
     },
     "Extract the dominant color palette with HEX codes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -86878,6 +86454,7 @@
       }
     },
     "Extract the signature and sign the last page of this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -87197,6 +86774,7 @@
 
     },
     "Extract uncompressed lossless WAV audio from the video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -88239,6 +87817,12 @@
           }
         }
       }
+    },
+    "Extracting %@ audio…" : {
+
+    },
+    "Extracting %@ subtitles…" : {
+
     },
     "Extracting %@…" : {
 
@@ -92025,6 +91609,7 @@
       }
     },
     "Find near-duplicate photos and keep the sharpest shots" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92252,6 +91837,7 @@
       }
     },
     "Fingerprint & cross-match both tracks with ShazamKit (.audioid.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -92268,6 +91854,7 @@
       }
     },
     "Fingerprint & find duplicate segments across all %lld tracks (.audioid.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -92451,6 +92038,7 @@
       }
     },
     "Fit image into %@ canvas without cropping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92515,6 +92103,7 @@
       }
     },
     "Fit image into 9:16 canvas with blurred background" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92579,6 +92168,7 @@
       }
     },
     "fit on a clean 1:1 square" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92765,6 +92355,7 @@
       }
     },
     "Fit photo into 9:16 story canvas with blurred backdrop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -93098,6 +92689,7 @@
       }
     },
     "Flip image horizontally (mirror)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -93596,6 +93188,7 @@
       }
     },
     "Format %1$lld %2$@ references in APA, MLA, IEEE & Chicago" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -93655,16 +93248,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以 APA、MLA、IEEE 與 Chicago 格式整理 %1$lld 筆 %2$@ 文獻"
-          }
-        }
-      }
-    },
-    "Format %lld %@ references in APA, MLA, IEEE & Chicago" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Format %1$lld %2$@ references in APA, MLA, IEEE & Chicago"
           }
         }
       }
@@ -93968,6 +93551,7 @@
       }
     },
     "Frame in a presentation mockup and optimize to WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94090,6 +93674,7 @@
       }
     },
     "Frame this photo as a vintage Polaroid print card" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94154,6 +93739,7 @@
       }
     },
     "Frame this screenshot in a clean presentation mockup" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94781,6 +94367,7 @@
 
     },
     "Generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94845,6 +94432,7 @@
       }
     },
     "generate a CoreHaptics tactile vibration pattern (.ahap)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94909,6 +94497,7 @@
       }
     },
     "Generate a CoreHaptics tactile vibration pattern (.ahap)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94973,6 +94562,7 @@
       }
     },
     "Generate a CoreHaptics tactile vibration pattern (.ahap) from this audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95037,6 +94627,7 @@
       }
     },
     "Generate a CoreHaptics tactile vibration pattern (.ahap) from this beat" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95101,6 +94692,7 @@
       }
     },
     "Generate a CoreHaptics tactile vibration pattern (.ahap) from video audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95165,6 +94757,7 @@
       }
     },
     "Generate a crisp Code 128 barcode PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95229,6 +94822,7 @@
       }
     },
     "Generate a forensic Markdown latency audit for this HAR trace" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95293,6 +94887,7 @@
       }
     },
     "Generate a high-resolution QR code PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95357,6 +94952,7 @@
       }
     },
     "Generate a multi-link QR code contact card PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95421,6 +95017,7 @@
       }
     },
     "Generate a multi-size App Icon & Favicon PNG ZIP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95549,6 +95146,7 @@
       }
     },
     "generate a POSIX unified diff patch (.diff)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95613,6 +95211,7 @@
       }
     },
     "Generate a POSIX unified diff patch (.diff) comparing these files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95677,6 +95276,7 @@
       }
     },
     "Generate a Python 3 EDA Jupyter notebook (.ipynb) for this dataset" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -95741,6 +95341,7 @@
       }
     },
     "Generate an original illustration with Apple Image Playground" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -96067,6 +95668,7 @@
       }
     },
     "Generate printable Q&A study flashcards PDF on any topic" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -96131,6 +95733,7 @@
       }
     },
     "Generate ShazamKit acoustic fingerprint & detect loops (.audioid.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -96278,6 +95881,7 @@
       }
     },
     "Generate subtitles, translate naturally, and save SRT" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -96342,6 +95946,7 @@
       }
     },
     "Generate timestamped chapters and executive summary brief" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -96409,6 +96014,7 @@
 
     },
     "Generate timestamped SRT subtitle file from speech" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -96473,6 +96079,7 @@
       }
     },
     "Generate timestamped SRT subtitles from this audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -98826,6 +98433,7 @@
       }
     },
     "Group faces & people cast across all %lld photos (.facecast.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -99524,6 +99132,7 @@
 
     },
     "Highlight key terms in yellow across every PDF page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101341,6 +100950,7 @@
 
     },
     "Infer a relational SQL ER schema & SwiftData @Model (.sql)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -101562,6 +101172,7 @@
       }
     },
     "Inspect '%@' Apple Wallet pass, fields & barcode (.pkpass)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101625,17 +101236,8 @@
         }
       }
     },
-    "Inspect '%@' feed (%lld items)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Inspect '%1$@' feed (%2$lld items)"
-          }
-        }
-      }
-    },
     "Inspect '%@' notebook (%lld cells, %@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101700,6 +101302,7 @@
       }
     },
     "Inspect '%@' spreadsheet (%lld sheets, %lld rows)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101764,6 +101367,7 @@
       }
     },
     "Inspect '%1$@' feed (%2$lld items)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101828,6 +101432,7 @@
       }
     },
     "Inspect & verify SPF/DKIM for email '%@'" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101892,6 +101497,7 @@
       }
     },
     "Inspect %lld keys across %lld locales in this String Catalog" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -101967,10 +101573,8 @@
     "Inspect Camera EXIF & Privacy Forensics" : {
 
     },
-    "Inspect camera EXIF telemetry & scrub privacy metadata (.exiflab.json)" : {
-
-    },
     "Inspect camera EXIF, lens, exposure, and GPS details" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102102,6 +101706,7 @@
 
     },
     "Inspect file details and compute SHA-256 checksum for this .ahap pattern" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102166,6 +101771,7 @@
       }
     },
     "Inspect file details and compute SHA-256 checksum for this palette" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102230,6 +101836,7 @@
       }
     },
     "Inspect file details and compute SHA-256 checksums" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102294,6 +101901,7 @@
       }
     },
     "Inspect file details, codecs, and metadata" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102358,6 +101966,7 @@
       }
     },
     "Inspect file details, codecs, and SHA-256 checksums" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102422,6 +102031,7 @@
       }
     },
     "Inspect HAR waterfall timeline (%1$lld requests, %2$lld errors)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102481,16 +102091,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢視 HAR 瀑布流時間軸（%1$lld 個請求，%2$lld 個錯誤）"
-          }
-        }
-      }
-    },
-    "Inspect HAR waterfall timeline (%lld requests, %lld errors)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Inspect HAR waterfall timeline (%1$lld requests, %2$lld errors)"
           }
         }
       }
@@ -102630,6 +102230,7 @@
       }
     },
     "Inspect PDF page count, dimensions, and metadata" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102697,6 +102298,7 @@
 
     },
     "Inspect resolution, HDR, codecs, and file sizes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102761,6 +102363,7 @@
       }
     },
     "Inspect sharpness, face quality & Vision 26 lens smudge (.bestshot.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -102777,6 +102380,7 @@
       }
     },
     "Inspect SPF/DKIM, summarize this email & draft a reply (.eml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102841,6 +102445,7 @@
       }
     },
     "Inspect this Apple Wallet pass, fields & barcode (.pkpass)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -103033,6 +102638,9 @@
 
     },
     "Inspected contents of %@ without extracting." : {
+
+    },
+    "Inspected exact FFmpeg stream indices, language tags, metadata, and chapters for %lld file(s)." : {
 
     },
     "Inspected EXIF metadata for %lld photo(s)." : {
@@ -103317,6 +102925,9 @@
         }
       }
     },
+    "Inspecting attached files…" : {
+
+    },
     "Inspecting camera EXIF telemetry & privacy…" : {
 
     },
@@ -103383,6 +102994,9 @@
           }
         }
       }
+    },
+    "Inspecting FFmpeg streams, tracks, and chapters…" : {
+
     },
     "Inspecting ICC color profile & CIE 1931 gamut…" : {
       "localizations" : {
@@ -106790,6 +106404,7 @@
       }
     },
     "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -107341,6 +106956,7 @@
       }
     },
     "List all files, folder structure, and sizes inside this ZIP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -108412,6 +108028,7 @@
 
     },
     "Loop this audio clip 3× seamlessly" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -108476,6 +108093,7 @@
       }
     },
     "Loop this video 3× seamlessly into one MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -108848,6 +108466,9 @@
         }
       }
     },
+    "Lossless Segment Split" : {
+
+    },
     "Lossless Transparent PNG" : {
       "localizations" : {
         "de" : {
@@ -108907,6 +108528,7 @@
       }
     },
     "Losslessly remux video container to MP4 without re-encoding" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -108979,6 +108601,19 @@
           }
         }
       }
+    },
+    "Losslessly split into %lld keyframe-aligned %llds segment(s) without re-encoding." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Losslessly split into %1$lld keyframe-aligned %2$llds segment(s) without re-encoding."
+          }
+        }
+      }
+    },
+    "Losslessly splitting every %llds…" : {
+
     },
     "Lossy Brickwall Cutoff" : {
       "localizations" : {
@@ -109435,6 +109070,7 @@
 
     },
     "Make a photo collage from all %lld images" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -109563,6 +109199,7 @@
       }
     },
     "Make all photos privacy-safe: mosaic faces and scrub GPS" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -109813,6 +109450,7 @@
       }
     },
     "make searchable with Vision OCR" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -109877,6 +109515,7 @@
       }
     },
     "Make this PDF text-searchable with Vision OCR" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -110075,6 +109714,7 @@
       }
     },
     "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -110091,6 +109731,7 @@
       }
     },
     "Map all %lld documents into an NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -110107,6 +109748,7 @@
       }
     },
     "Map all %lld PDFs into an NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -110126,6 +109768,7 @@
 
     },
     "Map documents into an interactive NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -110272,6 +109915,7 @@
       }
     },
     "Map PDF sections into an NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -110949,6 +110593,7 @@
 
     },
     "master audio to -14 LUFS or apply Lo-Fi mood (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -111077,6 +110722,7 @@
       }
     },
     "Master this track to -%lld LUFS with studio EQ & true-peak limiter (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -111141,6 +110787,7 @@
       }
     },
     "Master this track to -14 LUFS with studio EQ & true-peak limiter (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -111205,6 +110852,7 @@
       }
     },
     "Master voice with Broadcast Radio EQ & -14 LUFS limiter (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -111467,6 +111115,9 @@
     "mb" : {
 
     },
+    "Measured objective FFmpeg SSIM and PSNR quality scores between 2 videos." : {
+
+    },
     "Measures estimated LUFS loudness, True Peak dBFS, dynamic range, clipping, and 3-band vDSP FFT frequency balance on-device." : {
 
     },
@@ -111488,6 +111139,9 @@
           }
         }
       }
+    },
+    "Measuring SSIM & PSNR video quality…" : {
+
     },
     "Media" : {
       "localizations" : {
@@ -112041,6 +111695,7 @@
 
     },
     "Merge all %lld audio files into one M4A" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112105,6 +111760,7 @@
       }
     },
     "Merge all %lld documents into one Markdown file" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112169,6 +111825,7 @@
       }
     },
     "Merge all %lld PDFs into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112233,6 +111890,7 @@
       }
     },
     "Merge all %lld videos into a single MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112355,6 +112013,7 @@
       }
     },
     "Merge all audio clips with a smooth crossfade" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112419,6 +112078,7 @@
       }
     },
     "Merge all output audio clips into a single M4A" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112483,6 +112143,7 @@
       }
     },
     "Merge all output PDFs into a single PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -112547,6 +112208,7 @@
       }
     },
     "Merge all output videos into a single MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -113145,6 +112807,7 @@
       }
     },
     "Merge these 2 audio clips with a smooth crossfade" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -113209,6 +112872,7 @@
       }
     },
     "Merge these 2 videos into one seamless MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -114111,6 +113775,7 @@
 
     },
     "Mirror this video horizontally" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -114361,6 +114026,7 @@
       }
     },
     "Mix this audio softly as background music" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -114999,6 +114665,7 @@
       }
     },
     "mosaic faces" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -115063,6 +114730,7 @@
       }
     },
     "Mosaic faces, scrub GPS metadata, and optimize to WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -115415,6 +115083,7 @@
       }
     },
     "mute audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -115651,6 +115320,9 @@
           }
         }
       }
+    },
+    "Muxing subtitles into %@…" : {
+
     },
     "mxl" : {
 
@@ -116021,6 +115693,9 @@
     "MyConverter Studio is not currently open." : {
 
     },
+    "MyConverter Studio requires OS 27 or later." : {
+
+    },
     "MyConverter supports Video (%@…), Image (%@…), and Audio (%@…)." : {
       "localizations" : {
         "en" : {
@@ -116117,6 +115792,9 @@
 
     },
     "nd filter" : {
+
+    },
+    "Needs Clarification" : {
 
     },
     "nef" : {
@@ -119599,6 +119277,7 @@
 
     },
     "normalize loudness" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -119666,6 +119345,7 @@
 
     },
     "Normalize loudness for all %lld audio files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -119730,6 +119410,7 @@
       }
     },
     "Normalize loudness for both audio files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -120261,6 +119942,7 @@
 
     },
     "OCR this scanned PDF and summarize key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -120325,6 +120007,7 @@
       }
     },
     "OCR this scanned PDF and summarize key takeaways" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -120899,17 +120582,8 @@
         }
       }
     },
-    "Open & inspect '%@' slides (%lld slides)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Open & inspect '%1$@' slides (%2$lld slides)"
-          }
-        }
-      }
-    },
     "Open & inspect '%@' Word document (%lld words)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -120974,6 +120648,7 @@
       }
     },
     "Open & inspect '%1$@' slides (%2$lld slides)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -121038,6 +120713,7 @@
       }
     },
     "Open & inspect this interactive Mermaid diagram (%lld nodes)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -121102,6 +120778,7 @@
       }
     },
     "Open & read '%@' (%lld pages, %@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -121165,17 +120842,8 @@
         }
       }
     },
-    "Open & strum '%@' ChordPro lead sheet (key of %@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Open & strum '%1$@' ChordPro lead sheet (key of %2$@)"
-          }
-        }
-      }
-    },
     "Open & strum '%1$@' ChordPro lead sheet (key of %2$@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -121240,6 +120908,7 @@
       }
     },
     "Open & study '%@' (%lld Anki flashcards)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -121304,6 +120973,7 @@
       }
     },
     "Open & study this Anki flashcard deck (.apkg)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -121442,6 +121112,7 @@
       }
     },
     "Open an offline JavaScriptCore Code Forge data sandbox (.codelab.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -121715,9 +121386,6 @@
           }
         }
       }
-    },
-    "Open interactive 3D Relight & Depth Bokeh Studio (.relight.json)" : {
-
     },
     "Open MyConverter" : {
 
@@ -122529,6 +122197,7 @@
 
     },
     "Optimize 4K video to crisp 1080p MP4" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -122861,6 +122530,7 @@
 
     },
     "Organize notes into structured meeting minutes and action items" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -123421,6 +123091,7 @@
       }
     },
     "Overlay the second video as Picture-in-Picture" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -124392,6 +124063,7 @@
 
     },
     "Password-protect this PDF or scrub metadata" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -125459,6 +125131,7 @@
       }
     },
     "Perspective-scan whiteboard or notes and save as clean PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -126208,6 +125881,7 @@
 
     },
     "Pick the best photos and remove similar duplicates" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -126272,6 +125946,7 @@
       }
     },
     "Pick the best thumbnail frame with Vision AI" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -126336,6 +126011,7 @@
       }
     },
     "Pick the sharpest thumbnail frame with Vision AI" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -126403,6 +126079,7 @@
 
     },
     "Pick top 3 sharpest hero thumbnails with Vision AI" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -126847,10 +126524,8 @@
     "pkpass" : {
 
     },
-    "Place audio on an interactive 3D HRTF spatial soundstage (.spatialstage.json)" : {
-
-    },
     "Place subject onto a studio-lit gradient backdrop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -127037,6 +126712,7 @@
       }
     },
     "Planning workflow with Apple Intelligence…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -127674,6 +127350,7 @@
       }
     },
     "Plot CIE 1931 gamut triangle & TRC curves for '%@'" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -128135,6 +127812,7 @@
 
     },
     "Portuguese" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -128789,17 +128467,8 @@
         }
       }
     },
-    "Preview typeset LaTeX paper '%@' (%lld equations)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Preview typeset LaTeX paper '%1$@' (%2$lld equations)"
-          }
-        }
-      }
-    },
     "Preview typeset LaTeX paper '%1$@' (%2$lld equations)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -130180,16 +129849,6 @@
         }
       }
     },
-    "Processed %lld file(s) with custom FFmpeg pipeline (%@)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Processed %1$lld file(s) with custom FFmpeg pipeline (%2$@)."
-          }
-        }
-      }
-    },
     "Processes audio offline through AVAudioEngine 5-band parametric EQ, reverb, pitch/rate DSP, and true-peak limiter for Studio Mastering, Lo-Fi Vinyl, Slowed+Reverb, Nightcore, or Broadcast Radio." : {
       "localizations" : {
         "de" : {
@@ -130582,6 +130241,7 @@
 
     },
     "Profile audio loudness & build an adaptive 5-band Vocal EQ (.vocaliq.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -130614,6 +130274,7 @@
       }
     },
     "Profile dataset statistics, anomalies, and key insights" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -130688,6 +130349,7 @@
       }
     },
     "Profile distributions, correlations & outliers with TabularData (.datascope.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -130969,6 +130631,7 @@
 
     },
     "Publish an Apple Podcasts–ready RSS 2.0 feed (.rss)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -131163,6 +130826,7 @@
       }
     },
     "Publish attached images or PDF pages as a swipeable .cbz comic archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -131356,6 +131020,7 @@
       }
     },
     "Publish this Jupyter notebook (.ipynb) as a clean PDF report" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -131942,6 +131607,9 @@
           }
         }
       }
+    },
+    "Quality Comparison (SSIM/PSNR)" : {
+
     },
     "Question" : {
 
@@ -132859,6 +132527,7 @@
 
     },
     "Rank all %lld photos & check lens smudge with Vision 26 (.bestshot.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -134385,6 +134054,7 @@
       }
     },
     "Reframe all %lld videos to 9:16 vertical" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134449,6 +134119,7 @@
       }
     },
     "Reframe all videos to 9:16 vertical for Shorts" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134513,6 +134184,7 @@
       }
     },
     "reframe to 9:16 vertical" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134577,6 +134249,7 @@
       }
     },
     "Reframe to 9:16 vertical and burn synchronized subtitles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134641,6 +134314,7 @@
       }
     },
     "Reframe to 9:16 vertical and compress under 10 MB" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134769,6 +134443,7 @@
       }
     },
     "Reframe to 16:9 widescreen with blurred background" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134833,6 +134508,7 @@
       }
     },
     "Reframe vertical video to 16:9 widescreen with blur" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -134955,6 +134631,7 @@
       }
     },
     "Reframe video to %@ with blurred background" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -135019,6 +134696,7 @@
       }
     },
     "Reframe video to 1:1 square with blurred background" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -135083,6 +134761,7 @@
       }
     },
     "Reframe video to 4:5 portrait for Instagram feed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -135490,6 +135169,7 @@
 
     },
     "Remix into warm Lo-Fi Vinyl aesthetic with subtle crackle (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -135798,6 +135478,7 @@
 
     },
     "Remove audio track (mute video)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -135984,6 +135665,7 @@
       }
     },
     "Remove background and add a white die-cut sticker border" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -136048,6 +135730,7 @@
       }
     },
     "Remove background and fit on a clean white 1:1 square" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -136179,6 +135862,7 @@
 
     },
     "Remove background from the image as transparent PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -136243,6 +135927,7 @@
       }
     },
     "Remove backgrounds from all images and combine into a PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -136307,6 +135992,7 @@
       }
     },
     "Remove backgrounds from both images" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -136502,6 +136188,7 @@
 
     },
     "Remove shadows and enhance into a crisp clean scan" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -136575,6 +136262,7 @@
 
     },
     "Remove the background as a transparent PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -137444,6 +137132,7 @@
       }
     },
     "Render a %@ %@-scale FFT forensic spectrogram (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -137573,6 +137262,7 @@
       }
     },
     "Render a donut/pie chart PNG of the top categories" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -137637,6 +137327,7 @@
       }
     },
     "Render a forensic FFT acoustic spectrogram & cutoff audit (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -137701,6 +137392,7 @@
       }
     },
     "Render a high-res audio waveform artwork PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -137765,6 +137457,7 @@
       }
     },
     "Render a Liquid Glass kinetic lyric video from these %lld lines (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -137829,6 +137522,7 @@
       }
     },
     "render a Liquid Glass synced lyric video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -138021,6 +137715,7 @@
       }
     },
     "render a waveform video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -138085,6 +137780,7 @@
       }
     },
     "Render a widescreen 16:9 Liquid Glass synced lyric video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -138213,6 +137909,7 @@
       }
     },
     "render immersive 3D spatial 8D audio (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -138280,6 +137977,7 @@
 
     },
     "render MIDI score into studio piano audio (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -138539,6 +138237,7 @@
 
     },
     "Render this Markdown document as a clean standalone HTML page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -138661,6 +138360,7 @@
       }
     },
     "Render this MIDI score with warm electric Rhodes piano (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -140906,6 +140606,7 @@
 
     },
     "Repackage pages into a swipeable .cbz comic book archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -140970,6 +140671,7 @@
       }
     },
     "Repackage PDF pages into a swipeable .cbz comic book archive" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -141034,6 +140736,7 @@
       }
     },
     "Replace background with a clean studio white backdrop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -141098,6 +140801,7 @@
       }
     },
     "Replace the video's audio with this audio track" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -141607,6 +141311,7 @@
 
     },
     "Resize and optimize image to %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -141671,6 +141376,7 @@
       }
     },
     "Resize and optimize image to 1080p" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -141733,19 +141439,6 @@
           }
         }
       }
-    },
-    "Resize image to %lld×%lld pixels cleanly" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Resize image to %1$lld×%2$lld pixels cleanly"
-          }
-        }
-      }
-    },
-    "Resize image width to %lldpx preserving aspect ratio" : {
-
     },
     "Resized and optimized %lld image(s) to %@." : {
       "localizations" : {
@@ -142293,6 +141986,7 @@
       }
     },
     "Reverse the page order of this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -142357,6 +142051,7 @@
       }
     },
     "Reverse this video to play backwards" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -142893,6 +142588,7 @@
 
     },
     "Rotate all PDF pages %lld° clockwise" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -142957,6 +142653,7 @@
       }
     },
     "Rotate all PDF pages 90° clockwise" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -143073,6 +142770,7 @@
       }
     },
     "Rotate image %lld° clockwise" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -143137,6 +142835,7 @@
       }
     },
     "Rotate image 90° clockwise" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -143317,6 +143016,7 @@
       }
     },
     "Rotate video %lld° clockwise" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -143381,6 +143081,7 @@
       }
     },
     "Rotate video 90° clockwise" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -143934,6 +143635,7 @@
 
     },
     "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -143950,6 +143652,7 @@
       }
     },
     "Run a WCAG 2.1 color contrast & colorblindness audit (.a11y.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -144316,6 +144019,7 @@
       }
     },
     "Running custom FFmpeg pipeline…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -144377,6 +144081,7 @@
 
     },
     "Running JavaScriptCore sandbox…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -144936,6 +144641,7 @@
 
     },
     "Sanitize HAR trace offline — redact %lld sensitive auth headers & tokens" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -150406,6 +150112,7 @@
 
     },
     "Scan & decode full QR/barcode data (%@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -150473,6 +150180,7 @@
 
     },
     "Scan and decode any QR code or barcode in this image" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -150537,6 +150245,7 @@
       }
     },
     "Scan and decode the QR code or barcode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -150604,6 +150313,7 @@
 
     },
     "Scan business card into an Apple Contacts (.vcf) card" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -150671,6 +150381,7 @@
 
     },
     "Scan receipt and extract items into an expense CSV" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -150738,6 +150449,7 @@
 
     },
     "Scan receipt with Vision OCR into a smart bill splitter (.receipt.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -151540,6 +151252,7 @@
 
     },
     "Scrub GPS & EXIF metadata from all %lld photos" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -151604,6 +151317,7 @@
       }
     },
     "Scrub GPS & EXIF metadata from both photos" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -151684,6 +151398,7 @@
       }
     },
     "Scrub GPS location & EXIF metadata for privacy" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -151748,6 +151463,7 @@
       }
     },
     "Scrub GPS metadata and optimize to lightweight WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -151812,6 +151528,7 @@
       }
     },
     "scrub GPS/EXIF metadata" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -151876,6 +151593,7 @@
       }
     },
     "Scrub hidden author & software metadata from this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -151940,6 +151658,7 @@
       }
     },
     "Scrub hidden metadata from all %lld PDFs" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -152206,6 +151925,7 @@
       }
     },
     "Sculpt a watertight 3D-printable relief / lithophane mesh (.stl)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -154199,6 +153919,7 @@
       }
     },
     "separate vocals and karaoke instrumental stems (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -154263,6 +153984,7 @@
       }
     },
     "Separate vocals and karaoke instrumental stems (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -155053,6 +154775,7 @@
       }
     },
     "Sharpen fine details and crisp edges" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -155139,6 +154862,7 @@
 
     },
     "Shift subtitle timing by %@s to fix sync" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -155267,6 +154991,7 @@
       }
     },
     "Shift subtitle timing earlier by -1.0 second" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -157194,6 +156919,7 @@
       }
     },
     "Slow down audio to 0.8× for language listening practice" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -157252,6 +156978,7 @@
       }
     },
     "Slow down this video to smooth 0.5× slow-motion" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -157954,6 +157681,7 @@
       }
     },
     "Smart-crop around the main subject to 1:1 square" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -158018,6 +157746,7 @@
       }
     },
     "Smart-crop image around the subject to %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -158082,6 +157811,7 @@
       }
     },
     "smart-crop to 4:5" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -158146,6 +157876,7 @@
       }
     },
     "Smart-crop to 4:5 and frame with a clean aesthetic border" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -158210,6 +157941,7 @@
       }
     },
     "Smart-crop to 4:5 portrait and add a clean white border" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -159845,6 +159577,7 @@
 
     },
     "Speed up silent screen recording to 2×" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -159909,6 +159642,7 @@
       }
     },
     "Speed up this audio to 1.5× for faster listening" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -159973,6 +159707,7 @@
       }
     },
     "Speed up video playback to 2×" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160269,6 +160004,7 @@
       }
     },
     "Split this audio into 3 equal-length clips" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160333,6 +160069,7 @@
       }
     },
     "Split this image into a 3-slide Instagram carousel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160397,6 +160134,7 @@
       }
     },
     "Split this image into a 3×3 Instagram profile grid" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160461,6 +160199,7 @@
       }
     },
     "Split this long audio into 3 equal-length parts" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160525,6 +160264,7 @@
       }
     },
     "Split this PDF into separate pages" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160589,6 +160329,7 @@
       }
     },
     "Split this video into %lld equal-length clips" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160653,6 +160394,7 @@
       }
     },
     "Split this video into 3 equal-length clips" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160717,6 +160459,7 @@
       }
     },
     "Split this wide image into a 3-slide Instagram carousel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -161386,6 +161129,7 @@
 
     },
     "Stack all %lld aligned photos into a silky ND long-exposure (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -161453,6 +161197,7 @@
 
     },
     "Stamp a retro 35mm film camera date in the corner" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -161578,6 +161323,7 @@
       }
     },
     "Stamp this image as a corner logo on the video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -161918,6 +161664,7 @@
 
     },
     "Standardize all %lld images to lightweight WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -162329,6 +162076,7 @@
 
     },
     "Stitch these 2 images vertically into one strip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -162393,6 +162141,7 @@
       }
     },
     "Stitch these images side-by-side horizontally" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -162457,6 +162206,7 @@
       }
     },
     "Stitch these images vertically into one long strip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -162976,6 +162726,9 @@
     "STREAM" : {
 
     },
+    "Stream & Track Inspector" : {
+
+    },
     "stream copy" : {
 
     },
@@ -162983,6 +162736,7 @@
 
     },
     "Strip chord brackets and export clean lyrics (.txt)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -163069,6 +162823,7 @@
 
     },
     "Strip SRT/VTT timestamps into a clean readable transcript" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -163127,6 +162882,7 @@
       }
     },
     "Strip subtitle timestamps into a clean transcript" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164394,6 +164150,7 @@
 
     },
     "Summarize all documents into a PDF report" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164464,6 +164221,7 @@
 
     },
     "Summarize into a 5-slide 4:5 Instagram carousel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164528,6 +164286,7 @@
       }
     },
     "Summarize key concepts and create printable Q&A flashcards" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164592,6 +164351,7 @@
       }
     },
     "summarize key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164720,6 +164480,7 @@
       }
     },
     "Summarize key points into a 5-slide 16:9 presentation deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164790,6 +164551,7 @@
 
     },
     "Summarize the changes in this diff (+%lld / -%lld)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -164983,6 +164745,7 @@
       }
     },
     "Summarize the key points of this PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -165047,6 +164810,7 @@
       }
     },
     "Summarize the key points of this transcript" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -165175,6 +164939,7 @@
       }
     },
     "Summarize this into 3 key bullet points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -165239,6 +165004,7 @@
       }
     },
     "Summarize this PDF and synthesize spoken voiceover audio (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -165297,6 +165063,7 @@
       }
     },
     "Summarize this PDF into a 5-slide 4:5 social carousel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -166219,6 +165986,7 @@
       }
     },
     "Synthesize an interactive 16-step live beat grid & drum sequencer (.beatgrid.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -166235,6 +166003,7 @@
       }
     },
     "Synthesize an interactive OPML 2.0 mind map (.opml) for MindNode & XMind" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -166427,6 +166196,7 @@
       }
     },
     "Synthesize spoken voiceover audio (.m4a) from text" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -168871,6 +168641,9 @@
     "The media file to check compatibility for." : {
 
     },
+    "The on-device model returned an empty response." : {
+
+    },
     "The output folder or external drive is no longer available." : {
       "localizations" : {
         "de" : {
@@ -169827,6 +169600,9 @@
         }
       }
     },
+    "This device does not support Apple Intelligence." : {
+
+    },
     "This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?" : {
       "localizations" : {
         "de" : {
@@ -170387,6 +170163,7 @@
       }
     },
     "Tile a diagonal SAMPLE proof watermark across the photo" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -172314,6 +172091,7 @@
       }
     },
     "Transcode configuration cleanly between YAML, TOML & JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -172378,6 +172156,7 @@
       }
     },
     "Transcode this %@ config to %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -172695,6 +172474,7 @@
       }
     },
     "Transcribe & render a Liquid Glass synced lyric video (.mp4)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -172817,6 +172597,7 @@
       }
     },
     "Transcribe & transpose MusicXML sheet music by %@%lld semitones (.musicxml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -172948,6 +172729,7 @@
       }
     },
     "Transcribe and organize into structured meeting notes & action items" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173012,6 +172794,7 @@
       }
     },
     "transcribe and summarize" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173076,6 +172859,7 @@
       }
     },
     "Transcribe and summarize all recordings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173198,6 +172982,7 @@
       }
     },
     "Transcribe and summarize both audio recordings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173262,6 +173047,7 @@
       }
     },
     "Transcribe and turn into structured meeting notes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173393,6 +173179,7 @@
       }
     },
     "transcribe into engraved MusicXML sheet music (.musicxml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173457,6 +173244,7 @@
       }
     },
     "Transcribe lecture and organize into key study notes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173521,6 +173309,7 @@
       }
     },
     "Transcribe lecture video and create structured study notes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173585,6 +173374,7 @@
       }
     },
     "Transcribe melody & chords into an editable MIDI score (.mid)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173649,6 +173439,7 @@
       }
     },
     "transcribe melody & chords into editable MIDI (.mid)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173713,6 +173504,7 @@
       }
     },
     "Transcribe melody & chords into editable MIDI (.mid) (%@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173777,6 +173569,7 @@
       }
     },
     "Transcribe melody into engraved MusicXML sheet music (.musicxml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173905,6 +173698,7 @@
       }
     },
     "Transcribe recording and build a study guide with quiz" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -173969,6 +173763,7 @@
       }
     },
     "Transcribe speech and export structured meeting notes PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174033,6 +173828,7 @@
       }
     },
     "Transcribe speech and summarize key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174097,6 +173893,7 @@
       }
     },
     "Transcribe speech and translate the transcript naturally" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174225,6 +174022,7 @@
       }
     },
     "Transcribe the audio and summarize key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174634,6 +174432,7 @@
 
     },
     "Transform into dreamy Slowed + Reverb audio (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174698,6 +174497,7 @@
       }
     },
     "Transform into energetic Nightcore remix (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174762,6 +174562,7 @@
       }
     },
     "Transform into immersive 3D Spatial 8D binaural audio (.m4a)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174842,6 +174643,7 @@
       }
     },
     "Transform this data live with a JavaScriptCore Code Forge script (.codelab.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -174858,6 +174660,7 @@
       }
     },
     "Transformed in %@ms · %lld lines (%@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -174892,6 +174695,7 @@
 
     },
     "translate naturally" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -174956,6 +174760,7 @@
       }
     },
     "Translate naturally into %@ and save as a clean PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175020,6 +174825,7 @@
       }
     },
     "translate naturally into English" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175078,6 +174884,7 @@
       }
     },
     "translate naturally into Japanese" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175136,6 +174943,7 @@
       }
     },
     "translate naturally into Korean" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175252,6 +175060,7 @@
       }
     },
     "Translate the subtitles naturally and save" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175316,6 +175125,7 @@
       }
     },
     "Translate these lyrics on-device with Apple Translation" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175380,6 +175190,7 @@
       }
     },
     "Translate these subtitles naturally into %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175574,6 +175385,7 @@
       }
     },
     "Translate this content naturally into %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175638,6 +175450,7 @@
       }
     },
     "Translate this document naturally into %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175702,6 +175515,7 @@
       }
     },
     "Translate this document naturally into English" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175766,6 +175580,7 @@
       }
     },
     "Translate this document naturally into Japanese" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175824,6 +175639,7 @@
       }
     },
     "Translate this document naturally into Korean" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175953,6 +175769,7 @@
       }
     },
     "Translate this PDF naturally into %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -176017,6 +175834,7 @@
       }
     },
     "Translate this PDF naturally into English" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -176081,6 +175899,7 @@
       }
     },
     "Translate this PDF naturally into Korean" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -176542,6 +176361,7 @@
 
     },
     "Transpose this ChordPro sheet up +2 semitones (.cho)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -176606,6 +176426,7 @@
       }
     },
     "Transpose this MusicXML sheet score down -2 semitones (.musicxml)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177006,6 +176827,7 @@
 
     },
     "Trim a crisp 30-second clip from the start" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177128,6 +176950,7 @@
       }
     },
     "trim silence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177314,6 +177137,7 @@
       }
     },
     "Trim silence, normalize loudness, and export clean MP3" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177378,6 +177202,7 @@
       }
     },
     "Trim silence, normalize loudness, and render a waveform video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177442,6 +177267,7 @@
       }
     },
     "Trim the first %lld minute(s) of this audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177506,6 +177332,7 @@
       }
     },
     "Trim the first %lld minute(s) of this video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177570,6 +177397,7 @@
       }
     },
     "Trim the first %lld seconds of this audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177634,6 +177462,7 @@
       }
     },
     "Trim the first %lld seconds of this video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177698,6 +177527,7 @@
       }
     },
     "Trim the first 10 seconds of this video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -177762,6 +177592,7 @@
       }
     },
     "Trim the first 15 seconds of this audio clip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178295,6 +178126,7 @@
 
     },
     "Turn notes into an interactive meeting action hub (.actionhub.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -178311,6 +178143,7 @@
       }
     },
     "Turn the standout quote into an animated audiogram video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178375,6 +178208,7 @@
       }
     },
     "Turn these %lld images into an animated GIF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178439,6 +178273,7 @@
       }
     },
     "Turn these %lld photos into a slideshow video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178503,6 +178338,7 @@
       }
     },
     "Turn these notes into an Anki spaced-repetition deck (.apkg)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178567,6 +178403,7 @@
       }
     },
     "Turn these notes into printable Q&A study flashcards PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178625,6 +178462,7 @@
       }
     },
     "Turn these photos and audio into a slideshow video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178689,6 +178527,7 @@
       }
     },
     "Turn these photos and soundtrack into a 1080p slideshow video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178747,6 +178586,7 @@
       }
     },
     "Turn these photos into a slideshow video" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178811,6 +178651,7 @@
       }
     },
     "Turn these photos into a smooth animated GIF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178875,6 +178716,7 @@
       }
     },
     "Turn this %@ photo into a die-cut transparent messaging sticker" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -178939,6 +178781,7 @@
       }
     },
     "Turn this content into a 5-slide 16:9 presentation deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179061,6 +178904,7 @@
       }
     },
     "Turn this document into a 5-slide presentation deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179255,6 +179099,7 @@
       }
     },
     "Turn this into a %lld-slide 16:9 presentation deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179319,6 +179164,7 @@
       }
     },
     "Turn this into a 5-slide 4:5 Instagram carousel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179447,6 +179293,7 @@
       }
     },
     "Turn this into a studio product packshot with grounded shadow" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179505,6 +179352,7 @@
       }
     },
     "Turn this into an interactive executive briefing webpage (.html)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179563,6 +179411,7 @@
       }
     },
     "Turn this into an interactive flashcard & quiz study guide" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179692,6 +179541,7 @@
       }
     },
     "Turn this PDF into a %lld-slide 16:9 presentation deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179756,6 +179606,7 @@
       }
     },
     "Turn this PDF into a 5-slide 16:9 presentation deck" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179820,6 +179671,7 @@
       }
     },
     "Turn this PDF plan into a visual timeline roadmap PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -179878,6 +179730,7 @@
       }
     },
     "Turn this photo into a depth-layered magazine cover poster" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -180148,6 +180001,7 @@
       }
     },
     "Turn this ticket into an interactive Apple Wallet pass (.pkpass)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -181628,6 +181482,7 @@
       }
     },
     "Unify all %lld photos to a consistent 4:5 aspect ratio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -181810,10 +181665,8 @@
         }
       }
     },
-    "Unlock this AES-256 vault using passphrase \"%@\"" : {
-
-    },
     "Unlock this password-protected PDF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -182351,6 +182204,7 @@
 
     },
     "Upscale %@ and denoise for sharper detail" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -182418,6 +182272,7 @@
 
     },
     "Upscale 2× and denoise for sharper detail" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -182482,6 +182337,7 @@
       }
     },
     "Upscale 2× and denoise to sharpen soft focus" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -182546,6 +182402,7 @@
       }
     },
     "Upscale 2×, denoise, and optimize as lightweight WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -182610,6 +182467,7 @@
       }
     },
     "Upscale 2×, denoise, and save as lightweight WebP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -183660,6 +183518,7 @@
 
     },
     "Verify & read embedded invisible provenance seal (by %@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -183724,6 +183583,7 @@
       }
     },
     "Verify & read embedded invisible provenance seal from this PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -183855,6 +183715,7 @@
       }
     },
     "Verify true lossless quality with a forensic FFT spectrogram (.png)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -185662,17 +185523,8 @@
         }
       }
     },
-    "Visualize '%@' as an interactive radial mind map (%lld nodes)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Visualize '%1$@' as an interactive radial mind map (%2$lld nodes)"
-          }
-        }
-      }
-    },
     "Visualize '%1$@' as an interactive radial mind map (%2$lld nodes)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -185737,6 +185589,7 @@
       }
     },
     "Visualize any topic as a radial mind map or timeline PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -185801,6 +185654,7 @@
       }
     },
     "Visualize category proportions as a donut chart PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -185981,6 +185835,7 @@
       }
     },
     "Visualize the key concepts as a mind map PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -186045,6 +185900,7 @@
       }
     },
     "Visualize this content as an interactive Mermaid diagram (.mmd)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -186109,6 +185965,7 @@
       }
     },
     "Visualize this content as an offline interactive Mermaid diagram (.mmd)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -186173,6 +186030,7 @@
       }
     },
     "Visualize this data as a clean bar chart PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -186237,6 +186095,7 @@
       }
     },
     "Visualize this PDF's key concepts as a radial mind map PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -186295,6 +186154,7 @@
       }
     },
     "Visualize this trend data as a clean line chart PNG" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

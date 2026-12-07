@@ -69,7 +69,9 @@ struct SmartConvertMediaIntent: AppIntent, ProgressReportingIntent {
             availableAudioEncoders: AudioEncoderOption.allCases.map(\.rawValue)
         )
 
-        if suggestion.wantsAudioOnly {
+        let audioFormatTokens: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff"]
+        let suggestedExt = suggestion.formatExtension?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        if suggestion.wantsAudioOnly || audioFormatTokens.contains(suggestedExt) {
             return try await performSmartAudioConversion()
         }
 

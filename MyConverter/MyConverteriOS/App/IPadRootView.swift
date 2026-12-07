@@ -54,15 +54,17 @@ struct IOSRegularRootContent: View {
                 }
                 .badge(badgeCount(for: .image))
 
-                Tab(ConverterTab.studio.title, systemImage: ConverterTab.studio.systemImage, value: ConverterTab.studio) {
-                    NavigationStack {
-                        StudioWorkspaceView(
-                            model: viewModel.studioModel,
-                            tabActivationToken: tabActivationTokens[.studio, default: 0]
-                        )
+                if ConverterTab.isStudioSupported {
+                    Tab(ConverterTab.studio.title, systemImage: ConverterTab.studio.systemImage, value: ConverterTab.studio) {
+                        NavigationStack {
+                            StudioWorkspaceView(
+                                model: viewModel.studioModel,
+                                tabActivationToken: tabActivationTokens[.studio, default: 0]
+                            )
+                        }
                     }
+                    .badge(viewModel.studioModel.attachedURLs.count)
                 }
-                .badge(viewModel.studioModel.attachedURLs.count)
             }
 
             TabSection("App") {

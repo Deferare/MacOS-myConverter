@@ -132,7 +132,7 @@ enum SmartPresetAssistant {
             - Respect partial-edit requests like "change format to MP4 only, don't touch anything else" or "포맷만 MP4로, 나머지는 건드리지 마":
               * Set any unmentioned field to "Unchanged" (or nil for optional numbers/strings).
               * Set prefersStreamCopy to true when the user only wants to change container/format without re-encoding or changing quality/resolution/FPS.
-            - Set wantsAudioOnly to true ONLY if the user explicitly asks to extract audio only (e.g. "소리만 뽑아줘", "extract audio as MP3").
+            - Set wantsAudioOnly to true whenever the user asks to extract audio only OR convert/extract to an audio-only format (mp3, m4a, wav, flac, opus, ogg, aac, aiff, m4r — e.g. "Extract mp3 from this video", "소리만 뽑아줘", "MP3로 변환해줘").
             - Set shouldStartConversion to true if the user asks to convert/export/make/extract now (e.g. "변환해줘", "만들어줘", "convert", "make a GIF"), and false if they only ask to configure/change settings (e.g. "설정만 바꿔줘", "just set options").
             - Choose formatExtension ONLY from: [\(formatList)], or nil if unchanged.
             - Choose encoderPreference ONLY from: [\(videoEncoderList)], or nil to leave unchanged/Auto. Prefer GPU encoders (H.265(GPU), H.264(GPU)) when speed/efficiency is requested.
@@ -474,8 +474,13 @@ enum SmartPresetAssistant {
         availableExtensions: [String]
     ) -> VideoSuggestion {
         let lower = prompt.lowercased()
+        let audioTargetExtensions = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff"]
+        let mentionsAudioFormat = audioTargetExtensions.contains { ext in
+            lower.range(of: "\\b\(ext)\\b", options: .regularExpression) != nil
+        }
         let wantsAudioOnly = lower.contains("소리만") || lower.contains("오디오만")
             || lower.contains("음성만") || lower.contains("audio only")
+            || mentionsAudioFormat
             || (lower.contains("extract") && (lower.contains("audio") || lower.contains("sound")))
         var format = detectFirstMatchingExtension(
             in: lower,
@@ -907,7 +912,7 @@ private struct GenerableVideoSuggestion {
     @Guide(description: "True when only changing container/format without re-encoding or touching quality/resolution/FPS.")
     var prefersStreamCopy: Bool
 
-    @Guide(description: "True only when the user asks to extract audio only from the video.")
+    @Guide(description: "True when the user asks to extract audio or convert the video to an audio format like mp3, m4a, wav, flac, or opus.")
     var wantsAudioOnly: Bool
 
     @Guide(description: "True if the user wants to convert/export now; false if they only want to change settings.")

@@ -351,8 +351,8 @@ struct ContentView: View {
             }
         }
 
-        // Route PDFs, text/subtitle/CSV/JSON documents, and ZIP archives directly to Studio!
-        if !studioOnlyURLs.isEmpty && !viewModel.studioModel.isRunning {
+        // Route PDFs, text/subtitle/CSV/JSON documents, and ZIP archives directly to Studio on OS 27+.
+        if ConverterTab.isStudioSupported && !studioOnlyURLs.isEmpty && !viewModel.studioModel.isRunning {
             viewModel.studioModel.addFiles(studioOnlyURLs)
             if videoURLs.isEmpty && imageURLs.isEmpty && audioURLs.isEmpty {
                 selectedTab = .studio

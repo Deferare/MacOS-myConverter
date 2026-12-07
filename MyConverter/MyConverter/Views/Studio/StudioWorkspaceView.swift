@@ -2396,6 +2396,35 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
+                // Interactive clarification options when the agent asks a clarifying question
+                if let clarification = result.clarification, !clarification.options.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LiquidGlassHairlineDivider()
+                            .opacity(0.65)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            GlassEffectContainer(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    ForEach(clarification.options, id: \.self) { option in
+                                        StudioQuickFollowUpPill(
+                                            title: option,
+                                            accentTint: cardAccent
+                                        ) {
+                                            #if os(iOS)
+                                            hapticRunCount += 1
+                                            #endif
+                                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                model.answerClarification(option)
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        }
+                    }
+                }
+
                 // Minimal interactive next-step action strip tailored to the output format
                 let quickFollowUps = Array(model.contextualFollowUpPrompts(for: result).prefix(3))
                 if !quickFollowUps.isEmpty {

@@ -12,7 +12,17 @@ enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
     case studio
     case about
 
-    static let mediaTabs: [Self] = [.video, .audio, .image, .studio]
+    /// Studio tab requires OS 27+ for Apple Intelligence (`FoundationModels` DynamicProfile & Tool-Calling).
+    nonisolated static var isStudioSupported: Bool {
+        if #available(iOS 27.0, macOS 27.0, *) {
+            return true
+        }
+        return false
+    }
+
+    static var mediaTabs: [Self] {
+        isStudioSupported ? [.video, .audio, .image, .studio] : [.video, .audio, .image]
+    }
     static let appTabs: [Self] = [.about]
 
     var id: String { rawValue }

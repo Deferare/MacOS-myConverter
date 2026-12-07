@@ -54,6 +54,9 @@ final class ActiveConverterSessionRegistry {
     }
 
     func requestTabSelection(_ tab: ConverterTab) {
+        if tab == .studio && !ConverterTab.isStudioSupported {
+            return
+        }
         prune()
         if let session = activeSession {
             session.entry.selectTab(tab)

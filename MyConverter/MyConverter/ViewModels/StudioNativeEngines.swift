@@ -12387,37 +12387,260 @@ nonisolated struct StudioCustomFFmpegRequest: Sendable {
     let outputExtension: String
     let videoFilter: String?
     let audioFilter: String?
+    let filterComplex: String?
+    let mapStreams: [String]?
     let videoCodec: String?
+    let videoProfile: String?
     let audioCodec: String?
+    let subtitleCodec: String?
+    let subtitleLanguage: String?
     let videoBitrateKbps: Int?
     let audioBitrateKbps: Int?
+    let quality: Int?
     let sampleRateHz: Int?
     let audioChannels: Int?
     let frameRate: Double?
     let startSeconds: Double?
     let durationSeconds: Double?
+    let audioDelaySeconds: Double?
+    let subtitleDelaySeconds: Double?
     let pixelFormat: String?
+    let toneMapHDRToSDR: Bool
+    let stripMetadata: Bool
+    let metadataTitle: String?
+    let metadataTags: String?
+    let attachCoverArt: Bool
     let disableAudio: Bool
     let disableVideo: Bool
+    let disableSubtitles: Bool
+
+    init(
+        outputExtension: String,
+        videoFilter: String? = nil,
+        audioFilter: String? = nil,
+        filterComplex: String? = nil,
+        mapStreams: [String]? = nil,
+        videoCodec: String? = nil,
+        videoProfile: String? = nil,
+        audioCodec: String? = nil,
+        subtitleCodec: String? = nil,
+        subtitleLanguage: String? = nil,
+        videoBitrateKbps: Int? = nil,
+        audioBitrateKbps: Int? = nil,
+        quality: Int? = nil,
+        sampleRateHz: Int? = nil,
+        audioChannels: Int? = nil,
+        frameRate: Double? = nil,
+        startSeconds: Double? = nil,
+        durationSeconds: Double? = nil,
+        audioDelaySeconds: Double? = nil,
+        subtitleDelaySeconds: Double? = nil,
+        pixelFormat: String? = nil,
+        toneMapHDRToSDR: Bool = false,
+        stripMetadata: Bool = false,
+        metadataTitle: String? = nil,
+        metadataTags: String? = nil,
+        attachCoverArt: Bool = false,
+        disableAudio: Bool = false,
+        disableVideo: Bool = false,
+        disableSubtitles: Bool = false
+    ) {
+        self.outputExtension = outputExtension
+        self.videoFilter = videoFilter
+        self.audioFilter = audioFilter
+        self.filterComplex = filterComplex
+        self.mapStreams = mapStreams
+        self.videoCodec = videoCodec
+        self.videoProfile = videoProfile
+        self.audioCodec = audioCodec
+        self.subtitleCodec = subtitleCodec
+        self.subtitleLanguage = subtitleLanguage
+        self.videoBitrateKbps = videoBitrateKbps
+        self.audioBitrateKbps = audioBitrateKbps
+        self.quality = quality
+        self.sampleRateHz = sampleRateHz
+        self.audioChannels = audioChannels
+        self.frameRate = frameRate
+        self.startSeconds = startSeconds
+        self.durationSeconds = durationSeconds
+        self.audioDelaySeconds = audioDelaySeconds
+        self.subtitleDelaySeconds = subtitleDelaySeconds
+        self.pixelFormat = pixelFormat
+        self.toneMapHDRToSDR = toneMapHDRToSDR
+        self.stripMetadata = stripMetadata
+        self.metadataTitle = metadataTitle
+        self.metadataTags = metadataTags
+        self.attachCoverArt = attachCoverArt
+        self.disableAudio = disableAudio
+        self.disableVideo = disableVideo
+        self.disableSubtitles = disableSubtitles
+    }
 }
 
 nonisolated extension StudioAdvancedEngines {
     private static let allowedCustomExtensions: Set<String> = [
         "mp4", "mov", "mkv", "webm", "gif", "m4v", "ts",
-        "mp3", "m4a", "wav", "flac", "opus", "ogg", "aac", "aiff",
-        "png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp"
+        "avi", "flv", "wmv", "mxf", "3gp", "apng",
+        "mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3",
+        "png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp",
+        "srt", "vtt", "ass"
     ]
 
     private static let blockedFilterTokens: [String] = [
         "movie=", "amovie=", "sendcmd", "asendcmd", "zmq", "azmq",
-        "http://", "https://", "file:", "pipe:", "concat:", ";", "`", "$("
+        "http://", "https://", "file:", "pipe:", "concat:", "`", "$("
     ]
 
-    /// Runs a safe, sandboxed, LGPL-compliant custom FFmpeg pipeline using MyConverter's
-    /// bundled `ffmpeg` (macOS) or `EmbeddedFFmpegBridge` (iOS/iPadOS).
+    private static let allowedMetadataKeys: Set<String> = [
+        "title", "artist", "album", "album_artist", "date", "year",
+        "genre", "track", "disc", "comment", "composer", "copyright",
+        "language", "description"
+    ]
+
+    private static func isSubtitleFile(_ file: IntentFile) -> Bool {
+        let ext = URL(filePath: file.filename).pathExtension.lowercased()
+        return ["srt", "vtt", "ass", "ssa"].contains(ext)
+    }
+
+    /// Inspects exact FFmpeg stream indices (`0:v:0`, `0:a:0`, `0:s:0`), language tags, codecs,
+    /// container metadata, and chapters for every attached media file so `-map` can be chosen accurately.
+    static func inspectMediaStreams(_ files: [IntentFile]) async throws -> String {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+
+        var sections: [String] = []
+
+        for (fileIndex, file) in files.prefix(12).enumerated() {
+            try Task.checkCancellation()
+            let fallbackExt = URL(filePath: file.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: file.filename).pathExtension
+            let src = try materialize(file, fallbackExtension: fallbackExt)
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let rawOutput: String = try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
+                let result = try await ffmpegContext.runtime.runCommand(
+                    arguments: ["-hide_banner", "-i", stagedInputURL.path(percentEncoded: false)],
+                    outputLineHandler: nil
+                )
+                return result.output
+            }
+
+            let lines = rawOutput.split(whereSeparator: \.isNewline).map(String.init)
+            var durationLine: String?
+            var containerLine: String?
+            var metadataLines: [String] = []
+            var streamLines: [String] = []
+            var chapterLines: [String] = []
+
+            var inGlobalMetadata = false
+            var inChapters = false
+            var vCount = 0
+            var aCount = 0
+            var sCount = 0
+
+            for line in lines {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("Input #0,") {
+                    containerLine = trimmed
+                        .replacingOccurrences(of: "Input #0, ", with: "")
+                        .components(separatedBy: ", from ").first
+                    inGlobalMetadata = false
+                    inChapters = false
+                    continue
+                }
+                if trimmed == "Metadata:" && streamLines.isEmpty && !inChapters {
+                    inGlobalMetadata = true
+                    continue
+                }
+                if trimmed.hasPrefix("Duration:") {
+                    durationLine = trimmed
+                    inGlobalMetadata = false
+                    inChapters = false
+                    continue
+                }
+                if trimmed == "Chapters:" {
+                    inChapters = true
+                    inGlobalMetadata = false
+                    continue
+                }
+                if trimmed.hasPrefix("Stream #0:") {
+                    inGlobalMetadata = false
+                    inChapters = false
+                    let mapSelector: String
+                    if trimmed.contains(": Video:") {
+                        mapSelector = "0:v:\(vCount)"
+                        vCount += 1
+                    } else if trimmed.contains(": Audio:") {
+                        mapSelector = "0:a:\(aCount)"
+                        aCount += 1
+                    } else if trimmed.contains(": Subtitle:") {
+                        mapSelector = "0:s:\(sCount)"
+                        sCount += 1
+                    } else {
+                        mapSelector = "0:\(streamLines.count)"
+                    }
+                    streamLines.append("- `\(mapSelector)` — \(trimmed)")
+                    continue
+                }
+                if inGlobalMetadata {
+                    if let colon = trimmed.firstIndex(of: ":") {
+                        let key = trimmed[..<colon].trimmingCharacters(in: .whitespaces)
+                        let val = trimmed[trimmed.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                        if !key.isEmpty, !val.isEmpty, metadataLines.count < 10 {
+                            metadataLines.append("\(key): \(val)")
+                        }
+                    }
+                    continue
+                }
+                if inChapters && chapterLines.count < 25 {
+                    if trimmed.hasPrefix("Chapter #") {
+                        chapterLines.append(trimmed)
+                    } else if trimmed.lowercased().hasPrefix("title"), !chapterLines.isEmpty {
+                        let titleVal = trimmed.components(separatedBy: ":").dropFirst().joined(separator: ":").trimmingCharacters(in: .whitespaces)
+                        if !titleVal.isEmpty {
+                            chapterLines[chapterLines.count - 1] += " — \(titleVal)"
+                        }
+                    }
+                }
+            }
+
+            var block: [String] = ["### [\(fileIndex + 1)] \(file.filename)"]
+            if let containerLine, !containerLine.isEmpty {
+                block.append("Container: \(containerLine)")
+            }
+            if let durationLine {
+                block.append(durationLine)
+            }
+            if !streamLines.isEmpty {
+                block.append("Streams (\(streamLines.count)):")
+                block.append(contentsOf: streamLines)
+            } else {
+                block.append("Streams: none detected by FFmpeg.")
+            }
+            if !metadataLines.isEmpty {
+                block.append("Metadata: " + metadataLines.joined(separator: " | "))
+            }
+            if !chapterLines.isEmpty {
+                block.append("Chapters (\(chapterLines.count)):")
+                block.append(contentsOf: chapterLines.map { "- \($0)" })
+            }
+            sections.append(block.joined(separator: "\n"))
+        }
+
+        return sections.joined(separator: "\n\n")
+    }
+
+    /// Runs a safe, sandboxed, LGPL-compliant universal FFmpeg pipeline supporting both
+    /// single-file batch processing and multi-input `-filter_complex` / `-map` compositing,
+    /// soft subtitle muxing, audio/subtitle `-itsoffset` sync, cover art attachment,
+    /// HDR-to-SDR tone-mapping, quality-based encoding, ProRes/H.264 profiles, rich metadata, and subtitle extraction.
     static func runCustomFFmpegPipeline(
         _ files: [IntentFile],
-        request: StudioCustomFFmpegRequest
+        request: StudioCustomFFmpegRequest,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> [StudioOutputFile] {
         guard !files.isEmpty else {
             throw StudioAdvancedEngineError.exportFailed
@@ -12438,31 +12661,368 @@ nonisolated extension StudioAdvancedEngines {
         if let af = request.audioFilter, isUnsafeFilterGraph(af) {
             throw ConversionError.ffmpegFailed(-1, "Unsupported or unsafe audio filter expression.")
         }
+        if let fc = request.filterComplex, isUnsafeFilterGraph(fc) {
+            throw ConversionError.ffmpegFailed(-1, "Unsupported or unsafe filter_complex expression.")
+        }
 
-        let audioOnlyExtensions: Set<String> = ["mp3", "m4a", "wav", "flac", "opus", "ogg", "aac", "aiff"]
+        let audioOnlyExtensions: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3"]
         let imageOnlyExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp"]
-        let effectiveDisableVideo = request.disableVideo || audioOnlyExtensions.contains(targetExt)
-        let effectiveDisableAudio = request.disableAudio || imageOnlyExtensions.contains(targetExt) || targetExt == "gif"
+        let subtitleOnlyExtensions: Set<String> = ["srt", "vtt", "ass"]
+        let isSubtitleExport = subtitleOnlyExtensions.contains(targetExt)
+        let isAudioOnlyTarget = audioOnlyExtensions.contains(targetExt)
 
-        // Filter out non-media files (PDF/TXT/ZIP) when mixed with media files so FFmpeg never crashes on documents
+        // Include video, audio, image, AND subtitle files (.srt/.vtt/.ass) so soft subtitle muxing works cleanly
         let mediaOnlyFiles = files.filter {
             StudioWorkspaceModel.isVideoFile($0)
                 || StudioWorkspaceModel.isAudioFile($0)
                 || StudioWorkspaceModel.isImageFile($0)
+                || isSubtitleFile($0)
         }
         var targetFiles = mediaOnlyFiles.isEmpty ? files : mediaOnlyFiles
-        if effectiveDisableVideo {
-            let avFiles = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) || StudioWorkspaceModel.isAudioFile($0) }
-            if !avFiles.isEmpty { targetFiles = avFiles }
-        } else if imageOnlyExtensions.contains(targetExt) {
-            let visualFiles = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) || StudioWorkspaceModel.isImageFile($0) }
-            if !visualFiles.isEmpty { targetFiles = visualFiles }
+
+        let hasVideoInput = targetFiles.contains { StudioWorkspaceModel.isVideoFile($0) }
+        let hasAudioInput = targetFiles.contains { StudioWorkspaceModel.isAudioFile($0) }
+        let hasSubtitleInput = targetFiles.contains { isSubtitleFile($0) }
+        let hasImageInput = targetFiles.contains { StudioWorkspaceModel.isImageFile($0) }
+
+        let wantsSubtitleMux = hasVideoInput && hasSubtitleInput && !isSubtitleExport && !isAudioOnlyTarget && !imageOnlyExtensions.contains(targetExt)
+        let wantsCoverArtAttach = request.attachCoverArt && hasImageInput && (hasAudioInput || hasVideoInput) && !isSubtitleExport && !imageOnlyExtensions.contains(targetExt)
+
+        let effectiveDisableVideo = (request.disableVideo || isAudioOnlyTarget || isSubtitleExport) && !wantsCoverArtAttach
+        let effectiveDisableAudio = request.disableAudio || imageOnlyExtensions.contains(targetExt) || targetExt == "gif" || targetExt == "apng" || isSubtitleExport
+
+        let trimmedFC = request.filterComplex?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let sanitizedMaps = (request.mapStreams ?? []).compactMap(sanitizeMapSpec)
+        let referencesMultipleInputs = sanitizedMaps.contains { map in
+            guard let first = map.first, first.isNumber, let idx = Int(String(first)) else { return false }
+            return idx >= 1
+        }
+        let useMultiInputMode = !trimmedFC.isEmpty
+            || (referencesMultipleInputs && targetFiles.count >= 2)
+            || wantsSubtitleMux
+            || wantsCoverArtAttach
+
+        if wantsCoverArtAttach {
+            // Ensure primary media file is input 0 and cover image is input 1
+            let primaryMedia = targetFiles.first { StudioWorkspaceModel.isAudioFile($0) || StudioWorkspaceModel.isVideoFile($0) }
+            let coverImage = targetFiles.first { StudioWorkspaceModel.isImageFile($0) }
+            if let primaryMedia, let coverImage {
+                targetFiles = [primaryMedia, coverImage]
+            }
+        } else if wantsSubtitleMux && sanitizedMaps.isEmpty && trimmedFC.isEmpty {
+            // Ensure video is input 0 and subtitle file(s) follow
+            let videos = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) }
+            let subs = targetFiles.filter { isSubtitleFile($0) }
+            if let primaryVideo = videos.first, !subs.isEmpty {
+                targetFiles = [primaryVideo] + subs
+            }
+        } else if !useMultiInputMode {
+            if effectiveDisableVideo && !isSubtitleExport {
+                let avFiles = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) || StudioWorkspaceModel.isAudioFile($0) }
+                if !avFiles.isEmpty { targetFiles = avFiles }
+            } else if imageOnlyExtensions.contains(targetExt) {
+                let visualFiles = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) || StudioWorkspaceModel.isImageFile($0) }
+                if !visualFiles.isEmpty { targetFiles = visualFiles }
+            }
         }
 
         let outputDir = try studioOutputDirectory()
-        var outputs: [StudioOutputFile] = []
+        let parsedMetadata = parseMetadataTags(request.metadataTags)
+        let cleanSubtitleLang = sanitizeLanguageCode(request.subtitleLanguage)
 
-        for file in targetFiles {
+        func appendCommonOutputArgs(
+            to args: inout [String],
+            useFilterComplex: Bool,
+            autoSubtitleMuxCount: Int = 0,
+            autoCoverArtAudioOnly: Bool = false,
+            autoCoverArtVideo: Bool = false,
+            singleInputAudioOffsetApplied: Bool = false
+        ) {
+            if let dur = request.durationSeconds, dur > 0.05 {
+                args += ["-t", String(format: "%.3f", dur)]
+            }
+
+            if useFilterComplex && !trimmedFC.isEmpty {
+                args += ["-filter_complex", trimmedFC]
+            }
+
+            if !sanitizedMaps.isEmpty {
+                for mapSpec in sanitizedMaps {
+                    args += ["-map", mapSpec]
+                }
+            } else if singleInputAudioOffsetApplied {
+                args += ["-map", "0:v?", "-map", "1:a"]
+            } else if autoCoverArtAudioOnly {
+                args += ["-map", "0:a", "-map", "1:0"]
+            } else if autoCoverArtVideo {
+                args += ["-map", "0", "-map", "1:0"]
+            } else if autoSubtitleMuxCount > 0 {
+                args += ["-map", "0:v?", "-map", "0:a?"]
+                for subIdx in 1...autoSubtitleMuxCount {
+                    args += ["-map", "\(subIdx):0"]
+                }
+            }
+
+            let trimmedVF = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let trimmedAF = request.audioFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let hdrChain = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+            let combinedVF: String = {
+                guard !useFilterComplex else { return "" }
+                if request.toneMapHDRToSDR && !trimmedVF.isEmpty {
+                    return "\(hdrChain),\(trimmedVF)"
+                }
+                if request.toneMapHDRToSDR {
+                    return hdrChain
+                }
+                return trimmedVF
+            }()
+
+            let needsVideoReencode = useFilterComplex
+                || !combinedVF.isEmpty
+                || request.frameRate != nil
+                || request.videoBitrateKbps != nil
+                || request.quality != nil
+                || request.pixelFormat != nil
+                || request.videoProfile != nil
+                || request.toneMapHDRToSDR
+            let needsAudioReencode = useFilterComplex
+                || !trimmedAF.isEmpty
+                || request.audioBitrateKbps != nil
+                || request.sampleRateHz != nil
+                || request.audioChannels != nil
+
+            if autoCoverArtAudioOnly {
+                args += ["-c:v", "mjpeg", "-disposition:v:0", "attached_pic"]
+                if targetExt == "mp3" {
+                    args += ["-id3v2_version", "3"]
+                }
+            } else if effectiveDisableVideo {
+                args.append("-vn")
+            } else {
+                if !combinedVF.isEmpty {
+                    let normalizedVF: String
+                    if ["mp4", "mov", "m4v"].contains(targetExt) && combinedVF.contains("scale=") {
+                        normalizedVF = combinedVF
+                            .replacingOccurrences(of: ":-1", with: ":-2")
+                            .replacingOccurrences(of: "scale=-1:", with: "scale=-2:")
+                    } else {
+                        normalizedVF = combinedVF
+                    }
+                    args += ["-vf", normalizedVF]
+                }
+                if let fps = request.frameRate, fps >= 1, fps <= 120 {
+                    args += ["-r", String(format: "%.3g", fps)]
+                }
+                let resolvedVC = sanitizeVideoCodec(request.videoCodec, targetExt: targetExt)
+                if autoCoverArtVideo {
+                    if let resolvedVC, !(resolvedVC == "copy" && needsVideoReencode) {
+                        args += ["-c:v:0", resolvedVC]
+                    } else if !needsVideoReencode {
+                        args += ["-c:v:0", "copy"]
+                    }
+                    args += ["-c:v:1", "mjpeg", "-disposition:v:1", "attached_pic"]
+                } else if let resolvedVC {
+                    if !(resolvedVC == "copy" && needsVideoReencode) {
+                        args += ["-c:v", resolvedVC]
+                    }
+                } else if autoSubtitleMuxCount > 0 && !needsVideoReencode {
+                    args += ["-c:v", "copy"]
+                }
+
+                if let profileArg = sanitizeVideoProfile(request.videoProfile, videoCodec: resolvedVC) {
+                    args += ["-profile:v", profileArg]
+                }
+
+                if let q = request.quality, q >= 1, q <= 100 {
+                    let vc = resolvedVC ?? ""
+                    if vc == "libvpx-vp9" || vc == "libsvtav1" {
+                        let crf = max(4, min(51, Int((Double(100 - q) * 0.51).rounded())))
+                        args += ["-crf", "\(crf)"]
+                        if vc == "libvpx-vp9" && request.videoBitrateKbps == nil {
+                            args += ["-b:v", "0"]
+                        }
+                    } else {
+                        args += ["-q:v", "\(q)"]
+                    }
+                }
+                if let vBitrate = request.videoBitrateKbps, vBitrate >= 64, vBitrate <= 100_000 {
+                    args += ["-b:v", "\(vBitrate)k"]
+                }
+                if let pixFmt = sanitizeToken(request.pixelFormat), !pixFmt.isEmpty {
+                    args += ["-pix_fmt", pixFmt]
+                } else if request.toneMapHDRToSDR {
+                    args += ["-pix_fmt", "yuv420p"]
+                }
+            }
+
+            if effectiveDisableAudio {
+                args.append("-an")
+            } else {
+                if !useFilterComplex && !trimmedAF.isEmpty {
+                    args += ["-af", trimmedAF]
+                }
+                if let resolvedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt) {
+                    if !(resolvedAC == "copy" && needsAudioReencode) {
+                        args += ["-c:a", resolvedAC]
+                    }
+                } else if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied) && !needsAudioReencode {
+                    args += ["-c:a", "copy"]
+                }
+                if let aBitrate = request.audioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
+                    args += ["-b:a", "\(aBitrate)k"]
+                }
+                if let sr = request.sampleRateHz, [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 96000].contains(sr) {
+                    args += ["-ar", "\(sr)"]
+                }
+                if let ch = request.audioChannels, ch >= 1, ch <= 8 {
+                    args += ["-ac", "\(ch)"]
+                }
+            }
+
+            if request.disableSubtitles && !isSubtitleExport && autoSubtitleMuxCount == 0 {
+                args.append("-sn")
+            } else if autoSubtitleMuxCount > 0 || request.subtitleCodec != nil {
+                if let resolvedSC = sanitizeSubtitleCodec(request.subtitleCodec, targetExt: targetExt) {
+                    args += ["-c:s", resolvedSC]
+                }
+                if let cleanSubtitleLang {
+                    args += ["-metadata:s:s:0", "language=\(cleanSubtitleLang)"]
+                }
+            }
+
+            if request.stripMetadata {
+                args += ["-map_metadata", "-1"]
+            }
+
+            if let metaTitle = request.metadataTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !metaTitle.isEmpty {
+                let cleanTitle = metaTitle.replacingOccurrences(of: "\n", with: " ")
+                args += ["-metadata", "title=\(String(cleanTitle.prefix(120)))"]
+            }
+
+            for (key, value) in parsedMetadata {
+                args += ["-metadata", "\(key)=\(value)"]
+            }
+
+            if ["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo && !autoCoverArtAudioOnly {
+                args += ["-movflags", "+faststart"]
+            }
+
+            if targetExt == "m4r" {
+                args += ["-f", "ipod"]
+            }
+
+            if targetExt == "gif" {
+                args += ["-loop", "0"]
+            }
+
+            if targetExt == "apng" {
+                args += ["-plays", "0"]
+            }
+
+            if imageOnlyExtensions.contains(targetExt) {
+                args += ["-frames:v", "1"]
+            }
+        }
+
+        // Multi-input / `-filter_complex` / soft-subtitle mux / cover-art execution path (up to 6 inputs -> 1 output)
+        if useMultiInputMode {
+            let cappedFiles = Array(targetFiles.prefix(6))
+            var materialized: [(url: URL, ownsTemp: Bool)] = []
+            defer {
+                for item in materialized where item.ownsTemp {
+                    try? OutputPathUtilities.removeFileIfExists(at: item.url)
+                }
+            }
+            for file in cappedFiles {
+                try Task.checkCancellation()
+                let fallbackExt = URL(filePath: file.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: file.filename).pathExtension
+                materialized.append(try materialize(file, fallbackExtension: fallbackExt))
+            }
+
+            let stem = safeStem(from: cappedFiles.first?.filename ?? "studio_mix", fallback: "studio_mix")
+            let destURL = outputDir.appending(
+                path: "\(stem)_ffmpeg_\(UUID().uuidString.prefix(6)).\(targetExt)",
+                directoryHint: .notDirectory
+            )
+
+            let subtitleCount = wantsSubtitleMux ? cappedFiles.dropFirst().filter { isSubtitleFile($0) }.count : 0
+
+            let multiInputDuration: Double?
+            if let dur = request.durationSeconds, dur > 0.1 {
+                multiInputDuration = dur
+            } else if let firstURL = materialized.first?.url {
+                multiInputDuration = await probeMediaDurationSeconds(for: firstURL)
+            } else {
+                multiInputDuration = nil
+            }
+
+            try await withStagedFFmpegInputs(materialized.map(\.url)) { stagedURLs in
+                var args: [String] = ["-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1"]
+                if let start = request.startSeconds, start > 0 {
+                    args += ["-ss", String(format: "%.3f", start)]
+                }
+                for (index, stagedURL) in stagedURLs.enumerated() {
+                    if index >= 1 {
+                        if wantsSubtitleMux, let subDelay = request.subtitleDelaySeconds, abs(subDelay) >= 0.01 {
+                            args += ["-itsoffset", String(format: "%.3f", subDelay)]
+                        } else if !wantsSubtitleMux, index == 1, let audDelay = request.audioDelaySeconds, abs(audDelay) >= 0.01 {
+                            args += ["-itsoffset", String(format: "%.3f", audDelay)]
+                        }
+                    }
+                    args += ["-i", stagedURL.path(percentEncoded: false)]
+                }
+                appendCommonOutputArgs(
+                    to: &args,
+                    useFilterComplex: !trimmedFC.isEmpty,
+                    autoSubtitleMuxCount: subtitleCount,
+                    autoCoverArtAudioOnly: wantsCoverArtAttach && isAudioOnlyTarget,
+                    autoCoverArtVideo: wantsCoverArtAttach && !isAudioOnlyTarget
+                )
+                args.append(destURL.path(percentEncoded: false))
+
+                let result = try await ffmpegContext.runtime.runCommand(
+                    arguments: args,
+                    outputLineHandler: { line in
+                        guard let onSubProgress else { return }
+                        if line.trimmingCharacters(in: .whitespacesAndNewlines) == "progress=end" {
+                            onSubProgress(1.0)
+                        } else if let dur = multiInputDuration, dur > 0.1,
+                                  let sec = parseFFmpegProgressSeconds(from: line) {
+                            onSubProgress(min(0.99, max(0.01, sec / dur)))
+                        }
+                    }
+                )
+                guard result.terminationStatus == 0 else {
+                    let detail = result.output
+                        .split(whereSeparator: \.isNewline)
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty && !$0.contains("=") }
+                        .suffix(3)
+                        .joined(separator: " | ")
+                    throw ConversionError.ffmpegFailed(
+                        result.terminationStatus,
+                        detail.isEmpty ? "FFmpeg exited with code \(result.terminationStatus)." : detail
+                    )
+                }
+            }
+
+            guard FileManager.default.fileExists(atPath: destURL.path(percentEncoded: false)),
+                  let size = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize),
+                  size > 0 else {
+                try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                throw ConversionError.ffmpegFailed(-1, "FFmpeg produced an empty output file.")
+            }
+
+            onSubProgress?(1.0)
+            return [makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)")]
+        }
+
+        // Standard per-file batch execution path
+        var outputs: [StudioOutputFile] = []
+        let totalCount = Double(max(1, targetFiles.count))
+
+        for (fileIdx, file) in targetFiles.enumerated() {
             try Task.checkCancellation()
             let fallbackExt = URL(filePath: file.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: file.filename).pathExtension
             let src = try materialize(file, fallbackExtension: fallbackExt)
@@ -12474,8 +13034,26 @@ nonisolated extension StudioAdvancedEngines {
                 directoryHint: .notDirectory
             )
 
+            let applySingleInputAudioOffset = (request.audioDelaySeconds.map { abs($0) >= 0.01 } ?? false)
+                && !effectiveDisableVideo
+                && !effectiveDisableAudio
+                && sanitizedMaps.isEmpty
+
+            let expectedDur: Double?
+            if let dur = request.durationSeconds, dur > 0.1 {
+                expectedDur = dur
+            } else if let rawDur = await probeMediaDurationSeconds(for: src.url) {
+                let startOffset = max(0, request.startSeconds ?? 0)
+                let rem = rawDur - startOffset
+                expectedDur = rem > 0.1 ? rem : rawDur
+            } else {
+                expectedDur = nil
+            }
+            let baseFraction = Double(fileIdx) / totalCount
+            let sliceFraction = 1.0 / totalCount
+
             try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
-                var args: [String] = ["-y", "-hide_banner", "-loglevel", "error"]
+                var args: [String] = ["-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1"]
 
                 if let start = request.startSeconds, start > 0 {
                     args += ["-ss", String(format: "%.3f", start)]
@@ -12483,99 +13061,39 @@ nonisolated extension StudioAdvancedEngines {
 
                 args += ["-i", stagedInputURL.path(percentEncoded: false)]
 
-                if let dur = request.durationSeconds, dur > 0.05 {
-                    args += ["-t", String(format: "%.3f", dur)]
+                if applySingleInputAudioOffset, let delay = request.audioDelaySeconds {
+                    args += ["-itsoffset", String(format: "%.3f", delay)]
+                    if let start = request.startSeconds, start > 0 {
+                        args += ["-ss", String(format: "%.3f", start)]
+                    }
+                    args += ["-i", stagedInputURL.path(percentEncoded: false)]
                 }
 
-                let trimmedVF = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let trimmedAF = request.audioFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let needsVideoReencode = !trimmedVF.isEmpty
-                    || request.frameRate != nil
-                    || request.videoBitrateKbps != nil
-                    || request.pixelFormat != nil
-                let needsAudioReencode = !trimmedAF.isEmpty
-                    || request.audioBitrateKbps != nil
-                    || request.sampleRateHz != nil
-                    || request.audioChannels != nil
-
-                if effectiveDisableVideo {
-                    args.append("-vn")
-                } else {
-                    if !trimmedVF.isEmpty {
-                        // Prevent odd-dimension H.264/HEVC failures from `scale=W:-1` or `scale=-1:H`
-                        let normalizedVF: String
-                        if ["mp4", "mov", "m4v"].contains(targetExt) && trimmedVF.contains("scale=") {
-                            normalizedVF = trimmedVF
-                                .replacingOccurrences(of: ":-1", with: ":-2")
-                                .replacingOccurrences(of: "scale=-1:", with: "scale=-2:")
-                        } else {
-                            normalizedVF = trimmedVF
-                        }
-                        args += ["-vf", normalizedVF]
-                    }
-                    if let fps = request.frameRate, fps >= 1, fps <= 120 {
-                        args += ["-r", String(format: "%.3g", fps)]
-                    }
-                    if let resolvedVC = sanitizeVideoCodec(request.videoCodec, targetExt: targetExt) {
-                        // Never combine `-c:v copy` with video filters/rescaling/re-framing
-                        if !(resolvedVC == "copy" && needsVideoReencode) {
-                            args += ["-c:v", resolvedVC]
-                        }
-                    }
-                    if let vBitrate = request.videoBitrateKbps, vBitrate >= 64, vBitrate <= 100_000 {
-                        args += ["-b:v", "\(vBitrate)k"]
-                    }
-                    if let pixFmt = sanitizeToken(request.pixelFormat), !pixFmt.isEmpty {
-                        args += ["-pix_fmt", pixFmt]
-                    }
-                }
-
-                if effectiveDisableAudio {
-                    args.append("-an")
-                } else {
-                    if !trimmedAF.isEmpty {
-                        args += ["-af", trimmedAF]
-                    }
-                    if let resolvedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt) {
-                        // Never combine `-c:a copy` with audio filters/resampling/channel remapping
-                        if !(resolvedAC == "copy" && needsAudioReencode) {
-                            args += ["-c:a", resolvedAC]
-                        }
-                    }
-                    if let aBitrate = request.audioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
-                        args += ["-b:a", "\(aBitrate)k"]
-                    }
-                    if let sr = request.sampleRateHz, [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 96000].contains(sr) {
-                        args += ["-ar", "\(sr)"]
-                    }
-                    if let ch = request.audioChannels, ch >= 1, ch <= 8 {
-                        args += ["-ac", "\(ch)"]
-                    }
-                }
-
-                if ["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo {
-                    args += ["-movflags", "+faststart"]
-                }
-
-                if targetExt == "gif" {
-                    args += ["-loop", "0"]
-                }
-
-                if imageOnlyExtensions.contains(targetExt) {
-                    args += ["-frames:v", "1"]
-                }
-
+                appendCommonOutputArgs(
+                    to: &args,
+                    useFilterComplex: false,
+                    singleInputAudioOffsetApplied: applySingleInputAudioOffset
+                )
                 args.append(destURL.path(percentEncoded: false))
 
                 let result = try await ffmpegContext.runtime.runCommand(
                     arguments: args,
-                    outputLineHandler: nil
+                    outputLineHandler: { line in
+                        guard let onSubProgress else { return }
+                        if line.trimmingCharacters(in: .whitespacesAndNewlines) == "progress=end" {
+                            onSubProgress(min(1.0, baseFraction + sliceFraction))
+                        } else if let dur = expectedDur, dur > 0.1,
+                                  let sec = parseFFmpegProgressSeconds(from: line) {
+                            let local = min(0.99, max(0.01, sec / dur))
+                            onSubProgress(min(0.99, baseFraction + local * sliceFraction))
+                        }
+                    }
                 )
                 guard result.terminationStatus == 0 else {
                     let detail = result.output
                         .split(whereSeparator: \.isNewline)
                         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                        .filter { !$0.isEmpty }
+                        .filter { !$0.isEmpty && !$0.contains("=") }
                         .suffix(3)
                         .joined(separator: " | ")
                     throw ConversionError.ffmpegFailed(
@@ -12593,12 +13111,323 @@ nonisolated extension StudioAdvancedEngines {
             }
 
             outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)"))
+            onSubProgress?(min(1.0, Double(fileIdx + 1) / totalCount))
         }
 
         if outputs.isEmpty {
             throw StudioAdvancedEngineError.exportFailed
         }
         return outputs
+    }
+
+    private static func probeMediaDurationSeconds(for url: URL) async -> Double? {
+        let asset = AVURLAsset(url: url)
+        guard let duration = try? await asset.load(.duration) else { return nil }
+        let sec = CMTimeGetSeconds(duration)
+        return sec.isFinite && sec > 0.1 ? sec : nil
+    }
+
+    private static func parseFFmpegProgressSeconds(from line: String) -> Double? {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("out_time_us="),
+           let us = Double(trimmed.dropFirst("out_time_us=".count)),
+           us >= 0 {
+            return us / 1_000_000.0
+        }
+        if trimmed.hasPrefix("out_time_ms="),
+           let us = Double(trimmed.dropFirst("out_time_ms=".count)),
+           us >= 0 {
+            return us / 1_000_000.0
+        }
+        return nil
+    }
+
+    /// 2-Pass FFmpeg black-bar letterbox/pillarbox detector (`cropdetect`) + automatic clean crop.
+    static func autoCropBlackBars(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        let videoFiles = files.filter { StudioWorkspaceModel.isVideoFile($0) }
+        let targetFiles = videoFiles.isEmpty ? files : videoFiles
+        guard !targetFiles.isEmpty else { throw StudioAdvancedEngineError.exportFailed }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+        let total = Double(max(1, targetFiles.count))
+
+        for (idx, file) in targetFiles.enumerated() {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let fallbackExt = ext.isEmpty ? "mp4" : ext
+            let src = try materialize(file, fallbackExtension: fallbackExt)
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "cropped")
+            let outExt = ["mp4", "mov", "mkv", "webm"].contains(fallbackExt) ? fallbackExt : "mp4"
+            let destURL = outputDir.appending(
+                path: "\(stem)_autocrop_\(UUID().uuidString.prefix(6)).\(outExt)",
+                directoryHint: .notDirectory
+            )
+            let expectedDur = await probeMediaDurationSeconds(for: src.url)
+            let baseFrac = Double(idx) / total
+            let sliceFrac = 1.0 / total
+
+            try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
+                // Pass 1: Sample up to 12 seconds with cropdetect
+                let detectArgs = [
+                    "-hide_banner", "-t", "12",
+                    "-i", stagedInputURL.path(percentEncoded: false),
+                    "-vf", "cropdetect=24:16:0",
+                    "-f", "null", "-"
+                ]
+                let detectResult = try await ffmpegContext.runtime.runCommand(
+                    arguments: detectArgs,
+                    outputLineHandler: nil
+                )
+                onSubProgress?(min(0.99, baseFrac + sliceFrac * 0.25))
+
+                var cropCounts: [String: Int] = [:]
+                for line in detectResult.output.split(whereSeparator: \.isNewline) {
+                    if let range = line.range(of: "crop=") {
+                        let expr = String(line[range.lowerBound...])
+                            .split(whereSeparator: \.isWhitespace)
+                            .first
+                            .map(String.init) ?? ""
+                        if expr.hasPrefix("crop="), expr.split(separator: ":").count == 4 {
+                            cropCounts[expr, default: 0] += 1
+                        }
+                    }
+                }
+                guard let bestCrop = cropCounts.max(by: { $0.value < $1.value })?.key else {
+                    throw ConversionError.ffmpegFailed(-1, "No black letterbox/pillarbox borders detected to crop.")
+                }
+
+                // Pass 2: Apply detected crop expression with VideoToolbox encoding
+                let vc = outExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
+                var encodeArgs = [
+                    "-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1",
+                    "-i", stagedInputURL.path(percentEncoded: false),
+                    "-vf", bestCrop,
+                    "-c:v", vc,
+                    "-c:a", "copy"
+                ]
+                if ["mp4", "mov"].contains(outExt) {
+                    encodeArgs += ["-movflags", "+faststart"]
+                }
+                encodeArgs.append(destURL.path(percentEncoded: false))
+
+                let encResult = try await ffmpegContext.runtime.runCommand(
+                    arguments: encodeArgs,
+                    outputLineHandler: { line in
+                        guard let onSubProgress else { return }
+                        if line.trimmingCharacters(in: .whitespacesAndNewlines) == "progress=end" {
+                            onSubProgress(min(1.0, baseFrac + sliceFrac))
+                        } else if let dur = expectedDur, dur > 0.1,
+                                  let sec = parseFFmpegProgressSeconds(from: line) {
+                            let local = 0.25 + 0.74 * min(1.0, max(0.0, sec / dur))
+                            onSubProgress(min(0.99, baseFrac + local * sliceFrac))
+                        }
+                    }
+                )
+                guard encResult.terminationStatus == 0 else {
+                    throw ConversionError.ffmpegFailed(encResult.terminationStatus, "Auto-crop encoding failed.")
+                }
+            }
+
+            outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_autocrop.\(outExt)"))
+            onSubProgress?(min(1.0, Double(idx + 1) / total))
+        }
+        return outputs
+    }
+
+    /// Losslessly splits video or audio into keyframe-aligned segments every `segmentSeconds` without re-encoding (`-f segment -c copy`).
+    static func losslessSegmentSplit(
+        _ files: [IntentFile],
+        segmentSeconds: Int,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.exportFailed }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+
+        let clampedSec = max(2, min(segmentSeconds, 3600))
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+
+        for (idx, file) in files.prefix(6).enumerated() {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let outExt = ext.isEmpty ? "mp4" : ext
+            let src = try materialize(file, fallbackExtension: outExt)
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "segment")
+            let batchDir = outputDir.appending(path: "seg_\(UUID().uuidString.prefix(6))", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: batchDir, withIntermediateDirectories: true)
+            let patternURL = batchDir.appending(path: "\(stem)_part%03d.\(outExt)", directoryHint: .notDirectory)
+
+            try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
+                let args = [
+                    "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", stagedInputURL.path(percentEncoded: false),
+                    "-c", "copy",
+                    "-map", "0",
+                    "-f", "segment",
+                    "-segment_time", "\(clampedSec)",
+                    "-reset_timestamps", "1",
+                    patternURL.path(percentEncoded: false)
+                ]
+                let result = try await ffmpegContext.runtime.runCommand(
+                    arguments: args,
+                    outputLineHandler: nil
+                )
+                guard result.terminationStatus == 0 else {
+                    throw ConversionError.ffmpegFailed(result.terminationStatus, "Lossless segment split failed.")
+                }
+            }
+
+            let created = (try? FileManager.default.contentsOfDirectory(
+                at: batchDir,
+                includingPropertiesForKeys: [.fileSizeKey],
+                options: [.skipsHiddenFiles]
+            ))?.sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
+
+            for url in created {
+                outputs.append(makeOutputFile(url: url, filename: url.lastPathComponent))
+            }
+            onSubProgress?(min(1.0, Double(idx + 1) / Double(max(1, min(files.count, 6)))))
+        }
+
+        guard !outputs.isEmpty else {
+            throw ConversionError.ffmpegFailed(-1, "Segment split produced no output clips.")
+        }
+        return outputs
+    }
+
+    /// Computes objective FFmpeg SSIM and PSNR quality scores between 2 attached videos (original vs converted).
+    static func compareVideoQualitySSIMPSNR(_ files: [IntentFile]) async throws -> String {
+        let videos = files.filter { StudioWorkspaceModel.isVideoFile($0) }
+        guard videos.count >= 2 else {
+            throw ConversionError.ffmpegFailed(-1, "Attach 2 video files (original and converted) to measure SSIM/PSNR quality.")
+        }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+
+        let first = videos[0]
+        let second = videos[1]
+        let ext1 = URL(filePath: first.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: first.filename).pathExtension
+        let ext2 = URL(filePath: second.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: second.filename).pathExtension
+        let src1 = try materialize(first, fallbackExtension: ext1)
+        let src2 = try materialize(second, fallbackExtension: ext2)
+        defer {
+            if src1.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src1.url) }
+            if src2.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src2.url) }
+        }
+
+        let rawOutput: String = try await withStagedFFmpegInputs([src1.url, src2.url]) { stagedURLs in
+            // Cap analysis to first 45s for fast on-device responsiveness; scale2ref aligns resolution if compressed was downscaled
+            let args = [
+                "-hide_banner", "-t", "45",
+                "-i", stagedURLs[0].path(percentEncoded: false),
+                "-t", "45",
+                "-i", stagedURLs[1].path(percentEncoded: false),
+                "-filter_complex", "[1:v][0:v]scale2ref[dist][ref];[dist]split=2[d1][d2];[ref]split=2[r1][r2];[d1][r1]ssim;[d2][r2]psnr",
+                "-f", "null", "-"
+            ]
+            let result = try await ffmpegContext.runtime.runCommand(
+                arguments: args,
+                outputLineHandler: nil
+            )
+            return result.output
+        }
+
+        let lines = rawOutput.split(whereSeparator: \.isNewline).map(String.init)
+        let ssimLine = lines.last(where: { $0.contains("SSIM") && $0.contains("All:") })
+        let psnrLine = lines.last(where: { $0.contains("PSNR") && $0.contains("average:") })
+
+        let size1 = (try? src1.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let size2 = (try? src2.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let size1Str = ByteCountFormatter.string(fromByteCount: Int64(size1), countStyle: .file)
+        let size2Str = ByteCountFormatter.string(fromByteCount: Int64(size2), countStyle: .file)
+
+        var report: [String] = [
+            "### Video Quality Comparison (SSIM / PSNR)",
+            "- Reference: \(first.filename) (\(size1Str))",
+            "- Compared: \(second.filename) (\(size2Str))"
+        ]
+        if let ssimLine {
+            report.append("- **SSIM**: \(ssimLine.trimmingCharacters(in: .whitespaces))")
+        }
+        if let psnrLine {
+            report.append("- **PSNR**: \(psnrLine.trimmingCharacters(in: .whitespaces))")
+        }
+        if ssimLine == nil && psnrLine == nil {
+            report.append("- Could not parse SSIM/PSNR lines from FFmpeg output.")
+        } else {
+            report.append("Guide: SSIM ≥ 0.95 / PSNR ≥ 38 dB indicates visually transparent quality; SSIM 0.90–0.95 / PSNR 32–38 dB is good compression.")
+        }
+        return report.joined(separator: "\n")
+    }
+
+    private static func withStagedFFmpegInputs<T>(
+        _ urls: [URL],
+        accumulated: [URL] = [],
+        operation: ([URL]) async throws -> T
+    ) async throws -> T {
+        guard let first = urls.first else {
+            return try await operation(accumulated)
+        }
+        let rest = Array(urls.dropFirst())
+        return try await VideoConversionEngine.withStagedFFmpegInput(for: first) { staged in
+            try await withStagedFFmpegInputs(rest, accumulated: accumulated + [staged], operation: operation)
+        }
+    }
+
+    private static func sanitizeMapSpec(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 32 else { return nil }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_:[]?-"))
+        guard trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return trimmed
+    }
+
+    private static func parseMetadataTags(_ raw: String?) -> [(String, String)] {
+        guard let raw else { return [] }
+        let pairs = raw.split(whereSeparator: { $0 == ";" || $0 == "\n" })
+        var results: [(String, String)] = []
+        for pair in pairs {
+            guard let eq = pair.firstIndex(of: "=") else { continue }
+            let key = pair[..<eq].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let value = pair[pair.index(after: eq)...]
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "\n", with: " ")
+            guard allowedMetadataKeys.contains(key), !value.isEmpty else { continue }
+            results.append((key, String(value.prefix(160))))
+            if results.count >= 12 { break }
+        }
+        return results
+    }
+
+    private static func sanitizeLanguageCode(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let map: [String: String] = [
+            "ko": "kor", "kr": "kor", "korean": "kor",
+            "en": "eng", "us": "eng", "english": "eng",
+            "ja": "jpn", "jp": "jpn", "japanese": "jpn",
+            "zh": "zho", "cn": "zho", "chinese": "zho",
+            "es": "spa", "spanish": "spa",
+            "fr": "fra", "french": "fra",
+            "de": "deu", "german": "deu"
+        ]
+        if let mapped = map[clean] { return mapped }
+        guard clean.count == 3, clean.allSatisfy(\.isLetter) else { return nil }
+        return clean
     }
 
     private static func isUnsafeFilterGraph(_ graph: String) -> Bool {
@@ -12615,9 +13444,51 @@ nonisolated extension StudioAdvancedEngines {
         return trimmed
     }
 
+    private static func sanitizeVideoProfile(_ raw: String?, videoCodec: String?) -> String? {
+        guard let token = sanitizeToken(raw) else { return nil }
+        if videoCodec == "prores_videotoolbox" || ["proxy", "lt", "standard", "422", "hq", "422hq", "4444", "4444xq"].contains(token) {
+            switch token {
+            case "proxy", "0": return "0"
+            case "lt", "1": return "1"
+            case "standard", "422", "2": return "2"
+            case "hq", "422hq", "3": return "3"
+            case "4444", "4": return "4"
+            case "4444xq", "5": return "5"
+            default: return nil
+            }
+        }
+        let allowedProfiles: Set<String> = ["baseline", "main", "high", "main10"]
+        return allowedProfiles.contains(token) ? token : nil
+    }
+
+    private static func sanitizeSubtitleCodec(_ raw: String?, targetExt: String) -> String? {
+        let token = sanitizeToken(raw)
+        switch targetExt {
+        case "mp4", "mov", "m4v", "3gp":
+            return "mov_text"
+        case "webm":
+            return "webvtt"
+        case "mkv":
+            if let token, ["copy", "srt", "subrip", "ass", "webvtt"].contains(token) {
+                return token
+            }
+            return "srt"
+        default:
+            return token
+        }
+    }
+
     /// Enforces LGPL-safe, container-compatible, and hardware-accelerated Apple VideoToolbox encoders.
     private static func sanitizeVideoCodec(_ raw: String?, targetExt: String) -> String? {
-        guard let token = sanitizeToken(raw) else { return nil }
+        guard let token = sanitizeToken(raw) else {
+            switch targetExt {
+            case "apng": return "apng"
+            case "wmv": return "wmv2"
+            case "flv": return "flv"
+            case "mxf": return "mpeg2video"
+            default: return nil
+            }
+        }
         let mapped: String
         switch token {
         case "copy":
@@ -12635,7 +13506,7 @@ nonisolated extension StudioAdvancedEngines {
         case "av1", "libaom-av1", "libsvtav1":
             mapped = "libsvtav1"
         default:
-            if ["h264_videotoolbox", "hevc_videotoolbox", "mpeg4", "mjpeg", "png", "libwebp", "gif"].contains(token) {
+            if ["h264_videotoolbox", "hevc_videotoolbox", "mpeg4", "mpeg2video", "wmv2", "flv", "mjpeg", "png", "apng", "libwebp", "gif"].contains(token) {
                 mapped = token
             } else {
                 mapped = targetExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
@@ -12648,6 +13519,14 @@ nonisolated extension StudioAdvancedEngines {
             return ["libvpx-vp9", "libvpx", "libsvtav1", "copy"].contains(mapped) ? mapped : "libvpx-vp9"
         case "gif":
             return "gif"
+        case "apng":
+            return "apng"
+        case "wmv":
+            return ["wmv2", "copy"].contains(mapped) ? mapped : "wmv2"
+        case "flv":
+            return ["flv", "h264_videotoolbox", "copy"].contains(mapped) ? mapped : "flv"
+        case "mxf":
+            return ["mpeg2video", "h264_videotoolbox", "prores_videotoolbox", "copy"].contains(mapped) ? mapped : "mpeg2video"
         case "png":
             return "png"
         case "jpg", "jpeg":
@@ -12662,11 +13541,17 @@ nonisolated extension StudioAdvancedEngines {
     }
 
     private static func sanitizeAudioCodec(_ raw: String?, targetExt: String) -> String? {
-        guard let token = sanitizeToken(raw) else { return nil }
+        guard let token = sanitizeToken(raw) else {
+            switch targetExt {
+            case "ac3": return "ac3"
+            case "caf": return "alac"
+            default: return nil
+            }
+        }
         let mapped: String
         switch token {
         case "copy", "aac", "aac_at", "libmp3lame", "mp3", "flac", "libopus", "opus",
-             "libvorbis", "alac", "pcm_s16le", "pcm_s24le", "pcm_f32le":
+             "libvorbis", "alac", "ac3", "eac3", "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_f32le":
             if token == "mp3" { mapped = "libmp3lame" }
             else if token == "opus" { mapped = "libopus" }
             else { mapped = token }
@@ -12677,8 +13562,14 @@ nonisolated extension StudioAdvancedEngines {
         switch targetExt {
         case "webm":
             return ["libopus", "libvorbis", "copy"].contains(mapped) ? mapped : "libopus"
-        case "wav", "aiff":
+        case "wav":
             return ["pcm_s16le", "pcm_s24le", "pcm_f32le", "copy"].contains(mapped) ? mapped : "pcm_s16le"
+        case "aiff":
+            return ["pcm_s16be", "pcm_s16le", "pcm_s24le", "copy"].contains(mapped) ? mapped : "pcm_s16be"
+        case "caf":
+            return ["alac", "aac", "pcm_s16le", "pcm_s24le", "copy"].contains(mapped) ? mapped : "alac"
+        case "ac3":
+            return ["ac3", "eac3", "copy"].contains(mapped) ? mapped : "ac3"
         case "flac":
             return ["flac", "copy"].contains(mapped) ? mapped : "flac"
         case "mp3":
@@ -12687,7 +13578,7 @@ nonisolated extension StudioAdvancedEngines {
             return ["libopus", "copy"].contains(mapped) ? mapped : "libopus"
         case "ogg":
             return ["libvorbis", "libopus", "copy"].contains(mapped) ? mapped : "libvorbis"
-        case "m4a":
+        case "m4a", "m4r":
             return ["aac", "aac_at", "alac", "copy"].contains(mapped) ? mapped : "aac"
         default:
             return mapped

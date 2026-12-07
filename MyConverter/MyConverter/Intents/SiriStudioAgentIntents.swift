@@ -104,10 +104,8 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
         let hasAudio = files.contains { StudioWorkspaceModel.isAudioFile($0) }
         let hasPDFs = files.contains { StudioWorkspaceModel.isPDFFile($0) }
         let hasTextDocs = files.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
-        let hasZIPs = files.contains { StudioWorkspaceModel.isZIPFile($0) }
 
-        let result: StudioExecutionResult
-        if let agentResult = try await StudioAgentRunner.run(
+        guard let result = try await StudioAgentRunner.run(
             prompt: trimmed,
             files: files,
             hasVideos: hasVideos,
@@ -118,51 +116,8 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
             onProgress: { message in
                 onProgress?(message)
             }
-        ) {
-            result = agentResult
-        } else if !files.isEmpty {
-            // Multi-step deterministic fallback when Apple Intelligence is unavailable on the device
-            let actions = StudioNaturalLanguageRouter.routePipeline(
-                prompt: trimmed,
-                fileCount: files.count,
-                hasVideos: hasVideos,
-                hasImages: hasImages,
-                hasAudio: hasAudio,
-                hasPDFs: hasPDFs,
-                hasZIPs: hasZIPs
-            )
-            var currentFiles = files
-            var finalStepResult: StudioExecutionResult?
-            for (idx, action) in actions.enumerated() {
-                try Task.checkCancellation()
-                onProgress?(action.progressLabel)
-                let stepResult = try await StudioWorkspaceModel.execute(
-                    action: action,
-                    files: currentFiles,
-                    originalPrompt: trimmed
-                )
-                finalStepResult = stepResult
-                if idx + 1 < actions.count, !stepResult.outputFiles.isEmpty {
-                    currentFiles = stepResult.outputFiles.map { out in
-                        let ext = out.url.pathExtension
-                        let type = UTType(filenameExtension: ext) ?? .item
-                        return IntentFile(fileURL: out.url, filename: out.filename, type: type)
-                    }
-                }
-            }
-            guard let finalStepResult else {
-                return ([], "Could not complete the requested Studio action.", String(localized: "MyConverter Studio"), 0)
-            }
-            result = finalStepResult
-        } else if let fileFreeAction = StudioNaturalLanguageRouter.routeFileFreeFallback(prompt: trimmed) {
-            onProgress?(fileFreeAction.progressLabel)
-            result = try await StudioWorkspaceModel.execute(
-                action: fileFreeAction,
-                files: [],
-                originalPrompt: trimmed
-            )
-        } else {
-            return ([], "Apple Intelligence is unavailable on this device. Attach a file to run on-device media tasks.", String(localized: "MyConverter Studio"), 0)
+        ) else {
+            return ([], String(localized: "Apple Intelligence could not produce a result for this request."), String(localized: "MyConverter Studio"), 0)
         }
 
         let outputIntentFiles: [IntentFile] = result.outputFiles.map { out in
