@@ -463,8 +463,9 @@ private struct TactileGlassButtonBody<Label: View>: View {
     var body: some View {
         label
             .scaleEffect(reduceMotion ? 1.0 : (isPressed ? pressedScale : (isHovered ? hoverScale : 1.0)))
-            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72), value: isPressed)
-            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76), value: isHovered)
+            .brightness(reduceMotion ? 0 : (isPressed ? 0.04 : (isHovered ? 0.02 : 0)))
+            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.66), value: isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.74), value: isHovered)
             #if os(macOS)
             .onHover { hovering in
                 isHovered = hovering

@@ -1523,6 +1523,8 @@ struct StudioWorkspaceView: View {
             return nil
         }()
         let headerSavingsPercent: Int? = {
+            // Single-file results display exact before → after savings inline below the hero preview
+            guard result.outputFiles.count != 1 else { return nil }
             guard let delta = result.sizeDeltaPercentage, delta <= -5 else { return nil }
             return abs(delta)
         }()
@@ -3269,15 +3271,15 @@ private enum StudioOutputFileCategory: Equatable {
     static func classify(url: URL) -> StudioOutputFileCategory {
         let ext = url.pathExtension.lowercased()
         switch ext {
-        case "png", "webp", "tiff", "tif", "heic", "heif", "heics", "avif":
-            return .image(hasAlphaPotential: ext == "png" || ext == "webp" || ext == "tiff" || ext == "tif")
+        case "png", "apng", "webp", "tiff", "tif", "heic", "heif", "heics", "avif":
+            return .image(hasAlphaPotential: true)
         case "jpg", "jpeg", "bmp", "gif", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw":
             return .image(hasAlphaPotential: ext == "gif")
-        case "mp4", "mov", "m4v", "mkv", "webm", "avi", "ts":
+        case "mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "flv", "wmv", "mxf", "3gp":
             return .video
         case "m4r":
             return .audio(isRingtone: true)
-        case "mp3", "m4a", "wav", "aiff", "aif", "flac", "aac", "opus", "ogg", "caf":
+        case "mp3", "m4a", "wav", "aiff", "aif", "flac", "aac", "opus", "ogg", "caf", "ac3":
             return .audio(isRingtone: false)
         case "pdf":
             return .pdf
@@ -4325,6 +4327,7 @@ private struct StudioAudioWaveformScrubber: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isScrubbing = false
     @State private var scrubFraction: Double = 0
+    @State private var hoverFraction: Double? = nil
     @State private var scrubbedBarIndex: Int = -1
 
     var body: some View {
@@ -4336,6 +4339,8 @@ private struct StudioAudioWaveformScrubber: View {
             let barWidth = max(2, (width - CGFloat(count - 1) * spacing) / CGFloat(count))
             let displayProgress = isScrubbing ? scrubFraction : min(max(progress, 0), 1)
             let activeCutoff = Int((displayProgress * Double(count)).rounded(.down))
+            let hoverIndex: Int? = hoverFraction.map { Int(($0 * Double(count)).rounded(.down)) }
+            let tooltipFraction: Double? = isScrubbing ? scrubFraction : hoverFraction
 
             ZStack(alignment: .topLeading) {
                 HStack(alignment: .center, spacing: spacing) {
@@ -4343,16 +4348,19 @@ private struct StudioAudioWaveformScrubber: View {
                         let isPlayed = idx <= activeCutoff && displayProgress > 0
                         let isHead = idx == activeCutoff && displayProgress > 0
                         let dist = Double(idx - activeCutoff)
+                        let hoverBoost: Double = {
+                            guard !isScrubbing, let hIdx = hoverIndex else { return 0 }
+                            let hDist = Double(idx - hIdx)
+                            return 0.22 * exp(-(hDist * hDist) / 2.8)
+                        }()
                         let liquidWaveBoost: CGFloat = {
-                            guard displayProgress > 0 else { return 1.0 }
-                            if isScrubbing {
-                                // Elastic Gaussian liquid surface-tension swell under scrubbing touch/cursor
+                            if isScrubbing && displayProgress > 0 {
                                 return CGFloat(1.0 + 0.28 * exp(-(dist * dist) / 3.4))
                             }
-                            if isPlaying {
-                                return CGFloat(1.0 + 0.13 * exp(-(dist * dist) / 2.2))
-                            }
-                            return isHead ? 1.05 : 1.0
+                            let playBoost: Double = (isPlaying && displayProgress > 0)
+                                ? (0.13 * exp(-(dist * dist) / 2.2))
+                                : (isHead ? 0.05 : 0)
+                            return CGFloat(1.0 + max(playBoost, hoverBoost))
                         }()
                         Capsule(style: .continuous)
                             .fill(
@@ -4360,7 +4368,7 @@ private struct StudioAudioWaveformScrubber: View {
                                     ? accentColor
                                     : (isPlayed
                                         ? accentColor.opacity(0.88)
-                                        : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                        : Color.primary.opacity(hoverBoost > 0.06 ? (colorScheme == .dark ? 0.36 : 0.26) : (colorScheme == .dark ? 0.22 : 0.14)))
                             )
                             .frame(
                                 width: isHead && isScrubbing ? barWidth + 1.4 : barWidth,
@@ -4385,9 +4393,9 @@ private struct StudioAudioWaveformScrubber: View {
                         .allowsHitTesting(false)
                 }
 
-                if isScrubbing && duration > 0 {
-                    let previewSeconds = scrubFraction * duration
-                    let clampedX = min(max(width * scrubFraction, 24), width - 24)
+                if let tipFrac = tooltipFraction, duration > 0 {
+                    let previewSeconds = tipFrac * duration
+                    let clampedX = min(max(width * tipFrac, 24), width - 24)
                     Text(StudioInlineAudioPlayerController.formatClock(previewSeconds))
                         .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.primary)
@@ -4395,10 +4403,21 @@ private struct StudioAudioWaveformScrubber: View {
                         .padding(.vertical, 3.5)
                         .glassEffect(.regular, in: Capsule())
                         .position(x: clampedX, y: -11)
+                        .allowsHitTesting(false)
                         .transition(.opacity.combined(with: .scale(scale: 0.90)))
                 }
             }
             .contentShape(Rectangle())
+            #if os(macOS)
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active(let pt):
+                    hoverFraction = min(max(pt.x / width, 0), 1)
+                case .ended:
+                    hoverFraction = nil
+                }
+            }
+            #endif
             #if os(iOS)
             .sensoryFeedback(.selection, trigger: scrubbedBarIndex)
             #endif
@@ -6377,6 +6396,7 @@ private struct StudioSingleOutputHeroCard: View {
 
     private func imageHeroStage(hasAlphaPotential: Bool) -> some View {
         let canCompare = originalImageThumbnail != nil && heroThumbnail != nil
+        let showsAlphaBackdrop = hasAlphaPotential && imageHasAlpha
 
         return ZStack {
             if isComparingBeforeAfter, let beforeImg = originalImageThumbnail, let afterImg = heroThumbnail {
@@ -6384,14 +6404,14 @@ private struct StudioSingleOutputHeroCard: View {
                     beforeImage: beforeImg,
                     afterImage: afterImg,
                     displayScale: displayScale,
-                    hasAlphaPotential: hasAlphaPotential,
+                    hasAlphaPotential: showsAlphaBackdrop,
                     accentColor: activeAccentColor,
                     splitFraction: $compareSplitFraction
                 )
             } else {
                 Button(action: onPreview) {
                     ZStack {
-                        if hasAlphaPotential {
+                        if showsAlphaBackdrop {
                             if alphaBackdropMode == 1 {
                                 Color.white
                             } else if alphaBackdropMode == 2 {
@@ -6409,7 +6429,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .scaledToFit()
                                 .scaleEffect(imageZoomLevel)
                                 .offset(isImageZoomed ? imagePanOffset : .zero)
-                                .padding(hasAlphaPotential ? 10 : 0)
+                                .padding(showsAlphaBackdrop ? 10 : 0)
                                 .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: imageZoomLevel)
                         } else if let displayCG = (isPeekingOriginal ? originalImageThumbnail : heroThumbnail) ?? heroThumbnail {
                             Image(decorative: displayCG, scale: displayScale)
@@ -6417,7 +6437,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .scaledToFit()
                                 .scaleEffect(min(max(imageZoomLevel * liveMagnification * (isPeekingOriginal ? 0.985 : 1.0), 0.92), 4.2))
                                 .offset(isImageZoomed ? imagePanOffset : .zero)
-                                .padding(hasAlphaPotential && !isPeekingOriginal ? 10 : 0)
+                                .padding(showsAlphaBackdrop && !isPeekingOriginal ? 10 : 0)
                                 .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.76), value: isPeekingOriginal)
                                 .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: imageZoomLevel)
                         } else {
@@ -8608,7 +8628,18 @@ private struct StudioSingleOutputHeroCard: View {
                                     ),
                                     in: Capsule()
                                 )
-                                .shadow(color: activeAccentColor.opacity(colorScheme == .dark ? 0.36 : 0.24), radius: 8, y: 3)
+                                .overlay {
+                                    Capsule()
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [.white.opacity(0.42), .white.opacity(0.06)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.75
+                                        )
+                                }
+                                .shadow(color: activeAccentColor.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 8, y: 3)
                         }
                         .buttonStyle(TactileGlassButtonStyle())
 
@@ -8636,7 +8667,18 @@ private struct StudioSingleOutputHeroCard: View {
                                     ),
                                     in: Capsule()
                                 )
-                                .shadow(color: activeAccentColor.opacity(colorScheme == .dark ? 0.36 : 0.24), radius: 8, y: 3)
+                                .overlay {
+                                    Capsule()
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [.white.opacity(0.42), .white.opacity(0.06)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.75
+                                        )
+                                }
+                                .shadow(color: activeAccentColor.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 8, y: 3)
                         }
                         .buttonStyle(TactileGlassButtonStyle())
                     }

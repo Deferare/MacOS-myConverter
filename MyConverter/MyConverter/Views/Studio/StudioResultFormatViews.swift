@@ -441,7 +441,7 @@ struct StudioCSVSwiftChartView: View {
 
                     PointMark(
                         x: .value("Category", point.label),
-                        y: .value(series.metricName, point.value)
+                        y: .value(activeSeries.metricName, point.value)
                     )
                     .symbolSize(selectedPoint?.id == point.id ? 64 : 32)
                     .foregroundStyle(selectedPoint?.id == point.id ? secondaryColor : accentColor)

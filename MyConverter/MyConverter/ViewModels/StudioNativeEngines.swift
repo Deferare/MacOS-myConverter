@@ -12910,12 +12910,12 @@ nonisolated extension StudioAdvancedEngines {
                     if combinedVF.isEmpty {
                         baseGifVF = "fps=\(gifFPS),scale=720:-2:flags=lanczos"
                         gifFilterHandledFPS = true
-                    } else if request.frameRate != nil && !combinedVF.contains("fps=") {
+                    } else if !combinedVF.contains("fps=") {
                         baseGifVF = "fps=\(gifFPS),\(combinedVF)"
                         gifFilterHandledFPS = true
                     } else {
                         baseGifVF = combinedVF
-                        gifFilterHandledFPS = combinedVF.contains("fps=")
+                        gifFilterHandledFPS = true
                     }
                     let paletteOpts = wantsPreserveAlpha
                         ? "palettegen=stats_mode=diff:reserve_transparent=on"
@@ -13051,7 +13051,7 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-pix_fmt", "yuv420p"]
                 } else if wantsPreserveHDR10 {
                     args += ["-pix_fmt", "p010le", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc"]
-                } else if itemIsStaticImage && targetExt == "avif" {
+                } else if (itemIsStaticImage && targetExt == "avif") || (sourceIsImage && ["h264_videotoolbox", "hevc_videotoolbox"].contains(resolvedVC ?? "")) {
                     args += ["-pix_fmt", "yuv420p"]
                 }
             }
@@ -13170,7 +13170,7 @@ nonisolated extension StudioAdvancedEngines {
                 args += ["-metadata", "\(key)=\(value)"]
             }
 
-            if ["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo && !autoCoverArtAudioOnly {
+            if (["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo && !autoCoverArtAudioOnly) || targetExt == "m4a" {
                 args += ["-movflags", "+faststart"]
             }
 
@@ -13346,7 +13346,7 @@ nonisolated extension StudioAdvancedEngines {
 
                 let cgImage: CGImage
                 let sourceProperties: [CFString: Any]?
-                if StudioWorkspaceModel.isImageFile(file) && trimmedVF.isEmpty {
+                if StudioWorkspaceModel.isImageFile(file) && trimmedVF.isEmpty && !request.toneMapHDRToSDR {
                     let decodedPair: (CGImage, [CFString: Any]?) = try SecurityScopedResourceAccess.withAccess(to: src.url) {
                         guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
                               let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {

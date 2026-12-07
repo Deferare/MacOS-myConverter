@@ -1927,7 +1927,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
                     toolkitSwapCount.wrappedValue += 1
-                    awaitingMountedToolExecution.wrappedValue = true
+                    awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
                 } else {
                     toolCallCount.wrappedValue += 1
                     awaitingMountedToolExecution.wrappedValue = false
@@ -1965,7 +1965,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
                     toolkitSwapCount.wrappedValue += 1
-                    awaitingMountedToolExecution.wrappedValue = true
+                    awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
                 } else {
                     toolCallCount.wrappedValue += 1
                     awaitingMountedToolExecution.wrappedValue = false
