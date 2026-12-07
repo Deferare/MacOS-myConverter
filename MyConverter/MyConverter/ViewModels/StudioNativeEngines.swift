@@ -13298,7 +13298,7 @@ nonisolated extension StudioAdvancedEngines {
                 )
                 args.append(destURL.path(percentEncoded: false))
 
-                let result = try await ffmpegContext.runtime.runCommand(
+                var result = try await ffmpegContext.runtime.runCommand(
                     arguments: args,
                     outputLineHandler: { line in
                         guard let onSubProgress else { return }
@@ -13310,6 +13310,22 @@ nonisolated extension StudioAdvancedEngines {
                         }
                     }
                 )
+                if result.terminationStatus != 0,
+                   let fallbackArgs = buildSoftwareVideoToolboxFallbackArgs(from: args) {
+                    try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                    result = try await ffmpegContext.runtime.runCommand(
+                        arguments: fallbackArgs,
+                        outputLineHandler: { line in
+                            guard let onSubProgress else { return }
+                            if line.trimmingCharacters(in: .whitespacesAndNewlines) == "progress=end" {
+                                onSubProgress(1.0)
+                            } else if let dur = multiInputDuration, dur > 0.1,
+                                      let sec = parseFFmpegProgressSeconds(from: line) {
+                                onSubProgress(min(0.99, max(0.01, sec / dur)))
+                            }
+                        }
+                    )
+                }
                 guard result.terminationStatus == 0 else {
                     let detail = result.output
                         .split(whereSeparator: \.isNewline)
@@ -13568,7 +13584,7 @@ nonisolated extension StudioAdvancedEngines {
                 )
                 args.append(destURL.path(percentEncoded: false))
 
-                let result = try await ffmpegContext.runtime.runCommand(
+                var result = try await ffmpegContext.runtime.runCommand(
                     arguments: args,
                     outputLineHandler: { line in
                         guard let onSubProgress else { return }
@@ -13581,6 +13597,23 @@ nonisolated extension StudioAdvancedEngines {
                         }
                     }
                 )
+                if result.terminationStatus != 0,
+                   let fallbackArgs = buildSoftwareVideoToolboxFallbackArgs(from: args) {
+                    try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                    result = try await ffmpegContext.runtime.runCommand(
+                        arguments: fallbackArgs,
+                        outputLineHandler: { line in
+                            guard let onSubProgress else { return }
+                            if line.trimmingCharacters(in: .whitespacesAndNewlines) == "progress=end" {
+                                onSubProgress(min(1.0, baseFraction + sliceFraction))
+                            } else if let dur = expectedDur, dur > 0.1,
+                                      let sec = parseFFmpegProgressSeconds(from: line) {
+                                let local = min(0.99, max(0.01, sec / dur))
+                                onSubProgress(min(0.99, baseFraction + local * sliceFraction))
+                            }
+                        }
+                    )
+                }
                 guard result.terminationStatus == 0 else {
                     let detail = result.output
                         .split(whereSeparator: \.isNewline)
@@ -13610,6 +13643,55 @@ nonisolated extension StudioAdvancedEngines {
             throw StudioAdvancedEngineError.exportFailed
         }
         return outputs
+    }
+
+    /// Rewrites a failing VideoToolbox hardware-encoder command into an equivalent CPU software
+    /// fallback (`libx264` / `libx265` / `prores_ks`) so unusual resolutions, pixel formats,
+    /// or hardware session limits never abort a natural-language transcode.
+    private static func buildSoftwareVideoToolboxFallbackArgs(from args: [String]) -> [String]? {
+        var matchedCodec: String?
+        var out: [String] = []
+        var i = 0
+        while i < args.count {
+            let token = args[i]
+            if (token == "-c:v" || token == "-c:v:0"), i + 1 < args.count {
+                let codec = args[i + 1]
+                switch codec {
+                case "h264_videotoolbox":
+                    matchedCodec = codec
+                    out += [token, "libx264", "-preset", "veryfast"]
+                    i += 2
+                    continue
+                case "hevc_videotoolbox":
+                    matchedCodec = codec
+                    out += [token, "libx265", "-preset", "fast"]
+                    i += 2
+                    continue
+                case "prores_videotoolbox":
+                    matchedCodec = codec
+                    out += [token, "prores_ks"]
+                    i += 2
+                    continue
+                default:
+                    break
+                }
+            }
+            if token == "-alpha_quality", i + 1 < args.count {
+                i += 2
+                continue
+            }
+            if token == "-q:v", i + 1 < args.count,
+               let q = Int(args[i + 1]),
+               matchedCodec == "h264_videotoolbox" || matchedCodec == "hevc_videotoolbox" {
+                let crf = max(14, min(36, Int((36.0 - (Double(min(max(q, 1), 100)) / 100.0) * 20.0).rounded())))
+                out += ["-crf", "\(crf)"]
+                i += 2
+                continue
+            }
+            out.append(token)
+            i += 1
+        }
+        return matchedCodec != nil ? out : nil
     }
 
     private static func probeMediaDurationSeconds(for url: URL) async -> Double? {
@@ -13673,6 +13755,18 @@ nonisolated extension StudioAdvancedEngines {
                 directoryHint: .notDirectory
             )
             let expectedDur = await probeMediaDurationSeconds(for: src.url)
+            let sourceDisplaySize: (width: Int, height: Int)? = await {
+                let asset = AVURLAsset(url: src.url)
+                guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+                      let natural = try? await track.load(.naturalSize),
+                      let transform = try? await track.load(.preferredTransform) else {
+                    return nil
+                }
+                let transformed = natural.applying(transform)
+                let w = Int(abs(transformed.width).rounded())
+                let h = Int(abs(transformed.height).rounded())
+                return (w > 0 && h > 0) ? (w, h) : nil
+            }()
             let baseFrac = Double(idx) / total
             let sliceFrac = 1.0 / total
 
@@ -13704,9 +13798,21 @@ nonisolated extension StudioAdvancedEngines {
                         if expr.hasPrefix("crop=") {
                             let parts = expr.dropFirst(5).split(separator: ":")
                             if parts.count == 4,
-                               let w = Int(parts[0]), let h = Int(parts[1]),
-                               w >= 64, h >= 64 {
-                                cropCounts[expr, default: 0] += 1
+                               let rawW = Int(parts[0]), let rawH = Int(parts[1]),
+                               let x = Int(parts[2]), let y = Int(parts[3]),
+                               rawW >= 64, rawH >= 64, x >= 0, y >= 0 {
+                                // Enforce even dimensions for H.264/HEVC VideoToolbox compatibility
+                                let evenW = rawW & ~1
+                                let evenH = rawH & ~1
+                                guard evenW >= 64, evenH >= 64 else { continue }
+                                if let srcSize = sourceDisplaySize {
+                                    let trimsBorder = x >= 4 || y >= 4
+                                        || (srcSize.width - evenW) >= 8
+                                        || (srcSize.height - evenH) >= 8
+                                    guard trimsBorder else { continue }
+                                }
+                                let normalizedExpr = "crop=\(evenW):\(evenH):\(x):\(y)"
+                                cropCounts[normalizedExpr, default: 0] += 1
                             }
                         }
                     }
@@ -13715,7 +13821,7 @@ nonisolated extension StudioAdvancedEngines {
                     throw ConversionError.ffmpegFailed(-1, "No black letterbox/pillarbox borders detected to crop.")
                 }
 
-                // Pass 2: Apply detected crop expression with VideoToolbox encoding
+                // Pass 2: Apply detected crop expression with VideoToolbox encoding + automatic software fallback
                 let vc = outExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
                 let ac = (outExt == fallbackExt || ["mp4", "mov", "m4v"].contains(fallbackExt)) ? "copy" : (outExt == "webm" ? "libopus" : "aac")
                 var encodeArgs = [
@@ -13730,7 +13836,7 @@ nonisolated extension StudioAdvancedEngines {
                 }
                 encodeArgs.append(destURL.path(percentEncoded: false))
 
-                let encResult = try await ffmpegContext.runtime.runCommand(
+                var encResult = try await ffmpegContext.runtime.runCommand(
                     arguments: encodeArgs,
                     outputLineHandler: { line in
                         guard let onSubProgress else { return }
@@ -13743,6 +13849,23 @@ nonisolated extension StudioAdvancedEngines {
                         }
                     }
                 )
+                if encResult.terminationStatus != 0,
+                   let fallbackArgs = buildSoftwareVideoToolboxFallbackArgs(from: encodeArgs) {
+                    try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                    encResult = try await ffmpegContext.runtime.runCommand(
+                        arguments: fallbackArgs,
+                        outputLineHandler: { line in
+                            guard let onSubProgress else { return }
+                            if line.trimmingCharacters(in: .whitespacesAndNewlines) == "progress=end" {
+                                onSubProgress(min(1.0, baseFrac + sliceFrac))
+                            } else if let dur = expectedDur, dur > 0.1,
+                                      let sec = parseFFmpegProgressSeconds(from: line) {
+                                let local = 0.25 + 0.74 * min(1.0, max(0.0, sec / dur))
+                                onSubProgress(min(0.99, baseFrac + local * sliceFrac))
+                            }
+                        }
+                    )
+                }
                 guard encResult.terminationStatus == 0 else {
                     throw ConversionError.ffmpegFailed(encResult.terminationStatus, "Auto-crop encoding failed.")
                 }

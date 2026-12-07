@@ -44,6 +44,7 @@ struct StudioInteractiveProgressOrb: View {
     @State private var rippleScale: CGFloat = 0.85
     @State private var rippleOpacity: Double = 0.0
     @State private var isHovered = false
+    @State private var isPressed = false
 
     var body: some View {
         let clamped = min(max(isCompleted ? 1.0 : progress, 0.06), 1.0)
@@ -74,11 +75,24 @@ struct StudioInteractiveProgressOrb: View {
                     .allowsHitTesting(false)
             }
 
-            // Frosted Liquid Glass core sphere
+            // Frosted Liquid Glass core sphere with curved top specular crescent
             Circle()
                 .fill(primaryTint.opacity(colorScheme == .dark ? 0.18 : 0.10))
                 .frame(width: 34, height: 34)
                 .glassEffect(.regular.tint(primaryTint.opacity(colorScheme == .dark ? 0.22 : 0.12)), in: Circle())
+                .overlay(alignment: .top) {
+                    Ellipse()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(colorScheme == .dark ? 0.34 : 0.62), .clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 22, height: 11)
+                        .padding(.top, 2.5)
+                        .allowsHitTesting(false)
+                }
 
             // Base optical track ring
             Circle()
@@ -113,9 +127,22 @@ struct StudioInteractiveProgressOrb: View {
                 .symbolEffect(.pulse, options: .repeating, isActive: !isCompleted && !reduceMotion)
         }
         .frame(width: 38, height: 38)
-        .scaleEffect(reduceMotion ? 1.0 : (isCompleted ? 1.06 : (isHovered ? 1.05 : 1.0)))
+        .scaleEffect(reduceMotion ? 1.0 : (isPressed ? 0.91 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0))))
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.64), value: isPressed)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.65), value: isCompleted)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !isPressed {
+                        isPressed = true
+                        triggerOpticalRipple()
+                    }
+                }
+                .onEnded { _ in
+                    isPressed = false
+                }
+        )
         #if os(macOS)
         .onHover { hovering in
             isHovered = hovering

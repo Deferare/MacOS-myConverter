@@ -417,12 +417,27 @@ struct StudioWorkspaceView: View {
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: model.errorMessage)
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.latestResult?.id)
         .onChange(of: model.isRunning) { _, running in
+            dismissKeyboard()
             if running {
-                isPromptFocused = false
                 selectedStepIndex = nil
                 isStepTraceExpanded = false
                 isLiveStreamExpanded = false
+            } else {
+                #if os(iOS)
+                DispatchQueue.main.async {
+                    dismissKeyboard()
+                }
+                #endif
             }
+        }
+        .onChange(of: model.latestResult?.id) { _, newResultID in
+            guard newResultID != nil else { return }
+            dismissKeyboard()
+            #if os(iOS)
+            DispatchQueue.main.async {
+                dismissKeyboard()
+            }
+            #endif
         }
     }
 
@@ -708,7 +723,7 @@ struct StudioWorkspaceView: View {
         }
     }
 
-    private var executionActivityGlassCard: some View {
+    private var executionActivityGlassCard: AnyView {
         let nodes = currentExecutionStepNodes
         let percentage = model.executionProgressPercentage
         let isCompletedBeat = model.executionPhase == .completed
@@ -722,7 +737,7 @@ struct StudioWorkspaceView: View {
         let intermediateURLs = model.liveIntermediateOutputURLs
         let cardCornerRadius: CGFloat = isCompact ? 22 : 24
 
-        return LiquidGlassSurfaceCard(
+        return AnyView(LiquidGlassSurfaceCard(
             tint: phasePrimary,
             secondaryTint: phaseSecondary,
             cornerRadius: cardCornerRadius,
@@ -1035,6 +1050,7 @@ struct StudioWorkspaceView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: model.executionPhase)
+        )
     }
 
     private var studioLiveStatusIcon: some View {
@@ -1078,28 +1094,31 @@ struct StudioWorkspaceView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
+            .glassEffect(
+                .regular
+                    .tint(
+                        node.state == .active || isSelected
+                            ? phaseTint.opacity(colorScheme == .dark ? (isSelected ? 0.28 : 0.20) : (isSelected ? 0.16 : 0.11))
+                            : (node.state == .completed
+                                ? Color.green.opacity(colorScheme == .dark ? 0.16 : 0.09)
+                                : Color.clear)
+                    )
+                    .interactive(),
+                in: Capsule()
+            )
             .background {
                 if node.state == .active {
                     Capsule(style: .continuous)
-                        .fill(phaseTint.opacity(colorScheme == .dark ? (isSelected ? 0.28 : 0.20) : (isSelected ? 0.17 : 0.12)))
+                        .fill(phaseTint.opacity(colorScheme == .dark ? 0.12 : 0.08))
                         .matchedGeometryEffect(id: "studioMultiStepHighlight", in: executionStageNamespace)
-                } else if isSelected {
-                    Capsule(style: .continuous)
-                        .fill(phaseTint.opacity(colorScheme == .dark ? 0.24 : 0.14))
-                } else if node.state == .completed {
-                    Capsule(style: .continuous)
-                        .fill(Color.green.opacity(colorScheme == .dark ? 0.14 : 0.09))
-                } else {
-                    Capsule(style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.04))
                 }
             }
             .overlay {
                 Capsule(style: .continuous)
                     .strokeBorder(
                         isSelected
-                            ? phaseTint.opacity(0.60)
-                            : (node.state == .active ? phaseTint.opacity(0.32) : Color.clear),
+                            ? phaseTint.opacity(0.62)
+                            : (node.state == .active ? phaseTint.opacity(0.36) : Color.clear),
                         lineWidth: 1
                     )
             }
@@ -1455,7 +1474,7 @@ struct StudioWorkspaceView: View {
 
     // MARK: - Result Glass Card (Format-Adaptive Interactive Output Surface)
 
-    private func resultGlassCard(_ result: StudioExecutionResult) -> some View {
+    private func resultGlassCard(_ result: StudioExecutionResult) -> AnyView {
         let completedNodes = currentExecutionStepNodes
         let hasMultiStep = completedNodes.count >= 2
         let allOutputsAreImages = !result.outputFiles.isEmpty && result.outputFiles.allSatisfy {
@@ -1532,15 +1551,15 @@ struct StudioWorkspaceView: View {
         let cardCornerRadius: CGFloat = isCompact ? 22 : 26
         let headerSymbolName: String = primaryCategory?.symbolName ?? result.systemImage
 
-        return LiquidGlassSurfaceCard(
+        return AnyView(LiquidGlassSurfaceCard(
             tint: cardAccent,
             secondaryTint: cardSecondaryAccent,
             cornerRadius: cardCornerRadius,
             contentPadding: isCompact ? 16 : 20
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                // Clean, restrained single-line chameleon header
-                HStack(spacing: 8) {
+                // Clean, restrained single-line chameleon header (type-erased to keep iOS 1 MB stack shallow)
+                AnyView(HStack(spacing: 8) {
                     Button {
                         guard !completedNodes.isEmpty else { return }
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
@@ -1651,7 +1670,7 @@ struct StudioWorkspaceView: View {
                                             .foregroundStyle(.secondary)
                                             .frame(width: 20, height: 22)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.12, pressedScale: 0.86))
 
                                     Text("\(currentIndex + 1)/\(model.resultHistory.count)")
                                         .font(.caption2.weight(.medium).monospacedDigit())
@@ -1669,7 +1688,7 @@ struct StudioWorkspaceView: View {
                                             .foregroundStyle(.secondary)
                                             .frame(width: 20, height: 22)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.12, pressedScale: 0.86))
                                 }
                                 .padding(.horizontal, 4)
                                 .glassEffect(.regular.interactive(), in: Capsule())
@@ -1709,7 +1728,7 @@ struct StudioWorkspaceView: View {
                             .accessibilityLabel(Text("Dismiss result"))
                         }
                     }
-                }
+                })
 
                 if result.outputFiles.isEmpty && (result.textOutput ?? "").isEmpty && !result.summary.isEmpty {
                     Text(result.summary)
@@ -1740,7 +1759,7 @@ struct StudioWorkspaceView: View {
                         || result.actionLabel.localizedCaseInsensitiveContains("CSV")
                         || result.actionLabel.localizedCaseInsensitiveContains("SHA-256")
                         || result.actionLabel.localizedCaseInsensitiveContains("Base64")
-                    VStack(alignment: .leading, spacing: 10) {
+                    AnyView(VStack(alignment: .leading, spacing: 10) {
                         StudioSmartTextVisualStrip(
                             textOutput: textOutput,
                             actionLabel: result.actionLabel,
@@ -1952,7 +1971,7 @@ struct StudioWorkspaceView: View {
                                 }
                             }
                         }
-                    }
+                    })
                 }
 
                 // Output files showcase
@@ -2044,7 +2063,7 @@ struct StudioWorkspaceView: View {
                             }
                         )
                     } else {
-                        VStack(spacing: 12) {
+                        AnyView(VStack(spacing: 12) {
                             if activeMultiMode == 0, let stems = dualStemPair {
                                 StudioInteractiveAudioStemMixerStage(
                                     vocalFile: stems.vocals,
@@ -2431,7 +2450,7 @@ struct StudioWorkspaceView: View {
                                     }
                                 }
                             }
-                        }
+                        })
                     }
                 }
 
@@ -2525,6 +2544,7 @@ struct StudioWorkspaceView: View {
                     }
             }
         }
+        )
     }
 
     // MARK: - Helpers
@@ -2537,12 +2557,19 @@ struct StudioWorkspaceView: View {
         #endif
     }
 
+    private func dismissKeyboard() {
+        isPromptFocused = false
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
     private func triggerRunIfPossible() {
         guard model.canRun else { return }
         #if os(iOS)
         hapticRunCount += 1
         #endif
-        isPromptFocused = false
+        dismissKeyboard()
         model.runPrompt()
     }
 
@@ -5571,12 +5598,11 @@ private struct StudioSingleOutputHeroCard: View {
         return picked
     }
 
-    @ViewBuilder
-    private var previewStage: some View {
+    private var previewStage: AnyView {
         switch category {
         case .image(let hasAlphaPotential):
             if let dynInfo = dynamicHEICInfo {
-                StudioInteractiveDynamicWallpaperStage(
+                return AnyView(StudioInteractiveDynamicWallpaperStage(
                     info: dynInfo,
                     isCompact: isCompact,
                     accentColor: activeAccentColor,
@@ -5584,18 +5610,18 @@ private struct StudioSingleOutputHeroCard: View {
                     onAccentChanged: { primary, secondary in
                         applyChameleonAccent(primary, secondary: secondary)
                     }
-                )
+                ))
             } else {
-                imageHeroStage(hasAlphaPotential: hasAlphaPotential)
+                return AnyView(imageHeroStage(hasAlphaPotential: hasAlphaPotential))
             }
         case .video:
-            videoHeroStage
+            return AnyView(videoHeroStage)
         case .audio(let isRingtone):
-            audioHeroStage(isRingtone: isRingtone)
+            return AnyView(audioHeroStage(isRingtone: isRingtone))
         case .pdf:
-            pdfHeroStage
+            return AnyView(pdfHeroStage)
         case .model3D:
-            StudioInteractive3DModelStage(
+            return AnyView(StudioInteractive3DModelStage(
                 url: file.url,
                 fileExtension: file.fileExtension,
                 isCompact: isCompact,
@@ -5603,9 +5629,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .mapRoute:
-            StudioInteractiveMapRouteStage(
+            return AnyView(StudioInteractiveMapRouteStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5613,9 +5639,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .vectorSVG:
-            StudioInteractiveVectorSVGStage(
+            return AnyView(StudioInteractiveVectorSVGStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5624,9 +5650,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .ebookEPUB:
-            StudioInteractiveEPUBBookStage(
+            return AnyView(StudioInteractiveEPUBBookStage(
                 url: file.url,
                 filename: file.filename,
                 sizeText: compactSizeSummary,
@@ -5636,9 +5662,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .colorLUT:
-            StudioInteractiveColorLUTStage(
+            return AnyView(StudioInteractiveColorLUTStage(
                 url: file.url,
                 sampleSourceImageURL: originalInputImageURL,
                 isCompact: isCompact,
@@ -5647,9 +5673,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .midi:
-            StudioInteractiveMIDIStage(
+            return AnyView(StudioInteractiveMIDIStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5657,9 +5683,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .font:
-            StudioInteractiveFontSpecimenStage(
+            return AnyView(StudioInteractiveFontSpecimenStage(
                 url: file.url,
                 filename: file.filename,
                 isCompact: isCompact,
@@ -5668,9 +5694,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .haptics:
-            StudioInteractiveHapticsAHAPStage(
+            return AnyView(StudioInteractiveHapticsAHAPStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5678,9 +5704,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .database:
-            StudioInteractiveSQLiteStage(
+            return AnyView(StudioInteractiveSQLiteStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5688,9 +5714,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .lyrics:
-            StudioInteractiveLyricSheetStage(
+            return AnyView(StudioInteractiveLyricSheetStage(
                 url: file.url,
                 companionAudioURL: companionAudioURL,
                 isCompact: isCompact,
@@ -5699,9 +5725,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .colorPalette:
-            StudioInteractiveColorPaletteStage(
+            return AnyView(StudioInteractiveColorPaletteStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5709,9 +5735,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .walletPass:
-            StudioInteractiveWalletPassStage(
+            return AnyView(StudioInteractiveWalletPassStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5719,9 +5745,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .sheetMusic:
-            StudioInteractiveSheetMusicStage(
+            return AnyView(StudioInteractiveSheetMusicStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5729,9 +5755,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .flashcardDeck:
-            StudioInteractiveFlashcardDeckStage(
+            return AnyView(StudioInteractiveFlashcardDeckStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5739,9 +5765,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .diffPatch:
-            StudioInteractiveDiffStage(
+            return AnyView(StudioInteractiveDiffStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5749,9 +5775,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .plistCatalog:
-            StudioInteractivePlistCatalogStage(
+            return AnyView(StudioInteractivePlistCatalogStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5759,9 +5785,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .officeExcel, .officeWord:
-            StudioInteractiveOfficeDocStage(
+            return AnyView(StudioInteractiveOfficeDocStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5769,9 +5795,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .encryptedVault:
-            StudioInteractiveVaultStage(
+            return AnyView(StudioInteractiveVaultStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5779,9 +5805,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .certificate:
-            StudioInteractiveCertificateStage(
+            return AnyView(StudioInteractiveCertificateStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5789,9 +5815,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .notebook:
-            StudioInteractiveNotebookStage(
+            return AnyView(StudioInteractiveNotebookStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5799,9 +5825,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .email:
-            StudioInteractiveEmailStage(
+            return AnyView(StudioInteractiveEmailStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5809,18 +5835,18 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .comicBook:
-            StudioInteractiveComicBookStage(
+            return AnyView(StudioInteractiveComicBookStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .mermaidDiagram:
-            StudioInteractiveMermaidStage(
+            return AnyView(StudioInteractiveMermaidStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5828,9 +5854,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .presentation:
-            StudioInteractivePresentationStage(
+            return AnyView(StudioInteractivePresentationStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5838,9 +5864,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .chordSheet:
-            StudioInteractiveChordProStage(
+            return AnyView(StudioInteractiveChordProStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5848,9 +5874,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .mindMap:
-            StudioInteractiveMindMapStage(
+            return AnyView(StudioInteractiveMindMapStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5858,9 +5884,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .bibliography:
-            StudioInteractiveBibliographyStage(
+            return AnyView(StudioInteractiveBibliographyStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5868,9 +5894,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .networkTrace:
-            StudioInteractiveHARTraceStage(
+            return AnyView(StudioInteractiveHARTraceStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5878,9 +5904,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .iccProfile:
-            StudioInteractiveICCProfileStage(
+            return AnyView(StudioInteractiveICCProfileStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5888,9 +5914,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .latexDoc:
-            StudioInteractiveLaTeXStage(
+            return AnyView(StudioInteractiveLaTeXStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5898,9 +5924,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .rssFeed:
-            StudioInteractiveRSSFeedStage(
+            return AnyView(StudioInteractiveRSSFeedStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5908,9 +5934,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .subtitle:
-            StudioInteractiveSubtitleStage(
+            return AnyView(StudioInteractiveSubtitleStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5918,9 +5944,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .excalidraw:
-            StudioInteractiveExcalidrawStage(
+            return AnyView(StudioInteractiveExcalidrawStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5928,9 +5954,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .configSpec:
-            StudioInteractiveConfigSpecStage(
+            return AnyView(StudioInteractiveConfigSpecStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5938,18 +5964,18 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .gcode:
-            StudioInteractiveGCodeStage(
+            return AnyView(StudioInteractiveGCodeStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .designTokens:
-            StudioInteractiveDesignTokensStage(
+            return AnyView(StudioInteractiveDesignTokensStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5957,9 +5983,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .lottie:
-            StudioInteractiveLottieStage(
+            return AnyView(StudioInteractiveLottieStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5967,9 +5993,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .materialX:
-            StudioInteractiveMaterialXStage(
+            return AnyView(StudioInteractiveMaterialXStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5977,9 +6003,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .cadDXF:
-            StudioInteractiveCADBlueprintStage(
+            return AnyView(StudioInteractiveCADBlueprintStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5987,9 +6013,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .graphql:
-            StudioInteractiveGraphQLStage(
+            return AnyView(StudioInteractiveGraphQLStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5997,9 +6023,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .metalShader:
-            StudioInteractiveShaderStage(
+            return AnyView(StudioInteractiveShaderStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6007,9 +6033,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .meshGradient:
-            StudioInteractiveMeshGradientStage(
+            return AnyView(StudioInteractiveMeshGradientStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6017,9 +6043,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .httpRequest:
-            StudioInteractiveHTTPRequestStage(
+            return AnyView(StudioInteractiveHTTPRequestStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6027,9 +6053,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .regexLab:
-            StudioInteractiveRegexLabStage(
+            return AnyView(StudioInteractiveRegexLabStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6037,9 +6063,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .cronSchedule:
-            StudioInteractiveCronScheduleStage(
+            return AnyView(StudioInteractiveCronScheduleStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6047,9 +6073,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .protobuf:
-            StudioInteractiveProtobufStage(
+            return AnyView(StudioInteractiveProtobufStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6057,9 +6083,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .parallaxCard:
-            StudioInteractiveParallaxStage(
+            return AnyView(StudioInteractiveParallaxStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6067,9 +6093,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .receiptLedger:
-            StudioInteractiveReceiptLedgerStage(
+            return AnyView(StudioInteractiveReceiptLedgerStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6077,9 +6103,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .beatGrid:
-            StudioInteractiveBeatGridStage(
+            return AnyView(StudioInteractiveBeatGridStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6087,9 +6113,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .sqlSchema:
-            StudioInteractiveSQLSchemaStage(
+            return AnyView(StudioInteractiveSQLSchemaStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6097,9 +6123,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .contrastLab:
-            StudioInteractiveContrastLabStage(
+            return AnyView(StudioInteractiveContrastLabStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6107,9 +6133,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .soundscape:
-            StudioInteractiveSoundscapeStage(
+            return AnyView(StudioInteractiveSoundscapeStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6117,9 +6143,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .appIconKit:
-            StudioInteractiveAppIconKitStage(
+            return AnyView(StudioInteractiveAppIconKitStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6127,9 +6153,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .timeline:
-            StudioInteractiveTimelineStage(
+            return AnyView(StudioInteractiveTimelineStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6137,9 +6163,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .clauseXRay:
-            StudioInteractiveClauseXRayStage(
+            return AnyView(StudioInteractiveClauseXRayStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6147,9 +6173,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .kineticPoster:
-            StudioInteractiveKineticPosterStage(
+            return AnyView(StudioInteractiveKineticPosterStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6157,9 +6183,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .photoCoach:
-            StudioInteractivePhotoCoachStage(
+            return AnyView(StudioInteractivePhotoCoachStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6167,9 +6193,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .vocalIQ:
-            StudioInteractiveVocalIQStage(
+            return AnyView(StudioInteractiveVocalIQStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6177,9 +6203,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .styleLab:
-            StudioInteractiveStyleLabStage(
+            return AnyView(StudioInteractiveStyleLabStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6187,9 +6213,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .decisionMatrix:
-            StudioInteractiveDecisionMatrixStage(
+            return AnyView(StudioInteractiveDecisionMatrixStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6197,9 +6223,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .actionHub:
-            StudioInteractiveActionHubStage(
+            return AnyView(StudioInteractiveActionHubStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6207,9 +6233,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .bestShot:
-            StudioInteractiveBestShotStage(
+            return AnyView(StudioInteractiveBestShotStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6217,9 +6243,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .soundRadar:
-            StudioInteractiveSoundRadarStage(
+            return AnyView(StudioInteractiveSoundRadarStage(
                 url: file.url,
                 companionAudioURL: companionAudioURL,
                 isCompact: isCompact,
@@ -6228,9 +6254,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .privacyShield:
-            StudioInteractivePrivacyShieldStage(
+            return AnyView(StudioInteractivePrivacyShieldStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6239,9 +6265,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .paceDirector:
-            StudioInteractivePaceDirectorStage(
+            return AnyView(StudioInteractivePaceDirectorStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6249,9 +6275,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .semanticAtlas:
-            StudioInteractiveSemanticAtlasStage(
+            return AnyView(StudioInteractiveSemanticAtlasStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6259,9 +6285,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .codeForge:
-            StudioInteractiveCodeForgeStage(
+            return AnyView(StudioInteractiveCodeForgeStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6272,9 +6298,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .dataScope:
-            StudioInteractiveDataScopeStage(
+            return AnyView(StudioInteractiveDataScopeStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6285,9 +6311,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .faceCast:
-            StudioInteractiveFaceCastStage(
+            return AnyView(StudioInteractiveFaceCastStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6296,9 +6322,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .videoHighlights:
-            StudioInteractiveHighlightsStage(
+            return AnyView(StudioInteractiveHighlightsStage(
                 url: file.url,
                 companionVideoURL: companionVideoURL,
                 isCompact: isCompact,
@@ -6311,9 +6337,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .audioID:
-            StudioInteractiveAudioIDStage(
+            return AnyView(StudioInteractiveAudioIDStage(
                 url: file.url,
                 companionAudioURLs: companionAudioURLs,
                 isCompact: isCompact,
@@ -6325,9 +6351,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .tableForge:
-            StudioInteractiveTableForgeStage(
+            return AnyView(StudioInteractiveTableForgeStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6338,9 +6364,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .speechDiarize:
-            StudioInteractiveDiarizeStage(
+            return AnyView(StudioInteractiveDiarizeStage(
                 url: file.url,
                 companionAudioURL: companionAudioURLs.first ?? companionVideoURL,
                 isCompact: isCompact,
@@ -6352,9 +6378,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .relightStudio:
-            StudioInteractiveRelightStage(
+            return AnyView(StudioInteractiveRelightStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6364,9 +6390,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .exifLab:
-            StudioInteractiveExifLabStage(
+            return AnyView(StudioInteractiveExifLabStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6377,9 +6403,9 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .spatialStage:
-            StudioInteractiveSpatialStage(
+            return AnyView(StudioInteractiveSpatialStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -6389,43 +6415,43 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
-            )
+            ))
         case .mathLab:
-            StudioChameleonMathLabStage(
+            return AnyView(StudioChameleonMathLabStage(
                 url: file.url,
                 accentColor: activeAccentColor,
                 secondaryColor: category.secondaryAccentColor
-            )
+            ))
         case .smartChapters:
-            StudioChameleonSmartChaptersStage(
+            return AnyView(StudioChameleonSmartChaptersStage(
                 url: file.url,
                 companionAudioURL: companionAudioURLs.first ?? companionAudioURL ?? companionVideoURL,
                 accentColor: activeAccentColor,
                 secondaryColor: category.secondaryAccentColor
-            )
+            ))
         case .harmonyLab:
-            StudioChameleonHarmonyLabStage(
+            return AnyView(StudioChameleonHarmonyLabStage(
                 url: file.url,
                 accentColor: activeAccentColor,
                 secondaryColor: category.secondaryAccentColor
-            )
+            ))
         case .fileXRay:
-            StudioChameleonFileXRayStage(
+            return AnyView(StudioChameleonFileXRayStage(
                 url: file.url,
                 accentColor: activeAccentColor,
                 secondaryColor: category.secondaryAccentColor,
                 onRunFollowUpPrompt: onRunFollowUp
-            )
+            ))
         case .calendar:
-            calendarHeroStage
+            return AnyView(calendarHeroStage)
         case .contact:
-            contactHeroStage
+            return AnyView(contactHeroStage)
         case .textData:
-            textDataHeroStage
+            return AnyView(textDataHeroStage)
         case .webpage:
-            webpageHeroStage
+            return AnyView(webpageHeroStage)
         case .archive, .generic:
-            compactDocumentHeroStage
+            return AnyView(compactDocumentHeroStage)
         }
     }
 

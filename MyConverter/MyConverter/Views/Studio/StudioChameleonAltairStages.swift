@@ -52,8 +52,8 @@ private enum StudioAltairStageHelpers {
 // MARK: - Altair Tactile Liquid Glass Progress Rail (Progress View Upgrade)
 
 /// Ultra-clean, tactile Liquid Glass progress rail for Studio's live execution card:
-/// - Refractive capillary track with glowing spring-interpolated mercury fill & leading droplet
-/// - Interactive drag/hover scrub-peek across milestone beads with spring snap-back
+/// - Refractive capillary track with glowing spring-interpolated Liquid Glass fill
+/// - Non-draggable progress readout with optional hover milestone peek and tap-to-expand
 /// - Restrained live FoundationModels 27 Codex reasoning/tool-calling whisper pill
 struct StudioAltairLiquidProgressRail: View {
     let progress: Double
@@ -69,10 +69,8 @@ struct StudioAltairLiquidProgressRail: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var scrubFraction: CGFloat? = nil
     @State private var isHovered = false
     @State private var hoveredMilestoneIndex: Int? = nil
-    @State private var isPressed = false
     @State private var shimmerPhase: CGFloat = -0.35
     @State private var railWidth: CGFloat = 0
 
@@ -86,11 +84,6 @@ struct StudioAltairLiquidProgressRail: View {
     }
 
     private var peekMilestoneIndex: Int? {
-        guard !milestones.isEmpty else { return nil }
-        if let frac = scrubFraction {
-            let idx = Int((Double(frac) * Double(milestones.count)).rounded(.down))
-            return min(max(idx, 0), milestones.count - 1)
-        }
         guard milestones.count >= 2 else { return nil }
         return hoveredMilestoneIndex
     }
@@ -100,10 +93,9 @@ struct StudioAltairLiquidProgressRail: View {
             // Refractive Liquid Glass capillary rail (fixed vertical footprint so hover never shifts layout)
             GeometryReader { geo in
                 let width = max(geo.size.width, 1)
-                let displayFraction = scrubFraction ?? clampedProgress
-                let fillWidth = max(14, width * displayFraction)
-                let isInteracting = isPressed || isHovered
-                let railHeight: CGFloat = isPressed ? 11 : (isHovered ? 9.5 : 8.5)
+                let fillWidth = max(14, width * clampedProgress)
+                let isInteracting = isHovered
+                let railHeight: CGFloat = isHovered ? 9.5 : 8.5
 
                 ZStack(alignment: .leading) {
                     // Base frosted capillary track
@@ -163,46 +155,11 @@ struct StudioAltairLiquidProgressRail: View {
                         }
                         .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 8 : 5, y: 1)
 
-                    // Milestone frosted beads along the rail
-                    if milestones.count >= 2 {
-                        ForEach(0..<milestones.count, id: \.self) { idx in
-                            let pos = CGFloat(idx + 1) / CGFloat(milestones.count)
-                            let reached = displayFraction >= pos - 0.02
-                            let isPeeked = peekMilestoneIndex == idx
-                            Circle()
-                                .fill(reached ? Color.white : (colorScheme == .dark ? Color.white.opacity(0.32) : Color.black.opacity(0.18)))
-                                .frame(width: isPeeked ? 7.5 : 4.5, height: isPeeked ? 7.5 : 4.5)
-                                .position(x: min(max(width * pos - 4, 6), width - 6), y: 12)
-                                .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.72), value: isPeeked)
-                        }
-                    }
-
-                    // Elastic refractive leading droplet
-                    Circle()
-                        .fill(.ultraThinMaterial)
-                        .overlay {
-                            Circle()
-                                .fill(
-                                    RadialGradient(
-                                        colors: [Color.white.opacity(0.95), activeTint.opacity(0.55)],
-                                        center: .topLeading,
-                                        startRadius: 1,
-                                        endRadius: 9
-                                    )
-                                )
-                        }
-                        .overlay {
-                            Circle()
-                                .strokeBorder(Color.white.opacity(isInteracting ? 0.96 : 0.88), lineWidth: isInteracting ? 1.2 : 1)
-                        }
-                        .frame(width: isPressed ? 16.5 : (isHovered ? 14.5 : 13), height: isPressed ? 16.5 : (isHovered ? 14.5 : 13))
-                        .shadow(color: activeTint.opacity(isInteracting ? 0.62 : 0.45), radius: isInteracting ? 8 : 5, y: 1)
-                        .position(x: min(max(fillWidth - 4, 7), width - 7), y: 12)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
                     if abs(newWidth - railWidth) > 1 { railWidth = newWidth }
                 }
-                .frame(height: 24)
+                .frame(height: 18)
                 .contentShape(Rectangle())
                 #if os(macOS)
                 .onContinuousHover(coordinateSpace: .local) { phase in
@@ -232,35 +189,14 @@ struct StudioAltairLiquidProgressRail: View {
                     }
                 }
                 #endif
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            if !isPressed {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72)) {
-                                    isPressed = true
-                                }
-                            }
-                            if abs(value.translation.width) > 4 {
-                                let frac = min(max(value.location.x / width, 0), 1)
-                                scrubFraction = frac
-                            }
-                        }
-                        .onEnded { value in
-                            let wasTap = abs(value.translation.width) <= 4 && abs(value.translation.height) <= 4
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
-                                isPressed = false
-                                scrubFraction = nil
-                            }
-                            if wasTap {
-                                onTapRail?()
-                            }
-                        }
-                )
+                .onTapGesture {
+                    onTapRail?()
+                }
                 .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82), value: clampedProgress)
             }
-            .frame(height: 24)
+            .frame(height: 18)
             .overlay(alignment: .topLeading) {
-                // Non-layout-shifting floating Liquid Glass milestone peek tooltip tracking the active bead
+                // Non-layout-shifting floating Liquid Glass milestone hover tooltip
                 if let idx = peekMilestoneIndex, idx < milestones.count {
                     let pos = CGFloat(idx + 1) / CGFloat(max(milestones.count, 1))
                     let targetX = railWidth > 0 ? min(max(railWidth * pos - 72, 0), max(0, railWidth - 180)) : 0

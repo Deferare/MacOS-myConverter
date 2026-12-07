@@ -1787,9 +1787,20 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
     private var tier1ToolsLive: [any Tool] {
         let liveActivate = makeLiveActivateToolkitTool()
-        return coreTools.map { tool in
+        var tools = coreTools.map { tool in
             tool.name == "activateMediaToolkit" ? liveActivate : tool
         }
+        var seen = Set(tools.map(\.name))
+        if liveSupportsTranscode, seen.insert("transcodeMedia").inserted {
+            tools.append(StudioTranscodeMediaTool(context: context))
+        }
+        if effectiveFileCount > 0, seen.insert("inspectOrCompareMedia").inserted {
+            tools.append(StudioMediaInspectTool(context: context))
+        }
+        if effectiveFileCount >= 2, seen.insert("manageWorkspaceFiles").inserted {
+            tools.append(StudioWorkspaceFilesTool(context: context))
+        }
+        return tools
     }
 
     private var tier1InstructionsText: String {
@@ -3927,6 +3938,7 @@ extension StudioAgentRunner {
         - ALWAYS write every suggestion strictly in \(appLanguage), matching the user's active workflow language seamlessly.
         - Keep each suggestion to one short, natural sentence (under 45 characters for CJK/Korean, under 9 words for European languages), with no icons, bullets, or numbering.
         - NEVER include raw filenames.
+        - NEVER suggest converting a single file to the exact same format it already has.
         - Make all 3 suggestions meaningfully DIFFERENT from each other and from the original prompt.
         - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
         \(caps)
@@ -3952,10 +3964,14 @@ extension StudioAgentRunner {
             response.content.enhanceOrTransform,
             response.content.shareOrPackage
         ]
+        let normalizedOriginal = originalPrompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var seen = Set<String>()
         return raw
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            .filter { item in
+                let lower = item.lowercased()
+                return !item.isEmpty && lower != normalizedOriginal && seen.insert(lower).inserted
+            }
     }
 
     @Generable(description: "4 diverse all-purpose Studio workflow suggestions spanning 4 distinct categories tailored to the attached files.")
