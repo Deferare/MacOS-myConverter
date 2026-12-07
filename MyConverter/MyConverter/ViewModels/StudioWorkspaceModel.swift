@@ -1860,6 +1860,51 @@ final class StudioWorkspaceModel {
                     ),
                     category: .creative,
                     priority: 86
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-orion-photocoach",
+                        prompt: String(localized: "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)"),
+                        siriHint: String(localized: "\"Run photo composition coach in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 95
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-orion-vocaliq",
+                        prompt: String(localized: "Profile audio loudness & build an adaptive 5-band Vocal EQ (.vocaliq.json)"),
+                        siriHint: String(localized: "\"Profile audio mastering EQ in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 93
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-orion-stylelab",
+                        prompt: String(localized: "Analyze writing tone & morph across 4 styles (.stylelab.json)"),
+                        siriHint: String(localized: "\"Open writing style lab in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 91
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-orion-matrix",
+                        prompt: String(localized: "Build a live weighted decision matrix simulator (.matrix.json)"),
+                        siriHint: String(localized: "\"Create decision matrix in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 89
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-orion-actionhub",
+                        prompt: String(localized: "Turn notes into an interactive meeting action hub (.actionhub.json)"),
+                        siriHint: String(localized: "\"Create meeting action hub in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 87
                 )
             ]
             return selectDiverseSuggestions(from: fileFreePool, limit: 4)
@@ -2085,6 +2130,7 @@ final class StudioWorkspaceModel {
                 add("i1-aether-parallax", String(localized: "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)"), String(localized: "\"Create 3D parallax card from photo in Studio\""), .creative, priority: 95)
                 add("i1-nova-soundscape", String(localized: "Turn this photo's mood into a live ambient soundscape (.soundscape.json)"), String(localized: "\"Create ambient soundscape from photo in Studio\""), .creative, priority: 93)
                 add("i1-nova-iconkit", String(localized: "Lift subject into a Liquid Glass App Icon Kit (.iconkit.json)"), String(localized: "\"Create Liquid Glass app icon kit in Studio\""), .creative, priority: 91)
+                add("i1-orion-photocoach", String(localized: "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)"), String(localized: "\"Run photo composition coach in Studio\""), .intelligence, priority: 96)
                 add("i1-aether-contrast", String(localized: "Audit UI color contrast & colorblindness legibility (.a11y.json)"), String(localized: "\"Audit WCAG color contrast in Studio\""), .intelligence, priority: 86)
                 if signals.hasBarcodeInImage {
                     add("i1-barcode", String(localized: "Scan and decode the QR code or barcode"), String(localized: "\"Scan QR code in Studio\""), .intelligence, priority: 99)
@@ -9223,6 +9269,36 @@ final class StudioWorkspaceModel {
                     String(localized: "Bundle all generated files into a single ZIP archive")
                 ]
             }
+            if lowerFilename.hasSuffix(".photocoach.json") {
+                return [
+                    String(localized: "Lift subject into a Liquid Glass App Icon Kit (.iconkit.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".vocaliq.json") {
+                return [
+                    String(localized: "Synthesize an interactive 4-layer ambient focus soundscape (.soundscape.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".stylelab.json") {
+                return [
+                    String(localized: "Save this as a clean PDF report"),
+                    String(localized: "Turn notes into an interactive meeting action hub (.actionhub.json)")
+                ]
+            }
+            if lowerFilename.hasSuffix(".matrix.json") {
+                return [
+                    String(localized: "Build an interactive milestone timeline & Gantt scrubber (.timeline.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".actionhub.json") {
+                return [
+                    String(localized: "Build an interactive milestone timeline & Gantt scrubber (.timeline.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
             if ext == "sql" {
                 return [
                     String(localized: "Bundle all generated files into a single ZIP archive"),
@@ -12626,6 +12702,76 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectPhotoCoach(promptTopic):
+            let res = try await StudioOrionAppleEngines.createOrInspectPhotoCoach(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Photo Composition Coach"),
+                systemImage: "camera.viewfinder",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectVocalIQ(promptTopic):
+            let res = try await StudioOrionAppleEngines.createOrInspectVocalIQ(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Vocal IQ Mastering"),
+                systemImage: "slider.vertical.3",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectStyleLab(promptTopic):
+            let res = try await StudioOrionAppleEngines.createOrInspectStyleLab(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Writing Style Lab"),
+                systemImage: "text.quote",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectDecisionMatrix(promptTopic):
+            let res = try await StudioOrionAppleEngines.createOrInspectDecisionMatrix(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Decision Matrix"),
+                systemImage: "scale.3d",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectActionHub(promptTopic):
+            let res = try await StudioOrionAppleEngines.createOrInspectActionHub(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Meeting Action Hub"),
+                systemImage: "checklist",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14825,6 +14971,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectTimeline(promptTopic: String?)
     case createOrInspectClauseXRay(promptTopic: String?)
     case createOrInspectKineticPoster(promptTopic: String?)
+    case createOrInspectPhotoCoach(promptTopic: String?)
+    case createOrInspectVocalIQ(promptTopic: String?)
+    case createOrInspectStyleLab(promptTopic: String?)
+    case createOrInspectDecisionMatrix(promptTopic: String?)
+    case createOrInspectActionHub(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -15001,7 +15152,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectAppIconKit,
              .createOrInspectTimeline,
              .createOrInspectClauseXRay,
-             .createOrInspectKineticPoster:
+             .createOrInspectKineticPoster,
+             .createOrInspectPhotoCoach,
+             .createOrInspectVocalIQ,
+             .createOrInspectStyleLab,
+             .createOrInspectDecisionMatrix,
+             .createOrInspectActionHub:
             return false
         default:
             return true
@@ -15191,6 +15347,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectTimeline: String(localized: "Extracting chronological milestones with NaturalLanguage…")
         case .createOrInspectClauseXRay: String(localized: "Running on-device contract clause risk X-Ray…")
         case .createOrInspectKineticPoster: String(localized: "Choreographing live kinetic typography motion poster…")
+        case .createOrInspectPhotoCoach: String(localized: "Scoring photo aesthetics, Vision saliency & horizon…")
+        case .createOrInspectVocalIQ: String(localized: "Measuring audio LUFS & 5-band vDSP EQ spectrum…")
+        case .createOrInspectStyleLab: String(localized: "Analyzing NaturalLanguage cadence & morphing tones…")
+        case .createOrInspectDecisionMatrix: String(localized: "Synthesizing weighted trade-off decision matrix…")
+        case .createOrInspectActionHub: String(localized: "Extracting meeting decisions, owners & follow-ups…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15585,6 +15746,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "doc.text.magnifyingglass"
         case .createOrInspectKineticPoster:
             "text.word.spacing"
+        case .createOrInspectPhotoCoach:
+            "camera.viewfinder"
+        case .createOrInspectVocalIQ:
+            "slider.vertical.3"
+        case .createOrInspectStyleLab:
+            "text.quote"
+        case .createOrInspectDecisionMatrix:
+            "scale.3d"
+        case .createOrInspectActionHub:
+            "checklist"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15769,6 +15940,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("kinetic") || lower.contains("키네틱") || lower.contains("모션 포스터") || lower.contains("타이포그래피 포스터") || lower.contains(".kinetic.json") {
             return .createOrInspectKineticPoster(promptTopic: prompt)
+        }
+        if lower.contains("photo coach") || lower.contains("composition") || lower.contains("aesthetics") || lower.contains("사진 구도") || lower.contains("사진 코치") || lower.contains("미학 점수") || lower.contains(".photocoach.json") {
+            return .createOrInspectPhotoCoach(promptTopic: prompt)
+        }
+        if lower.contains("vocal iq") || lower.contains("vocal eq") || lower.contains("lufs") || lower.contains("보컬 eq") || lower.contains("음향 프로파일") || lower.contains("팟캐스트 eq") || lower.contains(".vocaliq.json") {
+            return .createOrInspectVocalIQ(promptTopic: prompt)
+        }
+        if lower.contains("style lab") || lower.contains("writing tone") || lower.contains("readability") || lower.contains("문체 분석") || lower.contains("가독성 분석") || lower.contains("어조 변환") || lower.contains(".stylelab.json") {
+            return .createOrInspectStyleLab(promptTopic: prompt)
+        }
+        if lower.contains("decision matrix") || lower.contains("trade-off") || lower.contains("의사결정 매트릭스") || lower.contains("가중치 비교") || lower.contains(".matrix.json") {
+            return .createOrInspectDecisionMatrix(promptTopic: prompt)
+        }
+        if lower.contains("action hub") || lower.contains("meeting action") || lower.contains("미팅 액션") || lower.contains("회의 액션") || lower.contains("회의록 액션") || lower.contains(".actionhub.json") {
+            return .createOrInspectActionHub(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

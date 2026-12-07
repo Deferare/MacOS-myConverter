@@ -1032,7 +1032,8 @@ struct StudioWorkspaceView: View {
     }
 
     private var studioLiveStatusIcon: some View {
-        StudioLiquidStatusOrb(
+        StudioInteractiveProgressOrb(
+            progress: model.executionProgress,
             symbolName: model.activeStepSymbol,
             primaryTint: executionPhasePrimaryTint,
             secondaryTint: executionPhaseSecondaryTint,
@@ -3134,6 +3135,11 @@ private enum StudioOutputFileCategory: Equatable {
     case timeline
     case clauseXRay
     case kineticPoster
+    case photoCoach
+    case vocalIQ
+    case styleLab
+    case decisionMatrix
+    case actionHub
     case calendar
     case contact
     case webpage
@@ -3286,6 +3292,21 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".kinetic.json") {
                 return .kineticPoster
             }
+            if lowerName.hasSuffix(".photocoach.json") {
+                return .photoCoach
+            }
+            if lowerName.hasSuffix(".vocaliq.json") {
+                return .vocalIQ
+            }
+            if lowerName.hasSuffix(".stylelab.json") {
+                return .styleLab
+            }
+            if lowerName.hasSuffix(".matrix.json") {
+                return .decisionMatrix
+            }
+            if lowerName.hasSuffix(".actionhub.json") {
+                return .actionHub
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3366,6 +3387,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .timeline: return Color(red: 0.39, green: 0.40, blue: 0.95)
         case .clauseXRay: return Color(red: 0.94, green: 0.36, blue: 0.32)
         case .kineticPoster: return Color(red: 0.96, green: 0.25, blue: 0.44)
+        case .photoCoach: return Color(red: 0.98, green: 0.45, blue: 0.09)
+        case .vocalIQ: return Color(red: 0.02, green: 0.71, blue: 0.83)
+        case .styleLab: return Color(red: 0.55, green: 0.36, blue: 0.96)
+        case .decisionMatrix: return Color(red: 0.23, green: 0.51, blue: 0.96)
+        case .actionHub: return Color(red: 0.06, green: 0.73, blue: 0.51)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3438,6 +3464,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .timeline: return .cyan
         case .clauseXRay: return .orange
         case .kineticPoster: return .purple
+        case .photoCoach: return .cyan
+        case .vocalIQ: return .indigo
+        case .styleLab: return .pink
+        case .decisionMatrix: return .green
+        case .actionHub: return .blue
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3510,6 +3541,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .timeline: return "calendar.day.timeline.leading"
         case .clauseXRay: return "doc.text.magnifyingglass"
         case .kineticPoster: return "text.word.spacing"
+        case .photoCoach: return "camera.viewfinder"
+        case .vocalIQ: return "slider.vertical.3"
+        case .styleLab: return "text.quote"
+        case .decisionMatrix: return "scale.3d"
+        case .actionHub: return "checklist"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3672,6 +3708,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save X-Ray")
         case .kineticPoster:
             return String(localized: "Save Poster")
+        case .photoCoach:
+            return String(localized: "Save Coach")
+        case .vocalIQ:
+            return String(localized: "Save Profile")
+        case .styleLab:
+            return String(localized: "Save Lab")
+        case .decisionMatrix:
+            return String(localized: "Save Matrix")
+        case .actionHub:
+            return String(localized: "Save Hub")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5730,6 +5776,56 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .kineticPoster:
             StudioInteractiveKineticPosterStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .photoCoach:
+            StudioInteractivePhotoCoachStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .vocalIQ:
+            StudioInteractiveVocalIQStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .styleLab:
+            StudioInteractiveStyleLabStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .decisionMatrix:
+            StudioInteractiveDecisionMatrixStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .actionHub:
+            StudioInteractiveActionHubStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,

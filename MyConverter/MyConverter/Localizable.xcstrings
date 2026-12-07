@@ -144,6 +144,16 @@
         }
       }
     },
+    "· %lldw · %lld%% rich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "· %1$lldw · %2$lld%% rich"
+          }
+        }
+      }
+    },
     "\"Add audio fade in and out in Studio\"" : {
 
     },
@@ -3609,6 +3619,22 @@
     "\"Create data chart in Studio\"" : {
 
     },
+    "\"Create decision matrix in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create decision matrix in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 의사결정 매트릭스 만들어 줘\""
+          }
+        }
+      }
+    },
     "\"Create depth-layered cover poster in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -4522,6 +4548,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在工作室中建立長曝光照片」"
+          }
+        }
+      }
+    },
+    "\"Create meeting action hub in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create meeting action hub in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 미팅 액션 허브 만들어 줘\""
           }
         }
       }
@@ -8816,6 +8858,22 @@
         }
       }
     },
+    "\"Open writing style lab in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Open writing style lab in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 문체 가독성 스튜디오 열어 줘\""
+          }
+        }
+      }
+    },
     "\"Optimize image for sharing in Studio\"" : {
 
     },
@@ -8897,6 +8955,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在 Studio 中預覽 LaTeX 文件」"
+          }
+        }
+      }
+    },
+    "\"Profile audio mastering EQ in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Profile audio mastering EQ in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 오디오 마스터링 EQ 분석해 줘\""
           }
         }
       }
@@ -9374,6 +9448,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"스튜디오에서 계약서 조항 X-Ray 분석해줘\""
+          }
+        }
+      }
+    },
+    "\"Run photo composition coach in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Run photo composition coach in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 사진 구도 코치 실행해 줘\""
           }
         }
       }
@@ -10845,6 +10935,16 @@
         }
       }
     },
+    "%@ · %lld actions · %lld decisions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld actions · %3$lld decisions"
+          }
+        }
+      }
+    },
     "%@ · %lld BPM · %@" : {
       "localizations" : {
         "en" : {
@@ -10891,6 +10991,26 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld milestones"
+          }
+        }
+      }
+    },
+    "%@ · %lld options × %lld criteria" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld options × %3$lld criteria"
+          }
+        }
+      }
+    },
+    "%@ · %lld options × %lld weighted criteria" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld options × %3$lld weighted criteria"
           }
         }
       }
@@ -15636,6 +15756,9 @@
         }
       }
     },
+    "action hub" : {
+
+    },
     "action items" : {
 
     },
@@ -17964,6 +18087,22 @@
     "aesthetics" : {
 
     },
+    "Aesthetics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aesthetics"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미학 점수"
+          }
+        }
+      }
+    },
     "after" : {
 
     },
@@ -19888,6 +20027,25 @@
         }
       }
     },
+    "Analyze writing tone & morph across 4 styles (.stylelab.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyze writing tone & morph across 4 styles (.stylelab.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NaturalLanguage 문체·가독성 분석 및 4가지 어조 변환 (.stylelab.json)"
+          }
+        }
+      }
+    },
+    "Analyze writing tone & morph across 4 styles for ${documentFile}" : {
+
+    },
     "Analyzed %@ layout with %lld detected text elements and %lld surface/accent color tokens." : {
       "localizations" : {
         "en" : {
@@ -20214,6 +20372,9 @@
           }
         }
       }
+    },
+    "Analyzes readability, sentiment, and lexical richness with NaturalLanguage and generates 4 live tone rewrites (.stylelab.json)." : {
+
     },
     "Analyzes shadows, midtones, highlights, and dynamic contrast on-device to synthesize a 17×17×17 3D .cube LUT compatible with Final Cut Pro, DaVinci Resolve, and Lightroom." : {
 
@@ -20893,6 +21054,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 分析影像場景…"
+          }
+        }
+      }
+    },
+    "Analyzing NaturalLanguage cadence & morphing tones…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing NaturalLanguage cadence & morphing tones…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NaturalLanguage 가독성 분석 및 4가지 문체 변환 중…"
           }
         }
       }
@@ -32976,6 +33153,22 @@
         }
       }
     },
+    "Build a live weighted decision matrix simulator (.matrix.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build a live weighted decision matrix simulator (.matrix.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 가중치 의사결정 매트릭스 시뮬레이터 생성 (.matrix.json)"
+          }
+        }
+      }
+    },
     "Build a macOS Light/Dark Dynamic Appearance Wallpaper (.heic)" : {
       "localizations" : {
         "de" : {
@@ -34521,6 +34714,9 @@
           }
         }
       }
+    },
+    "Build weighted decision matrix from ${documentFile}" : {
+
     },
     "Building / parsing RSS 2.0 & Atom feed…" : {
       "localizations" : {
@@ -41507,6 +41703,9 @@
     "Clusters near-duplicate or burst photos on-device using Vision FeaturePrint visual similarity and returns the best keeper photo from each group." : {
 
     },
+    "Coaching Focus" : {
+
+    },
     "Code" : {
       "localizations" : {
         "de" : {
@@ -44907,6 +45106,9 @@
           }
         }
       }
+    },
+    "composition" : {
+
     },
     "compress" : {
 
@@ -56237,8 +56439,40 @@
     "Copy DXF" : {
 
     },
+    "Copy Email" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Email"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메일 복사"
+          }
+        }
+      }
+    },
     "Copy email address" : {
 
+    },
+    "Copy EQ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy EQ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ 복사"
+          }
+        }
+      }
     },
     "Copy event details" : {
       "localizations" : {
@@ -65184,6 +65418,22 @@
         }
       }
     },
+    "Create Meeting Action Hub" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Meeting Action Hub"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미팅 액션 허브 생성"
+          }
+        }
+      }
+    },
     "Create meeting notes from ${inputFile}" : {
 
     },
@@ -65793,6 +66043,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立波形影片"
+          }
+        }
+      }
+    },
+    "Create Weighted Decision Matrix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Weighted Decision Matrix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가중치 의사결정 매트릭스 생성"
           }
         }
       }
@@ -67360,6 +67626,25 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清脆"
+          }
+        }
+      }
+    },
+    "Critique photo composition & aesthetics for ${imageFile}" : {
+
+    },
+    "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Vision으로 사진 구도·시선 초점 분석 및 보정 레시피 생성 (.photocoach.json)"
           }
         }
       }
@@ -69451,6 +69736,44 @@
     },
     "deadlines" : {
 
+    },
+    "decision matrix" : {
+
+    },
+    "Decision Matrix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decision Matrix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가중치 의사결정 매트릭스"
+          }
+        }
+      }
+    },
+    "Decision Topic" : {
+
+    },
+    "Decisions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decisions"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "결정사항"
+          }
+        }
+      }
     },
     "deck" : {
 
@@ -75196,6 +75519,22 @@
         }
       }
     },
+    "Dynamics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dynamics"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다이내믹스"
+          }
+        }
+      }
+    },
     "ebook" : {
 
     },
@@ -75326,6 +75665,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯 PDF 頁面"
+          }
+        }
+      }
+    },
+    "Edit Recipe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Recipe"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보정 레시피"
           }
         }
       }
@@ -77648,6 +78003,9 @@
 
     },
     "EPUB 3" : {
+
+    },
+    "eq" : {
 
     },
     "equation" : {
@@ -86660,6 +87018,22 @@
         }
       }
     },
+    "Extracting meeting decisions, owners & follow-ups…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting meeting decisions, owners & follow-ups…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "회의 핵심 결정사항·담당자·후속 메일 추출 중…"
+          }
+        }
+      }
+    },
     "Extracting PDF pages…" : {
       "localizations" : {
         "de" : {
@@ -87399,6 +87773,9 @@
 
     },
     "Extracts key concepts and relationships from a PDF, document, image, or recording using Vision, NaturalLanguage, and FoundationModels into an interactive SVG Knowledge Graph (.html)." : {
+
+    },
+    "Extracts structured action items, owners, decisions, and a follow-up email (.actionhub.json) using NaturalLanguage and Apple Intelligence." : {
 
     },
     "Extracts ticket, boarding pass, coupon, or calendar event details and barcodes on-device using Vision and FoundationModels into a PassKit (.pkpass) bundle with SHA-1 manifest." : {
@@ -91127,6 +91504,22 @@
     },
     "follow up" : {
 
+    },
+    "Follow-Up" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow-Up"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팔로업"
+          }
+        }
+      }
     },
     "Follow-Up Instruction" : {
 
@@ -106473,6 +106866,22 @@
     "loudness" : {
 
     },
+    "Loudness" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loudness"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음량"
+          }
+        }
+      }
+    },
     "Loudness & Spectrum" : {
 
     },
@@ -108527,6 +108936,9 @@
         }
       }
     },
+    "Mastering Goal" : {
+
+    },
     "Material" : {
 
     },
@@ -108617,6 +109029,25 @@
     },
     "Measures estimated LUFS loudness, True Peak dBFS, dynamic range, clipping, and 3-band vDSP FFT frequency balance on-device." : {
 
+    },
+    "Measures LUFS loudness, peak headroom, dynamics, and builds an adaptive 5-band Vocal EQ profile (.vocaliq.json) using Accelerate vDSP." : {
+
+    },
+    "Measuring audio LUFS & 5-band vDSP EQ spectrum…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measuring audio LUFS & 5-band vDSP EQ spectrum…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate vDSP로 오디오 LUFS 음량 및 5밴드 스펙트럼 측정 중…"
+          }
+        }
+      }
     },
     "Media" : {
       "localizations" : {
@@ -108988,7 +109419,29 @@
         }
       }
     },
+    "meeting" : {
+
+    },
+    "Meeting Action Hub" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Action Hub"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미팅 액션 허브"
+          }
+        }
+      }
+    },
     "meeting notes" : {
+
+    },
+    "Meeting Notes" : {
 
     },
     "Meeting notes, PDF, transcript, screenshot, or audio recording." : {
@@ -117158,6 +117611,9 @@
         }
       }
     },
+    "Notes or Transcript" : {
+
+    },
     "Notes Template PDF" : {
       "localizations" : {
         "de" : {
@@ -118972,6 +119428,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以預設 App 開啟"
+          }
+        }
+      }
+    },
+    "Open Writing Tone & Readability Lab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Writing Tone & Readability Lab"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문체 & 가독성 스튜디오 열기"
           }
         }
       }
@@ -122139,6 +122611,22 @@
     "peak" : {
 
     },
+    "Peak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피크"
+          }
+        }
+      }
+    },
     "Peak %@" : {
 
     },
@@ -122482,6 +122970,22 @@
     "Photo" : {
 
     },
+    "photo coach" : {
+
+    },
+    "Photo Coach · Score %lld/100 · Horizon %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Photo Coach · Score %1$lld/100 · Horizon %2$@"
+          }
+        }
+      }
+    },
+    "Photo Coach · Score %lld/100 · Vision Saliency & Edit Recipe" : {
+
+    },
     "Photo Collage" : {
       "localizations" : {
         "de" : {
@@ -122536,6 +123040,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "照片拼圖"
+          }
+        }
+      }
+    },
+    "Photo Composition Coach" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Composition Coach"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 구도 & 미학 코치"
           }
         }
       }
@@ -127402,6 +127922,41 @@
         }
       }
     },
+    "Profile audio loudness & 5-band Vocal EQ for ${mediaFile}" : {
+
+    },
+    "Profile audio loudness & build an adaptive 5-band Vocal EQ (.vocaliq.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile audio loudness & build an adaptive 5-band Vocal EQ (.vocaliq.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 음량(LUFS) 분석 및 5밴드 보컬 EQ 프로파일 생성 (.vocaliq.json)"
+          }
+        }
+      }
+    },
+    "Profile Audio Mastering & Vocal IQ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile Audio Mastering & Vocal IQ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 마스터링 & 보컬 IQ 분석"
+          }
+        }
+      }
+    },
     "Profile dataset statistics, anomalies, and key insights" : {
       "localizations" : {
         "de" : {
@@ -129956,6 +130511,9 @@
           }
         }
       }
+    },
+    "readability" : {
+
     },
     "Reading attached text document…" : {
       "localizations" : {
@@ -140630,6 +141188,22 @@
         }
       }
     },
+    "Run Photo Composition Coach" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Photo Composition Coach"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 구도 코치 실행"
+          }
+        }
+      }
+    },
     "Run Recipe" : {
       "localizations" : {
         "de" : {
@@ -141255,6 +141829,9 @@
 
     },
     "safe photo" : {
+
+    },
+    "saliency" : {
 
     },
     "sample rate" : {
@@ -142757,6 +143334,22 @@
         }
       }
     },
+    "Save Coach" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Coach"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코치 저장"
+          }
+        }
+      }
+    },
     "Save Cron" : {
 
     },
@@ -143774,6 +144367,22 @@
     "Save HTTP" : {
 
     },
+    "Save Hub" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Hub"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허브 저장"
+          }
+        }
+      }
+    },
     "Save ICC" : {
       "localizations" : {
         "de" : {
@@ -144029,6 +144638,22 @@
         }
       }
     },
+    "Save Lab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Lab"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스튜디오 저장"
+          }
+        }
+      }
+    },
     "Save LaTeX" : {
       "localizations" : {
         "de" : {
@@ -144279,6 +144904,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 M4A"
+          }
+        }
+      }
+    },
+    "Save Matrix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Matrix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매트릭스 저장"
           }
         }
       }
@@ -145051,6 +145692,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 PPTX"
+          }
+        }
+      }
+    },
+    "Save Profile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Profile"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프로파일 저장"
           }
         }
       }
@@ -147272,6 +147929,9 @@
     "Scores photo aesthetics (0-100), face capture quality, horizon tilt, and resolution on-device using Vision." : {
 
     },
+    "Scores photo aesthetics, Vision attention saliency, horizon tilt, and builds an Apple Photos edit recipe (.photocoach.json) on-device." : {
+
+    },
     "Scores video frames on-device using Apple Vision face detection, attention saliency, and edge sharpness to export the top 3 hero thumbnails." : {
 
     },
@@ -147390,6 +148050,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 評估照片美學與構圖…"
+          }
+        }
+      }
+    },
+    "Scoring photo aesthetics, Vision saliency & horizon…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scoring photo aesthetics, Vision saliency & horizon…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Vision으로 사진 미학 점수·시선 초점·수평선 분석 중…"
           }
         }
       }
@@ -155231,6 +155907,9 @@
     "Source Data or SQL File" : {
 
     },
+    "Source Document" : {
+
+    },
     "Source Document or Image" : {
 
     },
@@ -160102,6 +160781,22 @@
     "style guide" : {
 
     },
+    "style lab" : {
+
+    },
+    "Style Lab · Readability %lld/100 · %lld tones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Style Lab · Readability %1$lld/100 · %2$lld tones"
+          }
+        }
+      }
+    },
+    "Style Lab · Readability %lld/100 · 4 live tone rewrites" : {
+
+    },
     "subject" : {
 
     },
@@ -162812,6 +163507,9 @@
     "Synthesizes an interactive 4-layer procedural ambient focus soundscape (.soundscape.json) from a photo or mood prompt using CoreImage and AVAudioEngine." : {
 
     },
+    "Synthesizes an interactive weighted trade-off decision matrix (.matrix.json) with live re-ranking using Apple Intelligence." : {
+
+    },
     "Synthesizes an offline-renderable Mermaid flowchart, sequence, or state diagram (.mmd) from code, documents, or a natural-language topic via FoundationModels." : {
       "localizations" : {
         "de" : {
@@ -163356,6 +164054,22 @@
         }
       }
     },
+    "Synthesizing weighted trade-off decision matrix…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthesizing weighted trade-off decision matrix…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 가중치 의사결정 매트릭스 구성 중…"
+          }
+        }
+      }
+    },
     "Synthesizing with Apple Intelligence…" : {
       "localizations" : {
         "de" : {
@@ -163859,6 +164573,9 @@
         }
       }
     },
+    "Tap to adjust weight (1–5)" : {
+
+    },
     "Tap to close" : {
       "localizations" : {
         "de" : {
@@ -164360,6 +165077,9 @@
           }
         }
       }
+    },
+    "Text to Analyze" : {
+
     },
     "The attached or generated file in MyConverter Studio." : {
 
@@ -166459,6 +167179,22 @@
     "timestamps" : {
 
     },
+    "Tips" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tips"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구도 팁"
+          }
+        }
+      }
+    },
     "Title" : {
       "localizations" : {
         "de" : {
@@ -168043,6 +168779,9 @@
           }
         }
       }
+    },
+    "trade-off" : {
+
     },
     "Trade-offs" : {
       "localizations" : {
@@ -173994,6 +174733,25 @@
         }
       }
     },
+    "Turn meeting notes into interactive action hub from ${notesFile}" : {
+
+    },
+    "Turn notes into an interactive meeting action hub (.actionhub.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn notes into an interactive meeting action hub (.actionhub.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "회의록을 담당자·체크리스트·팔로업 미팅 액션 허브로 변환 (.actionhub.json)"
+          }
+        }
+      }
+    },
     "Turn the standout quote into an animated audiogram video" : {
       "localizations" : {
         "de" : {
@@ -176511,6 +177269,38 @@
         }
       }
     },
+    "Unable to analyze photo aesthetics and composition." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze photo aesthetics and composition."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 미학 및 구도를 분석할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to analyze writing tone and readability." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze writing tone and readability."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문체 및 가독성을 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to build or render the Excalidraw diagram." : {
 
     },
@@ -176575,6 +177365,22 @@
         }
       }
     },
+    "Unable to extract meeting actions and decisions." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to extract meeting actions and decisions."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "회의 액션 및 결정사항을 추출할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to extract or generate W3C Design Tokens." : {
 
     },
@@ -176625,6 +177431,22 @@
     },
     "Unable to process or generate subtitles from the provided input." : {
 
+    },
+    "Unable to profile audio acoustics and EQ balance." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to profile audio acoustics and EQ balance."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 음향 및 EQ 밸런스를 프로파일링할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to read detailed metadata." : {
       "localizations" : {
@@ -176787,6 +177609,22 @@
     },
     "Unable to synthesize or verify the regular expression lab." : {
 
+    },
+    "Unable to synthesize the weighted decision matrix." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to synthesize the weighted decision matrix."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가중치 의사결정 매트릭스를 생성할 수 없습니다."
+          }
+        }
+      }
     },
     "Understand" : {
 
@@ -181962,6 +182800,38 @@
         }
       }
     },
+    "vocal iq" : {
+
+    },
+    "Vocal IQ · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Vocal IQ · %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Vocal IQ · %@ · 5-Band Adaptive EQ" : {
+
+    },
+    "Vocal IQ Mastering" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vocal IQ Mastering"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보컬 IQ 음향 마스터링"
+          }
+        }
+      }
+    },
     "vocal remover" : {
 
     },
@@ -183539,6 +184409,25 @@
         }
       }
     },
+    "Writing Style Lab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing Style Lab"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문체 & 가독성 스튜디오"
+          }
+        }
+      }
+    },
+    "writing tone" : {
+
+    },
     "Wrong passphrase or the vault authentication tag failed verification." : {
       "localizations" : {
         "de" : {
@@ -184023,7 +184912,13 @@
     "Zoom in to inspect detail" : {
 
     },
+    "가독성" : {
+
+    },
     "가사 영상" : {
+
+    },
+    "가중치 비교" : {
 
     },
     "감사" : {
@@ -184260,6 +185155,9 @@
     "문서분석" : {
 
     },
+    "문체 분석" : {
+
+    },
     "미디" : {
 
     },
@@ -184267,6 +185165,9 @@
 
     },
     "미적점수" : {
+
+    },
+    "미팅 액션" : {
 
     },
     "미학 점수" : {
@@ -184323,6 +185224,9 @@
     "보정" : {
 
     },
+    "보컬 eq" : {
+
+    },
     "보컬 분리" : {
 
     },
@@ -184377,10 +185281,16 @@
     "사운드스케이프" : {
 
     },
+    "사진 구도" : {
+
+    },
     "사진 선별" : {
 
     },
     "사진 정리" : {
+
+    },
+    "사진 코치" : {
 
     },
     "사진보정" : {
@@ -184533,6 +185443,9 @@
     "액션 보드" : {
 
     },
+    "액션 아이템" : {
+
+    },
     "앱 아이콘" : {
 
     },
@@ -184540,6 +185453,9 @@
 
     },
     "어조" : {
+
+    },
+    "어조 변환" : {
 
     },
     "업스케일" : {
@@ -184635,7 +185551,13 @@
     "음향 분류" : {
 
     },
+    "음향 프로파일" : {
+
+    },
     "음향 하이라이트" : {
+
+    },
+    "의사결정 매트릭스" : {
 
     },
     "이메일" : {
@@ -184957,6 +185879,9 @@
 
     },
     "화질 개선" : {
+
+    },
+    "회의록" : {
 
     },
     "효과음 찾기" : {

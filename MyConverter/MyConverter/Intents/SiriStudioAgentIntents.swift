@@ -8971,6 +8971,249 @@ extension CreateKineticPosterIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateKineticPosterIntent: LongRunningIntent {}
 
+// MARK: - Studio Orion App Intents (Photo Coach, Vocal IQ, Style Lab, Decision Matrix, Action Hub)
+
+struct RunPhotoCompositionCoachIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Run Photo Composition Coach"
+    static let description = IntentDescription(
+        "Scores photo aesthetics, Vision attention saliency, horizon tilt, and builds an Apple Photos edit recipe (.photocoach.json) on-device.",
+        categoryName: "Studio AI",
+        searchKeywords: ["photo coach", "composition", "aesthetics", "saliency", "사진 구도", "사진 코치", "미학 점수"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photo", supportedContentTypes: [.image])
+    var imageFile: IntentFile?
+
+    @Parameter(title: "Coaching Focus")
+    var focusPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Critique photo composition & aesthetics for \(\.$imageFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Scoring photo aesthetics, Vision saliency & horizon…")
+
+        let urls = [imageFile?.fileURL].compactMap { $0 }
+        let res = try await StudioOrionAppleEngines.createOrInspectPhotoCoach(urls, promptTopic: focusPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Photo Composition Coach"),
+                detail: res.summaryText,
+                badges: ["Vision", "Aesthetics"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunPhotoCompositionCoachIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunPhotoCompositionCoachIntent: LongRunningIntent {}
+
+struct ProfileVocalIQMasteringIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Profile Audio Mastering & Vocal IQ"
+    static let description = IntentDescription(
+        "Measures LUFS loudness, peak headroom, dynamics, and builds an adaptive 5-band Vocal EQ profile (.vocaliq.json) using Accelerate vDSP.",
+        categoryName: "Studio AI",
+        searchKeywords: ["vocal iq", "mastering", "lufs", "eq", "podcast", "보컬 eq", "음향 프로파일", "팟캐스트"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video File", supportedContentTypes: [.audio, .movie])
+    var mediaFile: IntentFile?
+
+    @Parameter(title: "Mastering Goal")
+    var goalPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Profile audio loudness & 5-band Vocal EQ for \(\.$mediaFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Measuring audio LUFS & 5-band vDSP EQ spectrum…")
+
+        let urls = [mediaFile?.fileURL].compactMap { $0 }
+        let res = try await StudioOrionAppleEngines.createOrInspectVocalIQ(urls, promptTopic: goalPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Vocal IQ Mastering"),
+                detail: res.summaryText,
+                badges: ["vDSP", "5-Band EQ"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ProfileVocalIQMasteringIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ProfileVocalIQMasteringIntent: LongRunningIntent {}
+
+struct AnalyzeWritingStyleLabIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Open Writing Tone & Readability Lab"
+    static let description = IntentDescription(
+        "Analyzes readability, sentiment, and lexical richness with NaturalLanguage and generates 4 live tone rewrites (.stylelab.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["style lab", "writing tone", "readability", "문체 분석", "가독성", "어조 변환"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Document", supportedContentTypes: [.pdf, .plainText, .image])
+    var documentFile: IntentFile?
+
+    @Parameter(title: "Text to Analyze")
+    var textPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze writing tone & morph across 4 styles for \(\.$documentFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing NaturalLanguage cadence & morphing tones…")
+
+        let urls = [documentFile?.fileURL].compactMap { $0 }
+        let res = try await StudioOrionAppleEngines.createOrInspectStyleLab(urls, promptTopic: textPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Writing Style Lab"),
+                detail: res.summaryText,
+                badges: ["NaturalLanguage", "4 Tones"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeWritingStyleLabIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeWritingStyleLabIntent: LongRunningIntent {}
+
+struct CreateDecisionMatrixIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Weighted Decision Matrix"
+    static let description = IntentDescription(
+        "Synthesizes an interactive weighted trade-off decision matrix (.matrix.json) with live re-ranking using Apple Intelligence.",
+        categoryName: "Studio AI",
+        searchKeywords: ["decision matrix", "trade-off", "compare", "의사결정 매트릭스", "가중치 비교"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Document", supportedContentTypes: [.pdf, .plainText, .image])
+    var documentFile: IntentFile?
+
+    @Parameter(title: "Decision Topic")
+    var topicPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build weighted decision matrix from \(\.$documentFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Synthesizing weighted trade-off decision matrix…")
+
+        let urls = [documentFile?.fileURL].compactMap { $0 }
+        let res = try await StudioOrionAppleEngines.createOrInspectDecisionMatrix(urls, promptTopic: topicPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Decision Matrix"),
+                detail: res.summaryText,
+                badges: ["Apple Intelligence", "Weighted"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateDecisionMatrixIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateDecisionMatrixIntent: LongRunningIntent {}
+
+struct CreateMeetingActionHubIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Meeting Action Hub"
+    static let description = IntentDescription(
+        "Extracts structured action items, owners, decisions, and a follow-up email (.actionhub.json) using NaturalLanguage and Apple Intelligence.",
+        categoryName: "Studio AI",
+        searchKeywords: ["meeting", "action hub", "action items", "미팅 액션", "회의록", "액션 아이템"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Meeting Notes", supportedContentTypes: [.pdf, .plainText, .image])
+    var notesFile: IntentFile?
+
+    @Parameter(title: "Notes or Transcript")
+    var notesPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Turn meeting notes into interactive action hub from \(\.$notesFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting meeting decisions, owners & follow-ups…")
+
+        let urls = [notesFile?.fileURL].compactMap { $0 }
+        let res = try await StudioOrionAppleEngines.createOrInspectActionHub(urls, promptTopic: notesPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Meeting Action Hub"),
+                detail: res.summaryText,
+                badges: ["NaturalLanguage", "Checklist"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateMeetingActionHubIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateMeetingActionHubIntent: LongRunningIntent {}
+
+
 
 
 
