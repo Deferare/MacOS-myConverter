@@ -401,6 +401,40 @@ enum StudioCapabilityRegistry {
         }
         return lines.joined(separator: "\n")
     }
+
+    /// Single source of truth for classifying output/attached file extensions into Studio media flags
+    /// so initial suggestions, live autocomplete, and follow-up prompts stay 100% synchronized with tools.
+    nonisolated static func classifyExtensions(_ extensions: [String]) -> (
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasZIPs: Bool,
+        hasTextDocuments: Bool
+    ) {
+        let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"]
+        let audioExts: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi"]
+        let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"]
+        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xml", "html", "htm", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql"]
+
+        var hasVideos = false
+        var hasImages = false
+        var hasAudio = false
+        var hasPDFs = false
+        var hasZIPs = false
+        var hasTextDocuments = false
+
+        for rawExt in extensions {
+            let ext = rawExt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if videoExts.contains(ext) { hasVideos = true }
+            if audioExts.contains(ext) { hasAudio = true }
+            if imageExts.contains(ext) { hasImages = true }
+            if ext == "pdf" { hasPDFs = true }
+            if ext == "zip" { hasZIPs = true }
+            if textExts.contains(ext) { hasTextDocuments = true }
+        }
+        return (hasVideos, hasImages, hasAudio, hasPDFs, hasZIPs, hasTextDocuments)
+    }
 }
 
 // MARK: - Studio Agent Context (Shared Across Autonomous Tool Calls)
@@ -490,18 +524,9 @@ actor StudioAgentContext {
         filenames: [String]?,
         indices: [Int]?
     ) -> String {
-        if let latestWithFiles = steps.last(where: { !$0.outputFiles.isEmpty }) {
-            var seen = Set(branchCollectedOutputs.map { $0.url.standardizedFileURL })
-            for out in latestWithFiles.outputFiles {
-                if seen.insert(out.url.standardizedFileURL).inserted {
-                    branchCollectedOutputs.append(out)
-                }
-            }
-            didSwitchFileBranch = true
-        }
-
         let op = operation.trimmingCharacters(in: .whitespacesAndNewlines)
         let pool = initialFiles.isEmpty ? currentFiles : initialFiles
+        let resolvedSelection: [IntentFile]
 
         switch op {
         case "selectByNames":
@@ -524,27 +549,38 @@ actor StudioAgentContext {
                 let available = pool.map(\.filename).joined(separator: ", ")
                 return "No files matched \(queries). Available files: \(available)"
             }
-            currentFiles = matched
+            resolvedSelection = matched
         case "selectByIndices":
-            let picks = (indices ?? []).compactMap { idx -> IntentFile? in
+            var picks: [IntentFile] = []
+            var seenZeroIndices = Set<Int>()
+            for idx in (indices ?? []) {
                 let zero = idx - 1
-                guard zero >= 0 && zero < pool.count else { return nil }
-                return pool[zero]
+                guard zero >= 0 && zero < pool.count, seenZeroIndices.insert(zero).inserted else { continue }
+                picks.append(pool[zero])
             }
             guard !picks.isEmpty else {
                 return "Invalid 1-based file indices. Valid range is 1...\(pool.count)."
             }
-            currentFiles = picks
+            resolvedSelection = picks
         case "usePreviousOutputs":
             guard !previousOutputFiles.isEmpty else {
                 return "No previous turn output files are available; keeping current files."
             }
-            currentFiles = previousOutputFiles
+            resolvedSelection = previousOutputFiles
         default:
-            if !initialFiles.isEmpty {
-                currentFiles = initialFiles
-            }
+            resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
         }
+
+        if let latestWithFiles = steps.last(where: { !$0.outputFiles.isEmpty }) {
+            var seen = Set(branchCollectedOutputs.map { $0.url.standardizedFileURL })
+            for out in latestWithFiles.outputFiles {
+                if seen.insert(out.url.standardizedFileURL).inserted {
+                    branchCollectedOutputs.append(out)
+                }
+            }
+            didSwitchFileBranch = true
+        }
+        currentFiles = resolvedSelection
 
         let names = currentFiles.map(\.filename).joined(separator: ", ")
         return "Active working files (\(currentFiles.count)): \(names)"
@@ -1177,7 +1213,8 @@ enum StudioAgentRunner {
             reasoningLevel: reasoningLevel,
             compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 480 : 320,
             onReasoningWhisper: onReasoningWhisper,
-            onPlanReady: onPlanReady
+            onPlanReady: onPlanReady,
+            onPlannedSteps: onPlannedSteps
         )
         let session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
         let agentOptions = GenerationOptions(samplingMode: .greedy)
@@ -1351,6 +1388,9 @@ enum StudioAgentRunner {
             if !workingFiles.isEmpty {
                 recoveryCoreTools.append(StudioMediaInspectTool(context: context))
             }
+            if workingFiles.count >= 2 || !previousOutputFiles.isEmpty {
+                recoveryCoreTools.append(StudioWorkspaceFilesTool(context: context))
+            }
             let recoveryProfile = StudioCodexDynamicProfile(
                 model: StudioOnDeviceModelProvider.localLanguageModel,
                 coreSystemPrompt: compactSystemPrompt,
@@ -1361,11 +1401,12 @@ enum StudioAgentRunner {
                 fileCount: workingFiles.count,
                 requireInitialToolCall: !workingFiles.isEmpty,
                 maxToolCalls: 4,
-                maxTier2Tools: 3,
+                maxTier2Tools: workingFiles.count >= 2 ? 4 : 3,
                 reasoningLevel: nil,
                 compactHistoryMaxChars: 180,
                 onReasoningWhisper: onReasoningWhisper,
-                onPlanReady: onPlanReady
+                onPlanReady: onPlanReady,
+                onPlannedSteps: onPlannedSteps
             )
             let retrySession = StudioOnDeviceModelProvider.makeDynamicSession(profile: recoveryProfile)
             do {
@@ -1711,6 +1752,15 @@ private extension SessionPropertyValues {
 
     @SessionPropertyEntry
     nonisolated var studioLiveFileCount: Int? = nil
+
+    /// Tracks whether the most recent `activateMediaToolkit` call actually mounted/swapped a domain
+    /// so invalid or duplicate toolkit calls never burn a swap slot or lock `.required`.
+    @SessionPropertyEntry
+    nonisolated var studioLastToolkitSwapApplied: Bool = false
+
+    /// Live human-readable step labels emitted as the on-device agent mounts and executes tools.
+    @SessionPropertyEntry
+    nonisolated var studioPlannedStepLabels: [String] = []
 }
 
 /// Declarative macOS 27 `LanguageModelSession.DynamicProfile` orchestrating 3 distinct
@@ -1747,6 +1797,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     }
     let onReasoningWhisper: @Sendable (String) -> Void
     let onPlanReady: @Sendable (String) -> Void
+    let onPlannedSteps: @Sendable ([String]) -> Void
 
     private let toolCallCount = SessionProperty(\.studioToolCallCount)
     private let toolkitSwapCount = SessionProperty(\.studioToolkitSwapCount)
@@ -1756,6 +1807,8 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private let awaitingMountedToolExecution = SessionProperty(\.studioAwaitingMountedToolExecution)
     private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
     private let liveFileCount = SessionProperty(\.studioLiveFileCount)
+    private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
+    private let plannedStepLabels = SessionProperty(\.studioPlannedStepLabels)
     private let maxToolkitSwaps = 6
     private let maxWorkspaceSwitches = 4
 
@@ -1841,6 +1894,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private func buildExpandedTools(for orderedDomains: [StudioMediaDomain]) -> [any Tool] {
         var combined: [any Tool] = []
         var seen = Set<String>()
+        let needsWorkspaceSelector = effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" })
         func add(_ tool: any Tool) {
             if seen.insert(tool.name).inserted {
                 combined.append(tool)
@@ -1855,7 +1909,15 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
         add(makeLiveActivateToolkitTool())
 
-        // 3. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
+        // 3. Reserve slot for manageWorkspaceFiles in multi-file / previous-output workflows
+        // while keeping total tool count strictly bounded by maxTier2Tools for 4K/8K context safety.
+        if needsWorkspaceSelector && combined.count < maxTier2Tools && !seen.contains("manageWorkspaceFiles") {
+            let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
+                ?? StudioWorkspaceFilesTool(context: context)
+            add(selector)
+        }
+
+        // 4. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
         // (supports multi-stage pipelines starting from 0 files, PDFs, or ZIPs that later produce images/video/audio).
         if liveSupportsTranscode, combined.count < maxTier2Tools {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
@@ -1863,7 +1925,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             add(transcodeTool)
         }
 
-        // 4. Mount older domain's tools (if 2 domains are active) while within maxTier2Tools
+        // 5. Mount older domain's tools (if 2 domains are active) while within maxTier2Tools
         if orderedDomains.count > 1 {
             for olderDomain in orderedDomains.dropLast().reversed() {
                 for tool in StudioAgentRunner.buildDomainTools(for: olderDomain, context: context) {
@@ -1871,15 +1933,6 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                     add(tool)
                 }
             }
-        }
-
-        // 5. Guarantee manageWorkspaceFiles stays mounted in multi-file / previous-output workflows
-        // even when a 2-tool domain + activateMediaToolkit + transcodeMedia fills base slots.
-        let needsWorkspaceSelector = effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" })
-        if needsWorkspaceSelector && !seen.contains("manageWorkspaceFiles") {
-            let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
-                ?? StudioWorkspaceFilesTool(context: context)
-            add(selector)
         }
 
         // 6. Fill remaining slots up to maxTier2Tools with live-aware secondary core tools
@@ -2003,12 +2056,27 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
             .onToolCall { toolCall in
                 let stepNum = toolCallCount.wrappedValue + 1
-                onReasoningWhisper(friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum))
+                let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
+                onReasoningWhisper(whisper)
+                if toolCall.toolName != "activateMediaToolkit" && toolCall.toolName != "askUserClarification" {
+                    var labels = plannedStepLabels.wrappedValue
+                    let cleanLabel = whisper.replacingOccurrences(of: "Step \(stepNum) · ", with: "")
+                    if labels.last != cleanLabel {
+                        labels.append(cleanLabel)
+                        plannedStepLabels.wrappedValue = labels
+                        onPlannedSteps(labels)
+                    }
+                }
             }
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
-                    toolkitSwapCount.wrappedValue += 1
-                    awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                    if lastToolkitSwapApplied.wrappedValue {
+                        toolkitSwapCount.wrappedValue += 1
+                        awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                    } else {
+                        awaitingMountedToolExecution.wrappedValue = false
+                    }
+                    lastToolkitSwapApplied.wrappedValue = false
                 } else if toolCall.toolName == "manageWorkspaceFiles" {
                     workspaceSwitchCount.wrappedValue += 1
                     let state = await context.currentWorkspaceState()
@@ -2043,12 +2111,27 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
             .onToolCall { toolCall in
                 let stepNum = toolCallCount.wrappedValue + 1
-                onReasoningWhisper(friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum))
+                let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
+                onReasoningWhisper(whisper)
+                if toolCall.toolName != "activateMediaToolkit" && toolCall.toolName != "askUserClarification" {
+                    var labels = plannedStepLabels.wrappedValue
+                    let cleanLabel = whisper.replacingOccurrences(of: "Step \(stepNum) · ", with: "")
+                    if labels.last != cleanLabel {
+                        labels.append(cleanLabel)
+                        plannedStepLabels.wrappedValue = labels
+                        onPlannedSteps(labels)
+                    }
+                }
             }
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
-                    toolkitSwapCount.wrappedValue += 1
-                    awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                    if lastToolkitSwapApplied.wrappedValue {
+                        toolkitSwapCount.wrappedValue += 1
+                        awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                    } else {
+                        awaitingMountedToolExecution.wrappedValue = false
+                    }
+                    lastToolkitSwapApplied.wrappedValue = false
                 } else if toolCall.toolName == "manageWorkspaceFiles" {
                     workspaceSwitchCount.wrappedValue += 1
                     let state = await context.currentWorkspaceState()
@@ -2081,6 +2164,7 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
     let context: StudioAgentContext
     let allowedDomainNames: [String]
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
+    private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
 
     var description: String {
         let domainsText = allowedDomainNames.joined(separator: ", ")
@@ -2136,6 +2220,7 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
     func call(arguments: Arguments) async throws -> String {
         let parsed = arguments.domains.compactMap { StudioMediaDomain(rawValue: $0) }
         guard !parsed.isEmpty else {
+            lastToolkitSwapApplied.wrappedValue = false
             let validList = allowedDomainNames.isEmpty
                 ? StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
                 : allowedDomainNames.joined(separator: ", ")
@@ -2150,6 +2235,7 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
            let lastRequested = capped.last,
            currentQueue.last == lastRequested,
            capped.allSatisfy({ currentQueue.contains($0) }) {
+            lastToolkitSwapApplied.wrappedValue = false
             return "Toolkit domain(s) \(capped.map(\.rawValue).joined(separator: ", ")) are already mounted. Call \(mountedNames.joined(separator: ", ")) directly now."
         }
         var nextQueue = (arguments.replaceExisting ?? false) ? [] : currentQueue
@@ -2161,6 +2247,7 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
             nextQueue = Array(nextQueue.suffix(2))
         }
         activeDomainQueue.wrappedValue = nextQueue
+        lastToolkitSwapApplied.wrappedValue = true
         return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/2): \(nextQueue.map(\.rawValue).joined(separator: ", ")). Call the mounted tool(s) next."
     }
 }
@@ -3645,19 +3732,25 @@ private actor StudioSessionPrewarmer {
     private var warmSession: LanguageModelSession?
 
     func prewarmIfNeeded() {
-        let model = StudioOnDeviceModelProvider.primaryModel
-        guard case .available = model.availability else { return }
+        guard case .available = StudioOnDeviceModelProvider.primaryModel.availability else { return }
         if warmSession == nil {
             let corePrefix = """
-            You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
-            Always call tools to convert, edit, inspect, analyze, or transform attached files using FFmpeg, VideoToolbox, AVFoundation, CoreImage, ImageIO, Vision, PDFKit, Speech, and Accelerate.
+            You are MyConverter Studio's autonomous on-device media & file agent (100% local Apple Silicon).
+            Prefer `transcodeMedia` for FFmpeg/VideoToolbox/AudioToolbox/ImageIO format conversions, or call `activateMediaToolkit(domains: [...])` to mount native Apple tools (AVFoundation, CoreImage, Vision, PDFKit, Speech, Accelerate, Metal).
             """
-            warmSession = StudioOnDeviceModelProvider.makeSession(
-                model: model,
-                instructions: corePrefix
-            )
+            if #available(iOS 27.0, macOS 27.0, *) {
+                warmSession = StudioOnDeviceModelProvider.makeSession(
+                    model: StudioOnDeviceModelProvider.localLanguageModel,
+                    instructions: corePrefix
+                )
+            } else {
+                warmSession = StudioOnDeviceModelProvider.makeSession(
+                    model: StudioOnDeviceModelProvider.primaryModel,
+                    instructions: corePrefix
+                )
+            }
         }
-        warmSession?.prewarm(promptPrefix: Prompt("Workspace files:"))
+        warmSession?.prewarm(promptPrefix: Prompt("Attached files:"))
     }
 }
 
@@ -3931,19 +4024,14 @@ extension StudioAgentRunner {
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let hasText = (result.textOutput?.isEmpty == false)
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
-        let outHasVideo = result.outputFiles.contains { ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"].contains($0.fileExtension.lowercased()) }
-        let outHasAudio = result.outputFiles.contains { ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi"].contains($0.fileExtension.lowercased()) }
-        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"].contains($0.fileExtension.lowercased()) }
-        let outHasPDF = result.outputFiles.contains { $0.fileExtension.lowercased() == "pdf" }
-        let outHasZIP = result.outputFiles.contains { $0.fileExtension.lowercased() == "zip" }
-        let outHasText = hasText || result.outputFiles.contains { ["txt", "md", "markdown", "srt", "vtt", "ass", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xml", "html", "htm", "docx", "xlsx", "pptx", "epub"].contains($0.fileExtension.lowercased()) }
+        let classified = StudioCapabilityRegistry.classifyExtensions(result.outputFiles.map(\.fileExtension))
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
-            hasVideos: outHasVideo,
-            hasImages: outHasImage,
-            hasAudio: outHasAudio,
-            hasPDFs: outHasPDF,
-            hasZIPs: outHasZIP,
-            hasTextDocuments: outHasText,
+            hasVideos: classified.hasVideos,
+            hasImages: classified.hasImages,
+            hasAudio: classified.hasAudio,
+            hasPDFs: classified.hasPDFs,
+            hasZIPs: classified.hasZIPs,
+            hasTextDocuments: hasText || classified.hasTextDocuments,
             fileCount: max(1, result.outputFiles.count)
         )
         let instructions = """

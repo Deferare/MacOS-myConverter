@@ -786,41 +786,34 @@ struct StudioWorkspaceView: View {
 
                             Spacer(minLength: 6)
 
-                            Text("\(percentage)%")
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
-                                .padding(.horizontal, 8.5)
-                                .padding(.vertical, 3.5)
-                                .glassEffect(
-                                    .regular.tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.20 : 0.11)),
-                                    in: Capsule()
-                                )
-                                .contentTransition(.numericText(countsDown: false))
-                                .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
+                            GlassEffectContainer(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    Text("\(percentage)%")
+                                        .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                                        .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .glassEffect(
+                                            .regular.tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12)),
+                                            in: Capsule()
+                                        )
+                                        .contentTransition(.numericText(countsDown: false))
+                                        .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
+
+                                    Image(systemName: "chevron.down")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                        .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                                        .frame(width: 26, height: 26)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                            }
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse execution details" : "Expand execution details"))
-
-                    Button {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                            isStepTraceExpanded.toggle()
-                            if isStepTraceExpanded {
-                                selectedStepIndex = nil
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
-                            .frame(width: 26, height: 26)
-                            .glassEffect(.regular.interactive(), in: Circle())
-                    }
-                    .buttonStyle(TactileGlassButtonStyle())
+                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.008, pressedScale: 0.99))
                     .help(isStepTraceExpanded ? "Hide details" : "Show details")
-                    .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
+                    .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse execution details" : "Expand execution details"))
                 }
 
                 StudioAltairLiquidProgressRail(
@@ -1023,6 +1016,9 @@ struct StudioWorkspaceView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: model.executionPhase)
+        #if os(iOS)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.55), trigger: model.liveStepTrace.count)
+        #endif
         )
     }
 
@@ -2517,6 +2513,10 @@ struct StudioWorkspaceView: View {
                     }
             }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: cardAccent)
+        #if os(iOS)
+        .sensoryFeedback(.success, trigger: result.id)
+        #endif
         )
     }
 

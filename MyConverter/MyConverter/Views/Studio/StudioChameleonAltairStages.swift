@@ -156,22 +156,32 @@ struct StudioAltairLiquidProgressRail: View {
                         }
                         .overlay(alignment: .trailing) {
                             if !isCompleted {
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [.clear, Color.white.opacity(colorScheme == .dark ? 0.50 : 0.72)],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
+                                HStack(spacing: 0) {
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [.clear, Color.white.opacity(colorScheme == .dark ? 0.52 : 0.78)],
+                                                startPoint: .leading,
+                                                endPoint: .trailing
+                                            )
                                         )
-                                    )
-                                    .frame(width: min(14, fillWidth * 0.45), height: railHeight)
-                                    .allowsHitTesting(false)
+                                        .frame(width: min(14, fillWidth * 0.42), height: railHeight)
+
+                                    Circle()
+                                        .fill(Color.white.opacity(colorScheme == .dark ? 0.90 : 0.96))
+                                        .frame(width: max(4.5, railHeight * 0.56), height: max(4.5, railHeight * 0.56))
+                                        .shadow(color: activeTint.opacity(0.65), radius: isInteracting ? 4.5 : 3)
+                                        .padding(.trailing, 1.5)
+                                }
+                                .allowsHitTesting(false)
                             }
                         }
-                        .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 8 : 5, y: 1)
+                        .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 9 : 5, y: 1)
 
                 }
-                .scaleEffect(x: 1.0, y: (!reduceMotion && isPressed) ? 0.90 : 1.0, anchor: .center)
+                .scaleEffect(x: 1.0, y: (!reduceMotion && isPressed) ? 0.88 : (isHovered ? 1.04 : 1.0), anchor: .center)
+                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.68), value: isPressed)
+                .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76), value: isHovered)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
                     if abs(newWidth - railWidth) > 1 { railWidth = newWidth }
                 }

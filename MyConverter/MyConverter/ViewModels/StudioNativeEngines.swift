@@ -12929,13 +12929,17 @@ nonisolated extension StudioAdvancedEngines {
                         : "palettegen=stats_mode=diff"
                     args += ["-vf", "\(baseGifVF),split[s0][s1];[s0]\(paletteOpts)[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5"]
                 } else if !combinedVF.isEmpty {
-                    let normalizedVF: String
-                    if !itemIsStaticImage && targetExt != "gif" && targetExt != "apng" && combinedVF.contains("scale=") {
-                        normalizedVF = combinedVF
+                    var normalizedVF = combinedVF
+                    let requiresEvenVideoDims = !itemIsStaticImage && targetExt != "gif" && targetExt != "apng" && !combinedVF.contains("palettegen")
+                    if requiresEvenVideoDims && normalizedVF.contains("scale=") {
+                        normalizedVF = normalizedVF
                             .replacingOccurrences(of: ":-1", with: ":-2")
                             .replacingOccurrences(of: "scale=-1:", with: "scale=-2:")
-                    } else {
-                        normalizedVF = combinedVF
+                    }
+                    if requiresEvenVideoDims
+                        && !normalizedVF.contains("trunc(iw/2)*2")
+                        && (normalizedVF.contains("crop=") || normalizedVF.contains("pad=") || normalizedVF.contains("transpose=") || normalizedVF.contains("rotate=")) {
+                        normalizedVF += ",scale=trunc(iw/2)*2:trunc(ih/2)*2"
                     }
                     args += ["-vf", normalizedVF]
                 } else if !useFilterComplex && sourceIsImage && !itemIsStaticImage && targetExt != "gif" && targetExt != "apng" {
@@ -13373,6 +13377,7 @@ nonisolated extension StudioAdvancedEngines {
             let compressionQuality = CGFloat(max(0.1, min(1.0, Double(request.quality ?? 85) / 100.0)))
             var heicOutputs: [StudioOutputFile] = []
             let totalCount = Double(max(1, targetFiles.count))
+            let orientationCIContext: CIContext? = request.stripMetadata ? CIContext(options: [.cacheIntermediates: false]) : nil
 
             for (fileIdx, file) in targetFiles.enumerated() {
                 try Task.checkCancellation()
@@ -13401,8 +13406,8 @@ nonisolated extension StudioAdvancedEngines {
                             let exifOrientation = (rawProps?[kCGImagePropertyOrientation] as? NSNumber)?.int32Value ?? 1
                             if exifOrientation != 1 {
                                 let orientedCI = CIImage(cgImage: decoded).oriented(forExifOrientation: exifOrientation)
-                                let ciContext = CIContext()
-                                return (ciContext.createCGImage(orientedCI, from: orientedCI.extent) ?? decoded, nil)
+                                let ctx = orientationCIContext ?? CIContext(options: [.cacheIntermediates: false])
+                                return (ctx.createCGImage(orientedCI, from: orientedCI.extent) ?? decoded, nil)
                             }
                             return (decoded, nil)
                         }
