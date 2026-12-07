@@ -4697,17 +4697,6 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
-        case let .convertStructuredData(targetFormat):
-            let dataFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
-            let saved = try StudioAdvancedEngines.convertStructuredData(dataFile, targetFormat: targetFormat)
-            return StudioExecutionResult(
-                summary: String(localized: "Converted \(dataFile.filename) cleanly to \(targetFormat.uppercased())."),
-                actionLabel: String(localized: "Data Convert"),
-                systemImage: "tablecells",
-                textOutput: nil,
-                outputFiles: [saved],
-                completedAt: .now
-            )
 
         case let .analyzeStructuredData(groupByColumn, valueColumn):
             let dataFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
@@ -4751,18 +4740,6 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
-        case let .shiftSubtitleTiming(offsetSeconds):
-            let subFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
-            let res = try StudioAdvancedEngines.shiftSubtitleTimestamps(subFile, offsetSeconds: offsetSeconds)
-            let sign = offsetSeconds >= 0 ? "+" : ""
-            return StudioExecutionResult(
-                summary: String(localized: "Shifted \(res.shiftedCueCount) subtitle cue(s) by \(sign)\(String(format: "%.2fs", offsetSeconds))."),
-                actionLabel: String(localized: "Sync Subtitles"),
-                systemImage: "captions.bubble",
-                textOutput: nil,
-                outputFiles: [res.output],
-                completedAt: .now
-            )
 
         case let .createPolaroidFrame(caption):
             let imageFiles = files.filter { isImageFile($0) }
@@ -4981,17 +4958,6 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
-        case .stripSubtitleTimestamps:
-            let subFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
-            let res = try StudioAdvancedEngines.stripSubtitleTimestamps(subFile)
-            return StudioExecutionResult(
-                summary: String(localized: "Stripped timestamps from \(subFile.filename) and saved clean script (\(res.output.filename))."),
-                actionLabel: String(localized: "Clean Script"),
-                systemImage: "text.alignleft",
-                textOutput: res.cleanText,
-                outputFiles: [res.output],
-                completedAt: .now
-            )
 
         case let .scanDocumentPerspective(enhanceContrast):
             let imageFiles = files.filter { isImageFile($0) }
@@ -5499,22 +5465,6 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
-        case .compareTextDocuments:
-            let textFiles = files.filter { isTextDocumentFile($0) }
-            let pair = textFiles.count >= 2 ? textFiles : files
-            guard pair.count >= 2 else {
-                throw StudioAdvancedEngineError.exportFailed
-            }
-            let diffRes = try? StudioAuroraAppleEngines.generateUnifiedDiffPatch(pair[0], pair[1], contextLines: 3)
-            let report = try StudioAdvancedEngines.compareTextDocuments(pair[0], pair[1])
-            return StudioExecutionResult(
-                summary: diffRes?.summaryText ?? String(localized: "Compared \(pair[0].filename) and \(pair[1].filename) line-by-line."),
-                actionLabel: String(localized: "Text Diff"),
-                systemImage: "arrow.left.arrow.right.square",
-                textOutput: diffRes == nil ? report : nil,
-                outputFiles: diffRes.map { [$0.output] } ?? [],
-                completedAt: .now
-            )
 
         case .reverseVideo:
             let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
@@ -6843,10 +6793,8 @@ nonisolated enum StudioResolvedAction: Sendable {
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
     case createCircularAvatar(size: Int)
-    case convertStructuredData(targetFormat: String)
     case analyzeStructuredData(groupByColumn: String?, valueColumn: String?)
     case replaceTextInDocument(find: String, replaceWith: String, caseSensitive: Bool)
-    case shiftSubtitleTiming(offsetSeconds: Double)
     case createPolaroidFrame(caption: String?)
     case convertImageToBase64DataURI
     case changeAudioSpeed(speedMultiplier: Double)
@@ -6861,7 +6809,6 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createIntroTitleVideo(title: String, subtitle: String?, aspectRatio: String, theme: String, durationSeconds: Double)
     case mergeTextDocuments
     case splitImageIntoGrid(columns: Int, rows: Int)
-    case stripSubtitleTimestamps
     case scanDocumentPerspective(enhanceContrast: Bool)
     case stitchImagesHorizontally(format: ThumbnailImageFormatChoice)
     case generateBarcode(content: String, symbology: String)
@@ -6894,7 +6841,6 @@ nonisolated enum StudioResolvedAction: Sendable {
     case addPDFHeaderFooter(headerText: String?, footerText: String?)
     case burnSubtitlesOnVideo
     case createInvoicePDF(title: String, issuer: String?, client: String?, itemNames: [String], itemAmounts: [Double], currency: String, notes: String?)
-    case compareTextDocuments
     case reverseVideo
     case createColoringPageLineArt
     case createChecklistPDF(title: String, items: [String], subtitle: String?)
@@ -7261,10 +7207,8 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
         case .createCircularAvatar: String(localized: "Creating circular avatar PNG…")
-        case .convertStructuredData: String(localized: "Converting structured data…")
         case .analyzeStructuredData: String(localized: "Analyzing dataset statistics…")
         case .replaceTextInDocument: String(localized: "Replacing text across document…")
-        case .shiftSubtitleTiming: String(localized: "Shifting subtitle timestamps…")
         case .createPolaroidFrame: String(localized: "Framing Polaroid print card…")
         case .convertImageToBase64DataURI: String(localized: "Encoding image as Base64 Data URI…")
         case .changeAudioSpeed: String(localized: "Adjusting audio playback speed…")
@@ -7279,7 +7223,6 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createIntroTitleVideo: String(localized: "Rendering typography intro title video…")
         case .mergeTextDocuments: String(localized: "Merging text documents…")
         case .splitImageIntoGrid: String(localized: "Splitting image into grid tiles…")
-        case .stripSubtitleTimestamps: String(localized: "Stripping subtitle timestamps…")
         case .scanDocumentPerspective: String(localized: "Scanning and straightening document with Vision…")
         case .stitchImagesHorizontally: String(localized: "Stitching images horizontally…")
         case .generateBarcode: String(localized: "Generating high-res barcode…")
@@ -7312,7 +7255,6 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .addPDFHeaderFooter: String(localized: "Adding header & footer to PDF…")
         case .burnSubtitlesOnVideo: String(localized: "Burning synchronized subtitles onto video on GPU…")
         case .createInvoicePDF: String(localized: "Generating vector invoice/quote PDF…")
-        case .compareTextDocuments: String(localized: "Comparing text files line-by-line…")
         case .reverseVideo: String(localized: "Reversing video playback…")
         case .createColoringPageLineArt: String(localized: "Converting photo to sketch line art…")
         case .createChecklistPDF: String(localized: "Generating printable checklist PDF…")
@@ -7417,7 +7359,7 @@ nonisolated enum StudioResolvedAction: Sendable {
             "aspectratio"
         case .transcribeSpeech, .classifyAudioSounds:
             "waveform.badge.mic"
-        case .generateSubtitlesSRT, .shiftSubtitleTiming, .burnSubtitlesOnVideo:
+        case .generateSubtitlesSRT, .burnSubtitlesOnVideo:
             "captions.bubble"
         case .combineImagesToPDF, .mergePDFs, .extractPDFText, .compressPDF, .extractPDFPages,
              .modifyPDFPages, .watermarkPDF, .encryptPDF, .decryptPDF, .addPDFPageNumbers,
@@ -7730,7 +7672,7 @@ nonisolated enum StudioResolvedAction: Sendable {
             "qrcode"
         case .generateBarcode:
             "barcode"
-        case .readTextDocument, .mergeTextDocuments, .stripSubtitleTimestamps, .replaceTextInDocument, .compareTextDocuments:
+        case .readTextDocument, .mergeTextDocuments, .replaceTextInDocument:
             "doc.plaintext"
         case .extractColorPalette, .applyImageDuotone:
             "paintpalette.fill"

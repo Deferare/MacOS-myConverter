@@ -1,0 +1,2193 @@
+import AppIntents
+import AVFoundation
+import CoreGraphics
+import Foundation
+import ImageIO
+import NaturalLanguage
+import UniformTypeIdentifiers
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+
+// MARK: - Tier-1 Core Tools (Unified FFmpeg, Dynamic Toolkit Loader, Inspect, Workspace, Clarification)
+
+#if canImport(FoundationModels)
+
+/// Dynamic toolkit loader tool: lets the on-device model mount or swap specialized Apple native
+/// media, document, PDF, speech, and creative tools on demand without keyword hardcoding.
+/// Uses FoundationModels 27 native `@SessionProperty` and `DynamicGenerationSchema` derived
+/// directly from `StudioCapabilityRegistry` / `StudioMediaDomain` (zero hardcoded domain arrays).
+@available(iOS 27.0, macOS 27.0, *)
+nonisolated struct StudioActivateToolkitTool: Tool {
+    let name = "activateMediaToolkit"
+    let context: StudioAgentContext
+    let allowedDomainNames: [String]
+    private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
+    private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
+
+    var description: String {
+        let domainsText = allowedDomainNames.joined(separator: ", ")
+        return "Dynamically mounts 1 or 2 specialized Studio toolkits for the next step (\(domainsText)). Set replaceExisting=true when switching to a new stage in a multi-domain pipeline."
+    }
+
+    struct Arguments: ConvertibleFromGeneratedContent, Sendable {
+        let domains: [String]
+        let replaceExisting: Bool?
+
+        init(_ content: GeneratedContent) throws {
+            self.domains = try content.value([String].self, forProperty: "domains")
+            self.replaceExisting = try? content.value(Bool?.self, forProperty: "replaceExisting")
+        }
+    }
+
+    @Generable
+    struct FallbackSchemaArguments {
+        @Guide(description: "1 or 2 Studio toolkit domain names to mount.", .minimumCount(1), .maximumCount(2))
+        var domains: [String]
+
+        @Guide(description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.")
+        var replaceExisting: Bool?
+    }
+
+    var parameters: GenerationSchema {
+        let choices = allowedDomainNames.isEmpty ? StudioMediaDomain.allCases.map(\.rawValue) : allowedDomainNames
+        let domainChoiceSchema = DynamicGenerationSchema(
+            name: "StudioMediaDomainName",
+            description: "Registered Studio toolkit domain name.",
+            anyOf: choices
+        )
+        let domainsArraySchema = DynamicGenerationSchema(
+            arrayOf: domainChoiceSchema,
+            minimumElements: 1,
+            maximumElements: 2
+        )
+        let replaceSchema = DynamicGenerationSchema(type: Bool.self)
+        let root = DynamicGenerationSchema(
+            name: "ActivateMediaToolkitArguments",
+            description: "Arguments for dynamically mounting Studio toolkits.",
+            properties: [
+                .init(name: "domains", description: "1 or 2 Studio toolkit domains to mount.", schema: domainsArraySchema),
+                .init(name: "replaceExisting", description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.", schema: replaceSchema, isOptional: true)
+            ]
+        )
+        if let compiled = try? GenerationSchema(root: root, dependencies: [domainChoiceSchema]) {
+            return compiled
+        }
+        return FallbackSchemaArguments.generationSchema
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let parsed = arguments.domains.compactMap { StudioMediaDomain(rawValue: $0) }
+        guard !parsed.isEmpty else {
+            lastToolkitSwapApplied.wrappedValue = false
+            let validList = allowedDomainNames.isEmpty
+                ? StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
+                : allowedDomainNames.joined(separator: ", ")
+            return "No valid domain specified. Choose from: \(validList)."
+        }
+        let capped = Array(parsed.prefix(2))
+        let mountedNames = capped.flatMap { domain in
+            StudioAgentRunner.buildDomainTools(for: domain, context: context).map(\.name)
+        }
+        let currentQueue = activeDomainQueue.wrappedValue
+        if !(arguments.replaceExisting ?? false),
+           let lastRequested = capped.last,
+           currentQueue.last == lastRequested,
+           capped.allSatisfy({ currentQueue.contains($0) }) {
+            lastToolkitSwapApplied.wrappedValue = false
+            return "Toolkit domain(s) \(capped.map(\.rawValue).joined(separator: ", ")) are already mounted. Call \(mountedNames.joined(separator: ", ")) directly now."
+        }
+        var nextQueue = (arguments.replaceExisting ?? false) ? [] : currentQueue
+        for domain in capped {
+            nextQueue.removeAll { $0 == domain }
+            nextQueue.append(domain)
+        }
+        if nextQueue.count > 2 {
+            nextQueue = Array(nextQueue.suffix(2))
+        }
+        activeDomainQueue.wrappedValue = nextQueue
+        lastToolkitSwapApplied.wrappedValue = true
+        return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/2): \(nextQueue.map(\.rawValue).joined(separator: ", ")). Call the mounted tool(s) next."
+    }
+}
+
+/// Unified FFmpeg + VideoToolbox + ImageIO Transcoder & Filter-Graph Tool.
+/// Consolidates basic conversion and advanced multi-input/-map/HDR/subtitle/metadata pipelines
+/// into one cohesive schema so complex requests complete in a single pass with minimal token cost.
+nonisolated struct StudioTranscodeMediaTool: Tool {
+    let name = "transcodeMedia"
+    let description = "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter for any video/audio/image/subtitle format (mp4, mov, m4v, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, aac, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, tiff, bmp, srt, vtt, ass): codec/profile (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, aac_at, alac_at, copy), 10-bit HDR preservation or HDR-to-SDR tone-mapping, targetSizeMB (video & audio), quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map stream selection, soft subtitle muxing, audio/subtitle sync delay, metadata tags/strip, and cover art. Leave unmentioned options nil for Auto."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Output extension without dot (mp4, mov, m4v, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, aac, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, tiff, bmp, srt, vtt, ass).")
+        var outputExtension: String
+
+        @Guide(description: "Optional video codec (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy).")
+        var videoCodec: String?
+
+        @Guide(description: "Optional video profile: ProRes (proxy, lt, 422, hq, 4444) or H.264/HEVC (baseline, main, high, main10).")
+        var videoProfile: String?
+
+        @Guide(description: "Optional audio codec (aac, aac_at, libmp3lame, flac, libopus, alac, alac_at, ac3, pcm_s16le, copy).")
+        var audioCodec: String?
+
+        @Guide(description: "Optional quality 1-100 (higher = better).")
+        var quality: Int?
+
+        @Guide(description: "Optional video bitrate in kbps.")
+        var videoBitrateKbps: Int?
+
+        @Guide(description: "Optional audio bitrate in kbps (e.g. 128, 192, 320).")
+        var audioBitrateKbps: Int?
+
+        @Guide(description: "Optional output FPS (e.g. 24, 30, 60).")
+        var frameRate: Double?
+
+        @Guide(description: "Optional audio sample rate Hz (44100, 48000, 16000) or channels via audioChannels.")
+        var sampleRateHz: Int?
+
+        @Guide(description: "Optional audio channels (1 mono, 2 stereo).")
+        var audioChannels: Int?
+
+        @Guide(description: "Optional start offset in seconds (-ss).")
+        var startSeconds: Double?
+
+        @Guide(description: "Optional clip duration in seconds (-t).")
+        var durationSeconds: Double?
+
+        @Guide(description: "Optional FFmpeg -vf video filter (e.g. 'scale=1280:-2', 'bwdif', 'hflip').")
+        var videoFilter: String?
+
+        @Guide(description: "Optional FFmpeg -af audio filter (e.g. 'loudnorm', 'volume=1.5').")
+        var audioFilter: String?
+
+        @Guide(description: "Optional multi-input -filter_complex graph (e.g. '[0:v][1:v]overlay=20:20[outv]').")
+        var filterComplex: String?
+
+        @Guide(description: "Optional -map stream selectors (e.g. ['0:v:0', '0:a:1'] or ['0:s:0']).")
+        var mapStreams: [String]?
+
+        @Guide(description: "Optional soft subtitle codec (mov_text, srt, ass, webvtt, copy) and 3-letter ISO language (kor, eng, jpn).")
+        var subtitleCodec: String?
+
+        @Guide(description: "Optional 3-letter ISO subtitle language (kor, eng, jpn).")
+        var subtitleLanguage: String?
+
+        @Guide(description: "Optional audio sync offset seconds (-itsoffset; + delays, - advances).")
+        var audioDelaySeconds: Double?
+
+        @Guide(description: "Optional subtitle sync offset seconds (-itsoffset).")
+        var subtitleDelaySeconds: Double?
+
+        @Guide(description: "Optional pixel format (e.g. yuv420p, p010le).")
+        var pixelFormat: String?
+
+        @Guide(description: "True to tone-map HDR video to SDR (BT.709 yuv420p).")
+        var toneMapHDRToSDR: Bool?
+
+        @Guide(description: "True to preserve 10-bit HDR (HEVC Main10 p010le + BT.2020 PQ).")
+        var preserveHDR10Bit: Bool?
+
+        @Guide(description: "True to strip all container metadata (-map_metadata -1).")
+        var stripMetadata: Bool?
+
+        @Guide(description: "Optional metadata tags separated by ';' (e.g. 'title=Song; artist=IU; album=Palette').")
+        var metadataTags: String?
+
+        @Guide(description: "True to attach accompanying image file as album cover art (attached_pic).")
+        var attachCoverArt: Bool?
+
+        @Guide(description: "True to strip audio (-an).")
+        var disableAudio: Bool?
+
+        @Guide(description: "True to strip embedded subtitle streams (-sn).")
+        var disableSubtitles: Bool?
+
+        @Guide(description: "Optional target output size in MB (auto-calculates video bitrate from duration, e.g. 8, 25).")
+        var targetSizeMB: Double?
+
+        @Guide(description: "True to preserve video transparency/alpha channel (ProRes 4444, HEVC with alpha, VP9 yuva420p, or animated WebP).")
+        var preserveAlpha: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let request = StudioCustomFFmpegRequest(
+            outputExtension: arguments.outputExtension,
+            videoFilter: arguments.videoFilter,
+            audioFilter: arguments.audioFilter,
+            filterComplex: arguments.filterComplex,
+            mapStreams: arguments.mapStreams,
+            videoCodec: arguments.videoCodec,
+            videoProfile: arguments.videoProfile,
+            audioCodec: arguments.audioCodec,
+            subtitleCodec: arguments.subtitleCodec,
+            subtitleLanguage: arguments.subtitleLanguage,
+            videoBitrateKbps: arguments.videoBitrateKbps,
+            audioBitrateKbps: arguments.audioBitrateKbps,
+            quality: arguments.quality,
+            sampleRateHz: arguments.sampleRateHz,
+            audioChannels: arguments.audioChannels,
+            frameRate: arguments.frameRate,
+            startSeconds: arguments.startSeconds,
+            durationSeconds: arguments.durationSeconds,
+            audioDelaySeconds: arguments.audioDelaySeconds,
+            subtitleDelaySeconds: arguments.subtitleDelaySeconds,
+            pixelFormat: arguments.pixelFormat,
+            toneMapHDRToSDR: arguments.toneMapHDRToSDR ?? false,
+            preserveHDR10Bit: arguments.preserveHDR10Bit ?? false,
+            stripMetadata: arguments.stripMetadata ?? false,
+            metadataTags: arguments.metadataTags,
+            attachCoverArt: arguments.attachCoverArt ?? false,
+            disableAudio: arguments.disableAudio ?? false,
+            disableSubtitles: arguments.disableSubtitles ?? false,
+            targetSizeMB: arguments.targetSizeMB,
+            preserveAlpha: arguments.preserveAlpha ?? false
+        )
+        return try await context.executeCustomFFmpegWithRecovery(request)
+    }
+}
+
+/// Media Inspection, Stream Indices, SSIM/PSNR Quality, EXIF & Checksum Tool
+nonisolated struct StudioMediaInspectTool: Tool {
+    let name = "inspectOrCompareMedia"
+    let description = "Inspect codecs/resolution/HDR/duration (inspectBatch); inspect exact FFmpeg stream indices (0:v:0, 0:a:0, 0:s:0), language tags, metadata, and chapters before -map (inspectStreams); measure objective SSIM/PSNR video quality between 2 videos (compareQualitySSIM); inspect photo EXIF/GPS (inspectPhotoEXIF); extract semantic tags (tagContent); compare 2 files side-by-side (compareFiles); check format compatibility (checkCompatibility); or compute SHA-256 checksums (computeChecksums)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Inspection operation.", .anyOf([
+            "inspectBatch", "inspectStreams", "compareQualitySSIM", "inspectPhotoEXIF",
+            "tagContent", "compareFiles", "checkCompatibility", "computeChecksums"
+        ]))
+        var operation: String
+
+        @Guide(description: "For checkCompatibility: target format extension (e.g. mp4, webp, flac).")
+        var targetFormat: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "inspectStreams":
+            action = .inspectStreams
+        case "compareQualitySSIM":
+            action = .compareVideoQualitySSIM
+        case "inspectPhotoEXIF":
+            action = .inspectPhotoEXIF
+        case "tagContent":
+            action = .tagContentWithAppleIntelligence
+        case "compareFiles":
+            action = .compareFiles
+        case "checkCompatibility":
+            action = .checkCompatibility(targetFormat: arguments.targetFormat ?? "mp4")
+        case "computeChecksums":
+            action = .computeFileChecksums
+        default:
+            action = .inspectBatch
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Multi-File Workspace Selector Tool
+nonisolated struct StudioWorkspaceFilesTool: Tool {
+    let name = "manageWorkspaceFiles"
+    let description = "Selects a subset of attached workspace files by filename or 1-based index, reorders them, restores all originally attached files, or switches to the previous turn's output files. Use when the user targets only specific files or requests different operations on different attached files."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Workspace file operation.", .anyOf([
+            "selectByNames", "selectByIndices", "restoreOriginalFiles", "usePreviousOutputs"
+        ]))
+        var operation: String
+
+        @Guide(description: "For selectByNames: exact or partial filenames in the desired order.")
+        var filenames: [String]?
+
+        @Guide(description: "For selectByIndices: 1-based file positions in the desired order (e.g. [2] for the second file).")
+        var indices: [Int]?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        await context.manageWorkspaceFiles(
+            operation: arguments.operation,
+            filenames: arguments.filenames,
+            indices: arguments.indices
+        )
+    }
+}
+
+/// Interactive Clarification Tool
+@available(iOS 27.0, macOS 27.0, *)
+nonisolated struct StudioClarificationTool: Tool {
+    let name = "askUserClarification"
+    let description = "Ask the user 1 brief clarifying question with 2 to 4 concrete clickable options ONLY when a critical detail is genuinely ambiguous (such as which attached file to process, target format, aspect ratio, or language) and cannot be safely inferred. Do NOT call for clear requests."
+    let context: StudioAgentContext
+    private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "One short, clear clarifying question in the exact same language as the user's prompt.")
+        var question: String
+
+        @Guide(description: "2 to 4 concise, ready-to-pick answer options in the user's language.")
+        var options: [String]
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        clarificationAsked.wrappedValue = true
+        return await context.recordClarification(
+            question: arguments.question,
+            options: arguments.options
+        )
+    }
+}
+
+// MARK: - Tier-2 Dynamically Mounted Apple Native Media Domain Tools
+
+// 1a. Image Transform, Resize, Crop & Cleanup Tool (`imageEdit`)
+nonisolated struct StudioImageTransformTool: Tool {
+    let name = "transformImages"
+    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize/convert format (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG (extractSignature), extract animated GIF/APNG frames, or encode image as Base64 Data URI (toBase64DataURI)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Image transform operation.", .anyOf([
+            "resize", "smartCrop", "padToAspectRatio", "rotateOrFlip", "applyFilter",
+            "proAutoEnhance", "upscaleEnhance", "trimMargins", "straightenHorizon",
+            "stripMetadata", "removeBackground", "blurBackground", "replaceBackgroundColor",
+            "extractSignature", "extractAnimatedFrames", "toBase64DataURI"
+        ]))
+        var operation: String
+
+        @Guide(description: "For resize: output format.", .anyOf(["webp", "png", "jpeg", "heic", "avif"]))
+        var outputFormat: String?
+
+        @Guide(description: "For resize: target resolution (480p, 720p, 1080p, 1440p, 4K).")
+        var resolution: String?
+
+        @Guide(description: "For smartCrop or padToAspectRatio: aspect ratio.", .anyOf(["1:1", "16:9", "9:16", "4:3", "4:5"]))
+        var aspectRatio: String?
+
+        @Guide(description: "For padToAspectRatio: fill style (white, black, blur).")
+        var padBackgroundStyle: String?
+
+        @Guide(description: "For replaceBackgroundColor: solid hex color (e.g. #FFFFFF).")
+        var backgroundHex: String?
+
+        @Guide(description: "For rotateOrFlip: clockwise degrees (90, 180, 270).")
+        var rotationDegrees: Int?
+
+        @Guide(description: "For rotateOrFlip: true to flip horizontally.")
+        var flipHorizontal: Bool?
+
+        @Guide(description: "For applyFilter: filter style.", .anyOf(["mono", "vivid", "warm", "sepia", "autoEnhance", "blur", "sharpen"]))
+        var filterStyle: String?
+
+        @Guide(description: "For upscaleEnhance: scale factor (2 or 4).")
+        var upscaleFactor: Int?
+
+        @Guide(description: "For extractAnimatedFrames: max frames to extract (2-36, default 12).")
+        var maxFrames: Int?
+
+        @Guide(description: "For removeBackground: true to tightly crop canvas around the isolated subject.")
+        var cropToSubject: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "applyFilter":
+            let style = StudioImageFilterStyle(rawValue: arguments.filterStyle ?? "") ?? .autoEnhance
+            action = .applyImageFilter(style: style)
+        case "smartCrop":
+            let ratio: SmartCropAspectRatioChoice = switch arguments.aspectRatio {
+            case "16:9": .landscape16x9
+            case "9:16": .portrait9x16
+            case "4:3": .classic4x3
+            case "4:5": .social4x5
+            default: .square1x1
+            }
+            action = .smartCrop(aspectRatio: ratio, format: .jpeg)
+        case "padToAspectRatio":
+            action = .padImagesToAspectRatio(
+                aspectRatio: arguments.aspectRatio ?? "1:1",
+                backgroundStyle: arguments.padBackgroundStyle ?? "white"
+            )
+        case "rotateOrFlip":
+            action = .rotateOrFlipImages(
+                degrees: arguments.rotationDegrees ?? 90,
+                flipHorizontal: arguments.flipHorizontal ?? false
+            )
+        case "stripMetadata":
+            action = .stripMetadata(format: .jpeg)
+        case "proAutoEnhance":
+            action = .proAutoEnhanceImages
+        case "extractAnimatedFrames":
+            action = .extractAnimatedImageFrames(maxFrames: max(2, min(arguments.maxFrames ?? 12, 36)))
+        case "upscaleEnhance":
+            let factor = Double(arguments.upscaleFactor ?? 2)
+            action = .upscaleImages(scaleFactor: max(1.5, min(factor, 4.0)), denoise: true)
+        case "trimMargins":
+            action = .trimImageMargins
+        case "straightenHorizon":
+            action = .straightenHorizon
+        case "removeBackground":
+            action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
+        case "blurBackground":
+            action = .blurImageBackground(blurRadius: 18.0)
+        case "replaceBackgroundColor":
+            action = .replaceImageBackgroundColor(hexColor: arguments.backgroundHex ?? "#FFFFFF")
+        case "extractSignature":
+            action = .extractSignaturePNG
+        case "toBase64DataURI":
+            action = .convertImageToBase64DataURI
+        default:
+            let res = StudioAgentParsing.resolution(from: arguments.resolution) ?? .fhd1080p
+            let fmt = ImageOutputFormatChoice(rawValue: arguments.outputFormat?.lowercased() ?? "") ?? .webp
+            action = .resizeImages(resolution: res, format: fmt, quality: .high)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 1b. Image Styling, Watermark, Frames & Export Packs Tool (`imageEdit`)
+nonisolated struct StudioImageDesignTool: Tool {
+    let name = "styleImages"
+    let description = "Image styling, framing & packaging: text/tiled/logo watermark, App Icon set ZIP, social crop pack (1:1+4:5+9:16+16:9), circular avatar, rounded corners, grid split, polaroid/border/screenshot mockup frame, printable ID photo sheet, die-cut stickers, or retro 35mm film date stamp."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Image styling operation.", .anyOf([
+            "watermark", "tiledWatermark", "overlayLogo", "createIconSet",
+            "socialCropPack", "circularAvatar", "roundedCorners", "gridSplit",
+            "polaroidFrame", "borderFrame", "screenshotMockup", "idPhotoSheet",
+            "dieCutStickers", "dateStamp"
+        ]))
+        var operation: String
+
+        @Guide(description: "For watermark, tiledWatermark, polaroidFrame, or dateStamp: text or caption.")
+        var captionOrText: String?
+
+        @Guide(description: "For borderFrame: border hex color (e.g. #FFFFFF).")
+        var borderHex: String?
+
+        @Guide(description: "For screenshotMockup: visual theme (dark, light, sunset, ocean).")
+        var mockupTheme: String?
+
+        @Guide(description: "For circularAvatar: output size in px (128-2048, default 512).")
+        var avatarSizePx: Int?
+
+        @Guide(description: "For gridSplit: column count (2-6, default 3).")
+        var gridColumns: Int?
+
+        @Guide(description: "For gridSplit: row count (2-6, default 3).")
+        var gridRows: Int?
+
+        @Guide(description: "For roundedCorners (2-50, default 12) or borderFrame (1-25, default 6): percentage.")
+        var cornerOrBorderPercent: Int?
+
+        @Guide(description: "For dieCutStickers: white outline width in px (4-60, default 18).")
+        var stickerBorderPx: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "createIconSet":
+            action = .createAppIconSet
+        case "watermark":
+            let text = arguments.captionOrText?.trimmingCharacters(in: .whitespacesAndNewlines)
+            action = .watermarkImages(text: (text?.isEmpty == false) ? text! : "MyConverter Studio")
+        case "tiledWatermark":
+            let text = arguments.captionOrText?.trimmingCharacters(in: .whitespacesAndNewlines)
+            action = .watermarkImagesTiled(text: (text?.isEmpty == false) ? text! : "PROOF")
+        case "overlayLogo":
+            action = .overlayLogoOnImages(corner: "bottomRight")
+        case "socialCropPack":
+            action = .generateSocialCropPack
+        case "circularAvatar":
+            action = .createCircularAvatar(size: max(128, min(arguments.avatarSizePx ?? 512, 2048)))
+        case "roundedCorners":
+            action = .applyImageRoundedCorners(cornerRadiusPercent: Double(max(2, min(arguments.cornerOrBorderPercent ?? 12, 50))))
+        case "gridSplit":
+            action = .splitImageIntoGrid(
+                columns: max(2, min(arguments.gridColumns ?? 3, 6)),
+                rows: max(2, min(arguments.gridRows ?? 3, 6))
+            )
+        case "polaroidFrame":
+            action = .createPolaroidFrame(caption: arguments.captionOrText)
+        case "borderFrame":
+            action = .createImageBorderFrame(
+                borderPercent: Double(max(1, min(arguments.cornerOrBorderPercent ?? 6, 25))),
+                colorHex: arguments.borderHex ?? "#FFFFFF"
+            )
+        case "screenshotMockup":
+            action = .createScreenshotMockup(theme: arguments.mockupTheme ?? "dark")
+        case "idPhotoSheet":
+            action = .createPassportIDPhotoSheet
+        case "dieCutStickers":
+            action = .createDieCutStickers(borderWidth: max(4, min(arguments.stickerBorderPx ?? 18, 60)))
+        case "dateStamp":
+            action = .stampPhotoDateOverlay(customDateText: arguments.captionOrText)
+        default:
+            action = .generateSocialCropPack
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
+nonisolated struct StudioProColorAndRAWTool: Tool {
+    let name = "proColorAndRAW"
+    let description = "Pro Apple CoreImage/Metal/ImageIO imaging: develop Camera RAW (DNG/CR3/NEF/ARW) with Display P3/EV/preset, extract or apply 3D .cube cinematic LUT, inspect or convert ICC color profile (Display P3/sRGB/CMYK), create macOS dynamic Light/Dark HEIC wallpaper, blend Vision-aligned computational long exposure (from video or burst photos), apply cinematic depth bokeh, fine-tune brightness/contrast/saturation, selective color pop, studio portrait backdrop, product studio packshot, extract dominant color palette PNG/HEX, vectorize bitmap to scalable SVG, or apply duotone/vintageFilm/tiltShift/pixelArt/comicArt/lineArt."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Pro color/RAW/Metal operation.", .anyOf([
+            "developCameraRAW", "extractCinematicLUT", "applyColorLUT", "inspectOrConvertICC",
+            "dynamicWallpaperHEIC", "computationalLongExposure", "cinematicDepthBokeh",
+            "adjustColor", "selectiveColorPop", "studioPortraitBackdrop", "productPackshot",
+            "extractColorPalette", "vectorizeToSVG", "duotone", "vintageFilm",
+            "tiltShift", "pixelArt", "comicArt", "lineArt"
+        ]))
+        var operation: String
+
+        @Guide(description: "For developCameraRAW: preset (natural/vivid/cinematic/portrait/bw). For inspectOrConvertICC: mode (inspect/convert). For computationalLongExposure: mode (silkWater/lightTrails/crowdRemove). For studioPortraitBackdrop/productPackshot/duotone: style/theme.")
+        var styleOrMode: String?
+
+        @Guide(description: "For developCameraRAW: output format (heic/jpeg/png/tiff). For inspectOrConvertICC: target profile (Display P3, sRGB, Adobe RGB, CMYK).")
+        var targetFormatOrProfile: String?
+
+        @Guide(description: "For developCameraRAW: exposure EV (-3.0 to +3.0). For applyColorLUT: intensity (0.1 to 1.0). For cinematicDepthBokeh: blur radius (4 to 40). For adjustColor: brightness (-0.5 to 0.5).")
+        var primaryValue: Double?
+
+        @Guide(description: "For adjustColor: contrast (0.5 to 2.0, default 1.0).")
+        var contrast: Double?
+
+        @Guide(description: "For adjustColor: saturation (0.0 to 2.0, default 1.0).")
+        var saturation: Double?
+
+        @Guide(description: "For extractColorPalette: color count (3-8). For vectorizeToSVG: color layers (2-8). For computationalLongExposure: frame count (6-36).")
+        var count: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "developCameraRAW":
+            action = .developCameraRAW(
+                preset: arguments.styleOrMode ?? "natural",
+                exposureEV: max(-3.0, min(arguments.primaryValue ?? 0.0, 3.0)),
+                outputFormat: arguments.targetFormatOrProfile ?? "heic"
+            )
+        case "extractCinematicLUT":
+            action = .extractCinematicLUT
+        case "applyColorLUT":
+            action = .applyColorLUT(intensity: max(0.1, min(arguments.primaryValue ?? 1.0, 1.0)))
+        case "inspectOrConvertICC":
+            action = .inspectOrConvertICCProfile(
+                mode: arguments.styleOrMode ?? "convert",
+                targetProfileName: arguments.targetFormatOrProfile ?? "Display P3"
+            )
+        case "dynamicWallpaperHEIC":
+            action = .createDynamicAppearanceWallpaperHEIC
+        case "computationalLongExposure":
+            action = .createComputationalLongExposure(
+                mode: arguments.styleOrMode ?? "silkWater",
+                frameCount: max(4, min(arguments.count ?? 18, 48)),
+                stabilize: true
+            )
+        case "cinematicDepthBokeh":
+            action = .applyCinematicDepthFocus(blurRadius: max(4.0, min(arguments.primaryValue ?? 18.0, 45.0)))
+        case "adjustColor":
+            action = .adjustImageColor(
+                brightness: max(-0.5, min(arguments.primaryValue ?? 0.0, 0.5)),
+                contrast: max(0.4, min(arguments.contrast ?? 1.0, 2.2)),
+                saturation: max(0.0, min(arguments.saturation ?? 1.0, 2.2))
+            )
+        case "selectiveColorPop":
+            action = .applySelectiveColorPop
+        case "studioPortraitBackdrop":
+            action = .applyStudioPortraitBackdrop(style: arguments.styleOrMode ?? "softStudio")
+        case "productPackshot":
+            action = .generateProductStudioPackshot(style: arguments.styleOrMode ?? "minimal")
+        case "extractColorPalette":
+            action = .extractColorPalette(colorCount: max(3, min(arguments.count ?? 5, 8)))
+        case "vectorizeToSVG":
+            action = .vectorizeImageToSVG(colorLayers: max(2, min(arguments.count ?? 4, 8)))
+        case "duotone":
+            action = .applyImageDuotone(theme: arguments.styleOrMode ?? "sunset")
+        case "vintageFilm":
+            action = .applyImageVintageFilm
+        case "tiltShift":
+            action = .applyImageTiltShift
+        case "pixelArt":
+            action = .applyImagePixelArt
+        case "comicArt":
+            action = .applyImageComicArt
+        default:
+            action = .createColoringPageLineArt
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 3. Apple Vision AI Media Tool (`visionMedia`)
+nonisolated struct StudioVisionMediaTool: Tool {
+    let name = "visionMedia"
+    let description = "Apple Vision AI media workflows: 1-click Privacy Shield (blur/mosaic faces + redact sensitive text + scrub EXIF/GPS), blur or mosaic faces only, redact sensitive text or custom keywords, pick sharpest best shots from multiple photos, find similar/duplicate photo clusters, evaluate photo aesthetics/horizon quality, separate multiple foreground subjects into individual transparent PNGs, scan QR/barcodes, generate QR code PNG (generateQRCode), generate Code128/PDF417/Aztec barcode PNG (generateBarcode), create printable Wi-Fi auto-join QR card (createWiFiQRCard: qrContent='SSID|PASSWORD|WPA'), perspective-deskew document scan, classify visual scenes, or extract text via Vision OCR."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Apple Vision media operation.", .anyOf([
+            "privacyShield", "blurFaces", "redactSensitiveText", "pickBestPhotos",
+            "findSimilarPhotos", "analyzePhotoQuality", "separateSubjects",
+            "scanBarcodes", "generateQRCode", "generateBarcode", "createWiFiQRCard",
+            "scanDocument", "cleanDocumentScan", "classifyImages", "extractTextOCR"
+        ]))
+        var operation: String
+
+        @Guide(description: "For privacyShield or blurFaces: true for pixel mosaic, false for Gaussian blur. For cleanDocumentScan: true for crisp monochrome.")
+        var toggleOption: Bool?
+
+        @Guide(description: "For redactSensitiveText: optional custom keywords to redact. For generateBarcode: optional symbology in first item (code128, pdf417, aztec).")
+        var keywords: [String]?
+
+        @Guide(description: "For generateQRCode or generateBarcode: URL or text to encode. For createWiFiQRCard: 'SSID|password|WPA' (or just SSID for open Wi-Fi).")
+        var qrContent: String?
+
+        @Guide(description: "For pickBestPhotos: number of top photos to pick (default 3).")
+        var topCount: Int?
+
+        @Guide(description: "For extractTextOCR on video: optional timestamp in seconds.")
+        var timestampSeconds: Double?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "privacyShield":
+            action = .createPrivacySafeImages(mosaicFaces: arguments.toggleOption ?? true)
+        case "blurFaces":
+            action = .blurFacesInImages(mosaic: arguments.toggleOption ?? false)
+        case "redactSensitiveText":
+            action = .redactSensitiveText(keywords: arguments.keywords ?? [])
+        case "pickBestPhotos":
+            action = .pickBestPhotos(topCount: max(1, min(arguments.topCount ?? 3, 12)))
+        case "findSimilarPhotos":
+            action = .findSimilarPhotos(maxDistance: 0.45)
+        case "analyzePhotoQuality":
+            action = .analyzePhotoQuality
+        case "separateSubjects":
+            action = .separateImageSubjects
+        case "scanBarcodes":
+            action = .scanBarcodes
+        case "generateQRCode":
+            action = .generateQRCode(content: arguments.qrContent ?? "https://apple.com")
+        case "generateBarcode":
+            let symbology = arguments.keywords?.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "code128"
+            action = .generateBarcode(content: arguments.qrContent ?? "1234567890", symbology: symbology.isEmpty ? "code128" : symbology)
+        case "createWiFiQRCard":
+            let parts = (arguments.qrContent ?? "MyWiFi")
+                .split(separator: "|", omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let ssid = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "MyWiFi"
+            let password = parts.count >= 2 && !parts[1].isEmpty ? parts[1] : nil
+            let security = parts.count >= 3 && !parts[2].isEmpty ? parts[2] : (password == nil ? "nopass" : "WPA")
+            action = .createWiFiQRCodeCard(ssid: ssid, password: password, security: security)
+        case "scanDocument":
+            action = .scanDocumentPerspective(enhanceContrast: arguments.toggleOption ?? true)
+        case "cleanDocumentScan":
+            action = .enhanceCleanDocumentScan(monochrome: arguments.toggleOption ?? false)
+        case "classifyImages":
+            action = .classifyImages
+        default:
+            action = .extractTextOCR(timestampSeconds: arguments.timestampSeconds)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 4. Image Composition Tool (`mediaCompose`)
+nonisolated struct StudioImageComposeTool: Tool {
+    let name = "composeImages"
+    let description = "Combine attached images into a multi-page PDF document (1 per page), a multi-up grid contact-sheet PDF (2x2 or 3x3 photos per page), a grid photo collage, a before/after side-by-side comparison image (2 images), a long vertical stitched screenshot strip, a horizontal panorama/filmstrip (stitchHorizontally), an animated GIF sequence (createAnimatedGIF), or a 1080p MP4 slideshow video (automatically muxing attached audio if present)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Composition operation.", .anyOf([
+            "combineToPDF", "contactSheetPDF", "createCollage", "sideBySideComparison",
+            "stitchVertically", "stitchHorizontally", "createAnimatedGIF", "createSlideshowVideo"
+        ]))
+        var operation: String
+
+        @Guide(description: "For contactSheetPDF: grid columns per page (2 for 2x2, 3 for 3x3).")
+        var gridColumns: Int?
+
+        @Guide(description: "For createCollage, sideBySideComparison, stitchVertically, or stitchHorizontally: output image format.", .anyOf(["jpeg", "png"]))
+        var collageFormat: String?
+
+        @Guide(description: "For createSlideshowVideo or createAnimatedGIF: seconds per photo/frame (0.1 to 15.0).")
+        var secondsPerPhoto: Double?
+
+        @Guide(description: "For combineToPDF: optional custom PDF document name.")
+        var documentName: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "combineToPDF":
+            action = .combineImagesToPDF(documentName: arguments.documentName)
+        case "contactSheetPDF":
+            action = .createImageContactSheetPDF(columns: max(2, min(arguments.gridColumns ?? 2, 3)))
+        case "createCollage":
+            let fmt: ThumbnailImageFormatChoice = arguments.collageFormat?.lowercased() == "png" ? .png : .jpeg
+            action = .createImageCollage(format: fmt)
+        case "sideBySideComparison":
+            let fmt: ThumbnailImageFormatChoice = arguments.collageFormat?.lowercased() == "png" ? .png : .jpeg
+            action = .createSideBySideComparison(format: fmt)
+        case "stitchVertically":
+            let fmt: ThumbnailImageFormatChoice = arguments.collageFormat?.lowercased() == "jpeg" ? .jpeg : .png
+            action = .stitchImagesVertically(format: fmt)
+        case "stitchHorizontally":
+            let fmt: ThumbnailImageFormatChoice = arguments.collageFormat?.lowercased() == "jpeg" ? .jpeg : .png
+            action = .stitchImagesHorizontally(format: fmt)
+        case "createAnimatedGIF":
+            let delay = max(0.08, min(arguments.secondsPerPhoto ?? 0.45, 3.0))
+            action = .createAnimatedGIFFromImages(frameDelaySeconds: delay)
+        case "createSlideshowVideo":
+            let secs = max(0.5, min(arguments.secondsPerPhoto ?? 2.5, 15.0))
+            action = .createSlideshowVideo(secondsPerPhoto: secs)
+        default:
+            action = .combineImagesToPDF(documentName: nil)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 5a. Video Timeline, Speed, Compression & Packaging Tool (`videoEdit`)
+nonisolated struct StudioVideoTimelineTool: Tool {
+    let name = "editVideoTimeline"
+    let description = "AVFoundation/FFmpeg video timeline & delivery: trim, splitEqualClips, losslessSegmentSplit every N seconds, removeSilence (jump-cut silent pauses), changeSpeed, loopVideo, reverseVideo, createBoomerang, fadeInOut, compressToTargetMB, lossless remux, createGIF, mergeClips, or mute."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Video timeline operation.", .anyOf([
+            "trim", "splitEqualClips", "losslessSegmentSplit", "removeSilence",
+            "changeSpeed", "loopVideo", "reverseVideo", "createBoomerang",
+            "fadeInOut", "compressToTargetMB", "remux", "createGIF", "mergeClips", "mute"
+        ]))
+        var operation: String
+
+        @Guide(description: "For trim: start time in seconds.")
+        var startSeconds: Double?
+
+        @Guide(description: "For trim: end time in seconds.")
+        var endSeconds: Double?
+
+        @Guide(description: "For splitEqualClips: clip count (2-6).")
+        var segmentCount: Int?
+
+        @Guide(description: "For losslessSegmentSplit: segment duration in seconds (e.g. 30, 60).")
+        var segmentSeconds: Int?
+
+        @Guide(description: "For changeSpeed: speed multiplier (0.25 to 4.0).")
+        var speedMultiplier: Double?
+
+        @Guide(description: "For loopVideo: repeat count (2 to 10, default 3).")
+        var loopCount: Int?
+
+        @Guide(description: "For fadeInOut: fade-in duration in seconds (default 1.0).")
+        var fadeInSeconds: Double?
+
+        @Guide(description: "For fadeInOut: fade-out duration in seconds (default 1.5).")
+        var fadeOutSeconds: Double?
+
+        @Guide(description: "For compressToTargetMB: target size in MB (e.g. 10, 25).")
+        var targetSizeMB: Double?
+
+        @Guide(description: "For remux: target container.", .anyOf(["mp4", "mov", "mkv"]))
+        var containerFormat: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "losslessSegmentSplit":
+            action = .losslessSegmentSplit(segmentSeconds: max(2, min(arguments.segmentSeconds ?? 30, 3600)))
+        case "compressToTargetMB":
+            action = .compressVideoToTargetSize(targetMB: max(1.0, min(arguments.targetSizeMB ?? 10.0, 4096.0)))
+        case "trim":
+            let start = max(0, arguments.startSeconds ?? 0)
+            let end = max(start + 1.0, arguments.endSeconds ?? (start + 10.0))
+            action = .trimVideo(startSeconds: start, endSeconds: end)
+        case "splitEqualClips":
+            action = .splitVideoIntoEqualClips(segmentCount: max(2, min(arguments.segmentCount ?? 2, 6)))
+        case "changeSpeed":
+            let speed = StudioAgentParsing.nearestVideoSpeed(arguments.speedMultiplier ?? 2.0)
+            action = .changeVideoSpeed(speed: speed)
+        case "loopVideo":
+            action = .loopVideo(repeatCount: max(2, min(arguments.loopCount ?? 3, 10)))
+        case "removeSilence":
+            action = .removeVideoSilence
+        case "reverseVideo":
+            action = .reverseVideo
+        case "createBoomerang":
+            action = .createBoomerangVideo
+        case "fadeInOut":
+            action = .addVideoFadeInOut(
+                fadeInSeconds: max(0, arguments.fadeInSeconds ?? 1.0),
+                fadeOutSeconds: max(0, arguments.fadeOutSeconds ?? 1.5)
+            )
+        case "mute":
+            action = .muteVideo
+        case "remux":
+            let container: RemuxContainerChoice = switch arguments.containerFormat?.lowercased() {
+            case "mov": .mov
+            case "mkv": .mkv
+            default: .mp4
+            }
+            action = .remuxVideo(container: container)
+        case "createGIF":
+            action = .createGIF(resolution: .hd720p, fps: .fps15, speed: .x1_5)
+        case "mergeClips":
+            action = .mergeVideoClips
+        default:
+            action = .smartConvert
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 5b. Video Framing, GPU Overlays & Audio Mixing Tool (`videoEdit`)
+nonisolated struct StudioVideoFrameAndMixTool: Tool {
+    let name = "styleAndMixVideo"
+    let description = "CoreImage/AVFoundation video framing, overlays & mixing: autoCropBlackBars, applyFilter, addTextOverlay, burnSubtitles, overlayLogo, rotate, flipHorizontal, reframeAspectRatio or cropAspectRatio (9:16/1:1/4:5/16:9), splitScreenCompare, pictureInPicture, muxWithAudio, mixBackgroundMusic, or 2.5D depthParallaxVideo from photo(s)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Video framing, styling, or mixing operation.", .anyOf([
+            "autoCropBlackBars", "applyFilter", "addTextOverlay", "burnSubtitles",
+            "overlayLogo", "rotate", "flipHorizontal", "reframeAspectRatio",
+            "cropAspectRatio", "splitScreenCompare", "pictureInPicture",
+            "muxWithAudio", "mixBackgroundMusic", "depthParallaxVideo"
+        ]))
+        var operation: String
+
+        @Guide(description: "For applyFilter: GPU video filter style (mono, vivid, warm, sepia, autoEnhance, blur, sharpen).")
+        var filterStyle: String?
+
+        @Guide(description: "For depthParallaxVideo: camera motion style (dolly, orbit, wipe).")
+        var motionStyle: String?
+
+        @Guide(description: "For addTextOverlay: caption, title, or watermark text.")
+        var overlayText: String?
+
+        @Guide(description: "For addTextOverlay: vertical placement.", .anyOf(["top", "center", "bottom"]))
+        var overlayPosition: String?
+
+        @Guide(description: "For pictureInPicture or overlayLogo: corner placement.", .anyOf([
+            "bottomRight", "bottomLeft", "topRight", "topLeft"
+        ]))
+        var cornerPlacement: String?
+
+        @Guide(description: "For rotate: clockwise degrees (90, 180, or 270).")
+        var rotationDegrees: Int?
+
+        @Guide(description: "For reframeAspectRatio or cropAspectRatio: target aspect ratio.", .anyOf(["9:16", "1:1", "4:5", "16:9"]))
+        var aspectRatio: String?
+
+        @Guide(description: "For reframeAspectRatio: background fill style.", .anyOf(["blur", "black", "white"]))
+        var backgroundStyle: String?
+
+        @Guide(description: "For mixBackgroundMusic: background music volume (0.05 to 1.0, default 0.22).")
+        var musicVolume: Double?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "autoCropBlackBars":
+            action = .autoCropBlackBars
+        case "applyFilter":
+            let style = StudioImageFilterStyle(rawValue: arguments.filterStyle ?? "") ?? .autoEnhance
+            action = .applyVideoFilter(style: style)
+        case "addTextOverlay":
+            let text = arguments.overlayText?.trimmingCharacters(in: .whitespacesAndNewlines)
+            action = .addVideoTextOverlay(
+                text: (text?.isEmpty == false) ? text! : "MyConverter Studio",
+                position: arguments.overlayPosition ?? "bottom"
+            )
+        case "burnSubtitles":
+            action = .burnSubtitlesOnVideo
+        case "overlayLogo":
+            action = .overlayLogoOnVideo(corner: arguments.cornerPlacement ?? "bottomRight")
+        case "rotate":
+            action = .rotateVideo(degrees: arguments.rotationDegrees ?? 90)
+        case "flipHorizontal":
+            action = .flipVideoHorizontally
+        case "reframeAspectRatio":
+            action = .reframeVideo(
+                aspectRatio: arguments.aspectRatio ?? "9:16",
+                backgroundStyle: arguments.backgroundStyle ?? "blur"
+            )
+        case "cropAspectRatio":
+            action = .cropVideoToAspectRatio(aspectRatio: arguments.aspectRatio ?? "9:16")
+        case "splitScreenCompare":
+            action = .createSplitScreenVideo
+        case "pictureInPicture":
+            action = .createPictureInPictureVideo(corner: arguments.cornerPlacement ?? "bottomRight")
+        case "muxWithAudio":
+            action = .muxVideoAndAudio
+        case "mixBackgroundMusic":
+            action = .mixBackgroundMusic(musicVolume: Float(arguments.musicVolume ?? 0.22))
+        case "depthParallaxVideo":
+            action = .createDepthParallaxVideo(motionStyle: arguments.motionStyle ?? "dolly")
+        default:
+            action = .autoCropBlackBars
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 6. Video Visuals Tool (`videoVisual`)
+nonisolated struct StudioVideoVisualTool: Tool {
+    let name = "extractVideoVisuals"
+    let description = "Detect visual scene cuts or lecture slide transitions with Vision FeaturePrint and export timestamped chapter keyframes (detectScenes), build an interactive storyboard HTML (interactiveStoryboard), generate a smart hero thumbnail pack (smartThumbnailPack), extract the sharpest AI-scored best thumbnail, extract an AI highlight video clip (extractHighlightClip), design a cover thumbnail with bold title overlay (createTitleThumbnail), capture a frame at a specific timestamp, extract multiple evenly spaced frames, or build a storyboard contact-sheet grid."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Visual extraction operation.", .anyOf([
+            "detectScenes", "interactiveStoryboard", "smartThumbnailPack", "pickBestThumbnail",
+            "extractHighlightClip", "createTitleThumbnail", "captureFrameAtTimestamp",
+            "extractMultipleFrames", "createStoryboard"
+        ]))
+        var operation: String
+
+        @Guide(description: "For extractHighlightClip: target highlight clip duration in seconds (3 to 30, default 10).")
+        var clipDurationSeconds: Double?
+
+        @Guide(description: "For createTitleThumbnail: bold headline text to overlay on the video cover.")
+        var coverTitle: String?
+
+        @Guide(description: "For createTitleThumbnail: optional smaller subtitle below the headline.")
+        var coverSubtitle: String?
+
+        @Guide(description: "For captureFrameAtTimestamp: target timestamp in seconds.")
+        var timestampSeconds: Double?
+
+        @Guide(description: "For extractMultipleFrames, createStoryboard, or smartThumbnailPack: frame count (2 to 12).")
+        var frameCount: Int?
+
+        @Guide(description: "Output image format.", .anyOf(["png", "jpeg"]))
+        var format: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let fmt: ThumbnailImageFormatChoice = arguments.format?.lowercased() == "jpeg" ? .jpeg : .png
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "detectScenes":
+            action = .detectVideoScenes(sensitivity: 0.65, exportKeyframes: true)
+        case "interactiveStoryboard":
+            action = .generateInteractiveVideoStoryboardHTML
+        case "smartThumbnailPack":
+            action = .generateSmartVideoThumbnailPack(count: max(1, min(arguments.frameCount ?? 3, 4)))
+        case "extractHighlightClip":
+            action = .extractVideoHighlightClip(clipDurationSeconds: arguments.clipDurationSeconds ?? 10.0)
+        case "createTitleThumbnail":
+            action = .createTitleThumbnail(title: arguments.coverTitle ?? "Cover", subtitle: arguments.coverSubtitle)
+        case "captureFrameAtTimestamp":
+            action = .captureVideoFrameAt(timestampSeconds: max(0, arguments.timestampSeconds ?? 0), format: fmt)
+        case "extractMultipleFrames":
+            action = .extractMultipleFrames(count: max(2, min(arguments.frameCount ?? 4, 12)), format: fmt)
+        case "createStoryboard":
+            action = .createVideoStoryboard(frameCount: max(4, min(arguments.frameCount ?? 6, 12)), format: fmt)
+        default:
+            action = .pickBestThumbnail(format: fmt)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 7. Audio Editing Tool (`audioEdit`)
+nonisolated struct StudioAudioEditTool: Tool {
+    let name = "editAudio"
+    let description = "Core AVFoundation/SoundAnalysis audio editing & analysis: extract or convert audio (MP3/M4A/FLAC/WAV/Opus), create iPhone ringtone (.m4r, max 30s), trim clip, adjust playback speed (0.5x-2.0x), loop 2-10x, split into 2-6 equal parts, normalize loudness, auto-trim silence, merge clips end-to-end or with DJ crossfade, adjust volume/fade-in/fade-out, enhance spoken voice clarity, analyze loudness/LUFS & 3-band FFT spectrum (analyzeAudioSpectrum), classify sound events with Apple SoundAnalysis (classifyAudioSounds) or extract sound highlight (extractSoundHighlight), render waveform PNG or 1080p waveform MP4 video, or apply podcast voice preset."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Core audio operation.", .anyOf([
+            "extractAudio", "createRingtoneM4R", "trimAudio", "changeAudioSpeed", "loopAudio",
+            "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio",
+            "adjustVolumeOrFade", "enhanceVoice", "analyzeAudioSpectrum", "classifyAudioSounds",
+            "extractSoundHighlight", "renderWaveformPNG", "createWaveformVideo", "podcastPreset"
+        ]))
+        var operation: String
+
+        @Guide(description: "For extractAudio: target audio format.", .anyOf(["mp3", "m4a", "flac", "wav", "opus"]))
+        var audioFormat: String?
+
+        @Guide(description: "For trimAudio or createRingtoneM4R: start time in seconds.")
+        var startSeconds: Double?
+
+        @Guide(description: "For trimAudio or createRingtoneM4R: end time in seconds (ringtones cap at 30s).")
+        var endSeconds: Double?
+
+        @Guide(description: "For changeAudioSpeed: playback speed multiplier (0.5 to 2.0).")
+        var speedMultiplier: Double?
+
+        @Guide(description: "For loopAudio (2-10 repeats) or splitEqualClips (2-6 parts).")
+        var repeatOrSegmentCount: Int?
+
+        @Guide(description: "For crossfadeMergeAudio: crossfade overlap in seconds (0.5 to 8.0, default 2.5).")
+        var crossfadeSeconds: Double?
+
+        @Guide(description: "For adjustVolumeOrFade: volume multiplier (0.2 to 2.0, default 1.0).")
+        var volumeMultiplier: Double?
+
+        @Guide(description: "For adjustVolumeOrFade: fade-in seconds (default 0).")
+        var fadeInSeconds: Double?
+
+        @Guide(description: "For adjustVolumeOrFade: fade-out seconds (default 0).")
+        var fadeOutSeconds: Double?
+
+        @Guide(description: "For renderWaveformPNG / createWaveformVideo: title. For extractSoundHighlight: target sound hint.")
+        var titleOrSoundHint: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "createRingtoneM4R":
+            let start = max(0, arguments.startSeconds ?? 0)
+            let dur = arguments.endSeconds.map { max(1.0, min($0 - start, 30.0)) } ?? 30.0
+            action = .createRingtoneM4R(startSeconds: start, durationSeconds: dur)
+        case "changeAudioSpeed":
+            action = .changeAudioSpeed(speedMultiplier: arguments.speedMultiplier ?? 1.5)
+        case "analyzeAudioSpectrum":
+            action = .analyzeAudioSpectrum
+        case "enhanceVoice":
+            action = .enhanceVoiceClarity
+        case "normalizeLoudness":
+            action = .normalizeAudioLoudness
+        case "trimSilence":
+            action = .trimAudioSilence
+        case "mergeAudio":
+            action = .mergeAudioClips
+        case "loopAudio":
+            action = .loopAudio(repeatCount: max(2, min(arguments.repeatOrSegmentCount ?? 3, 10)))
+        case "splitEqualClips":
+            action = .splitAudioIntoEqualClips(segmentCount: max(2, min(arguments.repeatOrSegmentCount ?? 2, 6)))
+        case "crossfadeMergeAudio":
+            action = .crossfadeAudioClips(crossfadeSeconds: arguments.crossfadeSeconds ?? 2.5)
+        case "trimAudio":
+            let start = max(0, arguments.startSeconds ?? 0)
+            let end = max(start + 1.0, arguments.endSeconds ?? (start + 15.0))
+            action = .trimAudio(startSeconds: start, endSeconds: end)
+        case "adjustVolumeOrFade":
+            action = .adjustAudioVolume(
+                volumeMultiplier: Float(arguments.volumeMultiplier ?? 1.0),
+                fadeInSeconds: max(0, arguments.fadeInSeconds ?? 0),
+                fadeOutSeconds: max(0, arguments.fadeOutSeconds ?? 0)
+            )
+        case "renderWaveformPNG":
+            action = .renderAudioWaveformPNG(title: arguments.titleOrSoundHint)
+        case "createWaveformVideo":
+            action = .createWaveformVideo(title: arguments.titleOrSoundHint)
+        case "classifyAudioSounds":
+            action = .classifyAudioSounds
+        case "extractSoundHighlight":
+            action = .extractSoundEventHighlightClip(targetSoundHint: arguments.titleOrSoundHint)
+        case "podcastPreset":
+            action = .applyPreset(preset: .podcastVoice)
+        default:
+            let fmt = AudioOutputFormatChoice(rawValue: arguments.audioFormat?.lowercased() ?? "") ?? .m4a
+            action = .extractAudio(format: fmt)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 8. Pro Audio DSP, Spatial Audio, Stems, MIDI & CoreHaptics Tool (`proAudioDSP`)
+nonisolated struct StudioProAudioDSPTool: Tool {
+    let name = "proAudioDSP"
+    let description = "Pro Apple Accelerate vDSP / AVAudioEngine / CoreHaptics audio processing: LUFS streaming/broadcast mastering (masterAudio), STFT vocal & instrumental stem separation (separateStems: both/vocals/instrumental), HRTF binaural 3D spatial audio (spatial3DAudio), forensic frequency spectrogram PNG (spectrogram), 32-band FFT beat-synced visualizer video (beatVisualizerVideo), audio-to-MIDI transcription (audioToMIDI), MIDI-to-audio synthesis (midiToAudio), CoreHaptics .ahap pattern generation (generateHapticsAHAP), synced lyric video (syncedLyricVideo), or .lrc lyrics export (convertToLRC)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Pro audio DSP operation.", .anyOf([
+            "masterAudio", "separateStems", "spatial3DAudio", "spectrogram",
+            "beatVisualizerVideo", "audioToMIDI", "midiToAudio",
+            "generateHapticsAHAP", "syncedLyricVideo", "convertToLRC"
+        ]))
+        var operation: String
+
+        @Guide(description: "For masterAudio: preset (streaming/broadcast/podcast/warm/bright). For separateStems: mode (both/vocals/instrumental). For spatial3DAudio: preset (concertHall/studio/orbit/8d). For midiToAudio: timbre (piano/synth/strings). For generateHapticsAHAP: preset (balanced/bass/crisp). For syncedLyricVideo: aspect (9:16/16:9/1:1). For spectrogram: colorMap (magma/viridis/inferno).")
+        var presetOrMode: String?
+
+        @Guide(description: "For masterAudio: target loudness in LUFS (e.g. -14.0 for streaming, -16.0 for podcast, -23.0 for broadcast).")
+        var targetLUFS: Double?
+
+        @Guide(description: "For spectrogram: frequency scale (log or linear).")
+        var scale: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "masterAudio":
+            action = .masterOrStyleAudio(
+                preset: arguments.presetOrMode ?? "streaming",
+                targetLUFS: max(-28.0, min(arguments.targetLUFS ?? -14.0, -6.0))
+            )
+        case "separateStems":
+            action = .separateAudioStems(mode: arguments.presetOrMode ?? "both")
+        case "spatial3DAudio":
+            action = .renderSpatial3DAudio(preset: arguments.presetOrMode ?? "concertHall")
+        case "spectrogram":
+            action = .analyzeAudioSpectrogram(
+                colorMap: arguments.presetOrMode ?? "magma",
+                scale: arguments.scale ?? "log"
+            )
+        case "beatVisualizerVideo":
+            action = .createBeatSyncedVisualizerVideo
+        case "audioToMIDI":
+            action = .transcribeAudioToMIDI
+        case "midiToAudio":
+            action = .renderMIDIToAudio(timbre: arguments.presetOrMode ?? "piano")
+        case "generateHapticsAHAP":
+            action = .generateHapticPatternAHAP(preset: arguments.presetOrMode ?? "balanced")
+        case "syncedLyricVideo":
+            action = .createSyncedLyricVideo(aspect: arguments.presetOrMode ?? "9:16")
+        default:
+            action = .convertToLRCLyrics
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+// 9. ZIP Archive, Extract & Inspect Tool (`archiveAndRename`)
+nonisolated struct StudioArchiveTool: Tool {
+    let name = "bundleFilesAsZIP"
+    let description = "Create a downloadable ZIP archive from workspace/generated files (createZIP), extract all files from an attached .zip archive (extractZIP), or list file names and sizes inside a .zip without extracting (inspectZIP)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Archive operation.", .anyOf(["createZIP", "extractZIP", "inspectZIP"]))
+        var operation: String?
+
+        @Guide(description: "For createZIP: optional archive filename without extension (e.g. PhotosBundle).")
+        var archiveName: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        if arguments.operation == "extractZIP" {
+            return try await context.executeAction(.extractZIPArchive)
+        }
+        if arguments.operation == "inspectZIP" {
+            return try await context.executeAction(.inspectZIPContents)
+        }
+        return try await context.executeAction(.createZIPArchive(archiveName: arguments.archiveName))
+    }
+}
+
+// 10. Batch Smart File Renamer Tool (`archiveAndRename`)
+nonisolated struct StudioBatchRenameTool: Tool {
+    let name = "renameFiles"
+    let description = "Cleanly batch-rename all attached or generated files either with a sequential prefix/suffix/slug, or automatically by EXIF capture date and on-device Vision AI visual content / PDF title (set smartContentRename: true)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "True to auto-name files using EXIF capture date + Vision AI visual subject (for photos), PDF title, or video resolution (e.g. 2026-08-14_sunset_01.jpg).")
+        var smartContentRename: Bool?
+
+        @Guide(description: "Optional filename prefix (e.g. Project_2026, Receipt, Photo).")
+        var prefix: String?
+
+        @Guide(description: "Optional filename suffix (e.g. final, v2).")
+        var suffix: String?
+
+        @Guide(description: "Starting sequence number (default 1).")
+        var startNumber: Int?
+
+        @Guide(description: "True to convert filenames to lowercase hyphenated slugs (e.g. my-photo-01.jpg).")
+        var lowercaseSlug: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        if arguments.smartContentRename == true {
+            return try await context.executeAction(.smartAutoRenameFiles)
+        }
+        return try await context.executeAction(
+            .batchRenameFiles(
+                prefix: arguments.prefix,
+                suffix: arguments.suffix,
+                startNumber: arguments.startNumber ?? 1,
+                lowercaseSlug: arguments.lowercaseSlug ?? false
+            )
+        )
+    }
+}
+
+// 11. Named Presets & Mixed Batch Conversion Tool (`presetsAndBatch`)
+nonisolated struct StudioMediaConvertTool: Tool {
+    let name = "convertMedia"
+    let description = "Apply a named use-case preset (Discord, YouTube, Apple HEVC, Smooth GIF, WebP, Transparent PNG, Podcast, Lossless Audio) or convert a mixed batch of videos, images, and audio together."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Preset or mixed-batch operation.", .anyOf([
+            "applyPreset", "convertMixedBatch"
+        ]))
+        var operation: String
+
+        @Guide(description: "For applyPreset: preset identifier.", .anyOf([
+            "discordCompact", "youtubeHighQuality", "appleHEVC", "smoothGIF",
+            "webImageWebP", "transparentPNG", "podcastVoice", "losslessAudio"
+        ]))
+        var preset: String?
+
+        @Guide(description: "For convertMixedBatch: target video format (mp4, mov, mkv).")
+        var videoFormat: String?
+
+        @Guide(description: "For convertMixedBatch: target image format (webp, png, jpeg, heic, avif).")
+        var imageFormat: String?
+
+        @Guide(description: "For convertMixedBatch: target audio format (m4a, mp3, flac, wav, opus).")
+        var audioFormat: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "convertMixedBatch":
+            let vFmt = VideoOutputFormatChoice(rawValue: arguments.videoFormat?.lowercased() ?? "") ?? .mp4
+            let iFmt = ImageOutputFormatChoice(rawValue: arguments.imageFormat?.lowercased() ?? "") ?? .webp
+            let aFmt = AudioOutputFormatChoice(rawValue: arguments.audioFormat?.lowercased() ?? "") ?? .m4a
+            action = .convertMixedBatch(videoFormat: vFmt, imageFormat: iFmt, audioFormat: aFmt)
+        default:
+            let preset = ConversionUseCasePreset(rawValue: arguments.preset ?? "") ?? .discordCompact
+            action = .applyPreset(preset: preset)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
+nonisolated struct StudioPDFToolsTool: Tool {
+    let name = "editPDF"
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage: startPage=optional page, textOrPassword=corner bottomRight/bottomLeft/topRight/topLeft), add header/footer text (addHeaderFooter: textOrPassword='Header|Footer'), prepend a styled cover page (prependCoverPage: textOrPassword='Title|Subtitle|Theme'), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "PDF operation.", .anyOf([
+            "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
+            "inspectStructure", "highlightKeywords", "signWithImage", "addHeaderFooter", "prependCoverPage",
+            "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark",
+            "stripMetadata", "darkModePDF", "twoUpHandout", "encrypt", "decrypt"
+        ]))
+        var operation: String
+
+        @Guide(description: "For renderToImages: png, jpeg, or heic.")
+        var imageFormat: String?
+
+        @Guide(description: "Start page number (1-based) for extract/render/signWithImage, or page number to remove for modifyPages.")
+        var startPage: Int?
+
+        @Guide(description: "End page number (1-based) for extract/render.")
+        var endPage: Int?
+
+        @Guide(description: "For extractPages: true to split each page into a separate PDF. For modifyPages: true to reverse page order.")
+        var splitOrReverse: Bool?
+
+        @Guide(description: "For rotatePages: 90, 180, or 270.")
+        var degrees: Int?
+
+        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password. For highlightKeywords: comma-separated terms. For signWithImage: corner (bottomRight/bottomLeft/topRight/topLeft). For addHeaderFooter: 'Header|Footer'. For prependCoverPage: 'Title|Subtitle|Theme'.")
+        var textOrPassword: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let fmt: ThumbnailImageFormatChoice = {
+            switch (arguments.imageFormat ?? "png").lowercased() {
+            case "jpg", "jpeg": return .jpeg
+            case "heic": return .heic
+            default: return .png
+            }
+        }()
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "mergePDFs":
+            action = .mergePDFs
+        case "compressPDF":
+            action = .compressPDF
+        case "renderToImages":
+            action = .renderPDFToImages(format: fmt, startPage: arguments.startPage, endPage: arguments.endPage)
+        case "extractText", "ocrText":
+            action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
+        case "makeSearchablePDF":
+            action = .makeSearchablePDF
+        case "inspectStructure":
+            action = .inspectPDFStructure
+        case "highlightKeywords":
+            let terms = (arguments.textOrPassword ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            action = .highlightPDFKeywords(keywords: terms)
+        case "signWithImage":
+            let corner = arguments.textOrPassword?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let validCorners: Set<String> = ["bottomRight", "bottomLeft", "topRight", "topLeft"]
+            action = .signPDFWithImage(
+                pageNumber: arguments.startPage,
+                corner: (corner.flatMap { validCorners.contains($0) ? $0 : nil }) ?? "bottomRight"
+            )
+        case "addHeaderFooter":
+            let raw = arguments.textOrPassword ?? ""
+            let parts = raw.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let header = parts.first.flatMap { $0.isEmpty ? nil : $0 }
+            let footer = parts.count > 1 ? (parts[1].isEmpty ? nil : parts[1]) : nil
+            action = .addPDFHeaderFooter(headerText: header, footerText: footer)
+        case "prependCoverPage":
+            let raw = arguments.textOrPassword ?? ""
+            let parts = raw.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let title = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "Document"
+            let subtitle = parts.count > 1 ? (parts[1].isEmpty ? nil : parts[1]) : nil
+            let theme = parts.count > 2 ? (parts[2].isEmpty ? "midnight" : parts[2]) : "midnight"
+            action = .prependPDFCoverPage(title: title, subtitle: subtitle, theme: theme)
+        case "extractPages":
+            action = .extractPDFPages(startPage: arguments.startPage, endPage: arguments.endPage, splitIndividually: arguments.splitOrReverse ?? false)
+        case "modifyPages":
+            action = .modifyPDFPages(reverseOrder: arguments.splitOrReverse ?? false, removePageNumber: arguments.startPage)
+        case "rotatePages":
+            action = .rotatePDFPages(degrees: arguments.degrees ?? 90)
+        case "addPageNumbers":
+            action = .addPDFPageNumbers
+        case "watermark":
+            action = .watermarkPDF(text: arguments.textOrPassword ?? "CONFIDENTIAL")
+        case "stripMetadata":
+            action = .stripPDFMetadata
+        case "darkModePDF":
+            action = .createDarkModePDF
+        case "twoUpHandout":
+            action = .createPDFTwoUpHandout
+        case "encrypt":
+            action = .encryptPDF(password: arguments.textOrPassword ?? "")
+        case "decrypt":
+            action = .decryptPDF(password: arguments.textOrPassword ?? "")
+        default:
+            action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
+nonisolated struct StudioDocumentAndTextTool: Tool {
+    let name = "processDocuments"
+    let description = "Process text, code, Office & data files: read/search text (readText), synthesize/summarize long truncated extracted text on-device via Map-Reduce (analyzeLongText: textContent=instruction, targetFormatOrMode=optional md/txt/pdf/html to save), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), analyze sentiment & tone (sentimentTone), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract tables to CSV (extractTableToCSV), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Document operation.", .anyOf([
+            "readText", "analyzeLongText", "findAndReplace", "mergeTextDocs", "unifiedDiff", "analyzeData", "textMetrics", "sentimentTone",
+            "saveTextFile", "redactSensitiveDoc", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
+            "convertStructuredConfig", "extractTableToCSV", "extractJSON", "extractExpenseCSV",
+            "compareDocuments", "auditRisksAndActions", "publishEPUB",
+            "sqliteReport", "vaultEncryptDecrypt", "cleanDocumentScan"
+        ]))
+        var operation: String
+
+        @Guide(description: "Target format (e.g. md, txt, pdf, html, docx, xlsx, pptx, json, yaml, toml, csv, xml, plist), vault mode (encrypt/decrypt), or valueColumn for analyzeData.")
+        var targetFormatOrMode: String?
+
+        @Guide(description: "Optional search query, find string (findAndReplace), groupColumn (analyzeData), title, table filter, or passphrase.")
+        var queryOrTitle: String?
+
+        @Guide(description: "For saveTextFile: full text/Markdown content to save. For findAndReplace: replacement string. For analyzeLongText: optional synthesis instruction.")
+        var textContent: String?
+
+        @Guide(description: "Optional slide count (for PPTX) or start line (for readText).")
+        var countOrStartLine: Int?
+
+        @Guide(description: "For cleanDocumentScan: true for monochrome B&W scan. For findAndReplace: true for case-sensitive match.")
+        var monochrome: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let fmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "md"
+        if arguments.operation == "analyzeLongText" {
+            let requestedFmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let allowedExts: Set<String> = ["md", "txt", "pdf", "html"]
+            let saveFile = requestedFmt.map { allowedExts.contains($0) } ?? false
+            let ext = saveFile ? (requestedFmt ?? "md") : "md"
+            return try await context.synthesizeLongExtractedText(
+                instruction: arguments.textContent ?? context.originalPrompt,
+                title: arguments.queryOrTitle ?? String(localized: "Apple Intelligence"),
+                saveAsFile: saveFile,
+                fileExtension: ext
+            )
+        }
+        if arguments.operation == "saveTextFile" {
+            let body = arguments.textContent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let resolvedBody: String
+            if !body.isEmpty {
+                resolvedBody = body
+            } else {
+                resolvedBody = await context.readFullExtractedText()
+            }
+            guard !resolvedBody.isEmpty else {
+                return "No text content available to save. Extract or read text first, or pass textContent."
+            }
+            let allowedExts: Set<String> = ["md", "txt", "pdf", "html", "srt", "vtt", "json", "csv"]
+            let cleanExt = allowedExts.contains(fmt.lowercased()) ? fmt.lowercased() : "md"
+            return try await context.recordTextIntelligence(
+                title: arguments.queryOrTitle ?? "Studio Note",
+                content: resolvedBody,
+                saveAsFile: true,
+                fileExtension: cleanExt
+            )
+        }
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "readText":
+            action = .readTextDocument(searchQuery: arguments.queryOrTitle, startLine: arguments.countOrStartLine, lineCount: nil)
+        case "findAndReplace":
+            let findText = arguments.queryOrTitle ?? ""
+            guard !findText.isEmpty else {
+                return "Specify the text to find in queryOrTitle and replacement text in textContent."
+            }
+            action = .replaceTextInDocument(find: findText, replaceWith: arguments.textContent ?? "", caseSensitive: arguments.monochrome ?? false)
+        case "mergeTextDocs":
+            action = .mergeTextDocuments
+        case "unifiedDiff":
+            action = .generateUnifiedDiffPatch(contextLines: max(1, min(arguments.countOrStartLine ?? 3, 12)))
+        case "analyzeData":
+            action = .analyzeStructuredData(groupByColumn: arguments.queryOrTitle, valueColumn: arguments.targetFormatOrMode)
+        case "textMetrics":
+            action = .analyzeDocumentTextMetrics
+        case "sentimentTone":
+            action = .analyzeDocumentSentiment
+        case "toMarkdown":
+            action = .convertDocumentToMarkdown
+        case "wordDOCX":
+            action = .createOrConvertWordDOCX(targetFormat: fmt, titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
+        case "excelXLSX":
+            action = .createOrConvertExcelXLSX(targetFormat: fmt, titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
+        case "powerPointPPTX":
+            action = .createOrConvertPresentationPPTX(targetFormat: fmt, theme: "modern", slideCount: max(3, min(20, arguments.countOrStartLine ?? 8)), titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
+        case "convertStructuredConfig":
+            action = .convertStructuredConfig(targetFormat: fmt)
+        case "extractTableToCSV":
+            action = .extractTableToCSV
+        case "extractJSON":
+            action = .extractStructuredDocumentJSON
+        case "extractExpenseCSV":
+            action = .extractExpenseLedgerCSV
+        case "compareDocuments":
+            action = .compareDocumentsWithAI
+        case "auditRisksAndActions":
+            action = .auditDocumentRisksAndActions
+        case "publishEPUB":
+            action = .publishEBookEPUB
+        case "sqliteReport":
+            action = .exportSQLiteStudioReport(format: fmt, tableFilter: arguments.queryOrTitle)
+        case "vaultEncryptDecrypt":
+            action = .encryptOrDecryptVault(mode: fmt, passphrase: arguments.queryOrTitle, hint: nil)
+        case "redactSensitiveDoc":
+            action = .redactSensitiveDocument
+        case "cleanDocumentScan":
+            action = .enhanceCleanDocumentScan(monochrome: arguments.monochrome ?? false)
+        default:
+            action = .readTextDocument(searchQuery: arguments.queryOrTitle, startLine: nil, lineCount: nil)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Apple Speech, Subtitles (SRT/VTT/ASS), On-Device Translation & TTS Tool
+nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
+    let name = "speechAndSubtitles"
+    let description = "On-device Speech & Translation: transcribe audio/video speech to text (transcribeSpeech), generate SRT subtitles from speech (generateSubtitlesSRT), convert/shift/polish/strip subtitles (editSubtitles), translate text or create bilingual subtitles (translate), synthesize speech audio TTS (synthesizeSpeech), spoken audio briefing (spokenBriefing), two-host conversational AI podcast audio (twoHostPodcast), audiogram quote video (audiogramQuoteVideo), or generate chapters & brief (chaptersAndBrief)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Speech/subtitle operation.", .anyOf([
+            "transcribeSpeech", "generateSubtitlesSRT", "editSubtitles", "translate",
+            "synthesizeSpeech", "spokenBriefing", "twoHostPodcast", "audiogramQuoteVideo", "chaptersAndBrief"
+        ]))
+        var operation: String
+
+        @Guide(description: "BCP-47 language code or language name (e.g. ko-KR, en-US, ja-JP, Korean, English).")
+        var language: String?
+
+        @Guide(description: "For editSubtitles: mode (convert, shift, strip, polish) and/or target format (srt, vtt, ass).")
+        var modeOrFormat: String?
+
+        @Guide(description: "For editSubtitles shift: seconds to shift (+/-). Positive delays subtitles.")
+        var shiftSeconds: Double?
+
+        @Guide(description: "For translate: true to produce bilingual subtitles.")
+        var bilingualSubtitles: Bool?
+
+        @Guide(description: "For synthesizeSpeech: text to speak.")
+        var speechText: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "transcribeSpeech":
+            action = .transcribeSpeech(languageCode: arguments.language)
+        case "generateSubtitlesSRT":
+            action = .generateSubtitlesSRT(languageCode: arguments.language)
+        case "editSubtitles":
+            let raw = (arguments.modeOrFormat ?? "srt").lowercased()
+            let isFmt = ["srt", "vtt", "ass"].contains(raw)
+            let mode = isFmt ? "convert" : raw
+            let targetFmt = isFmt ? raw : "srt"
+            action = .createOrEnhanceSubtitles(
+                mode: mode,
+                targetFormat: targetFmt,
+                targetLanguage: arguments.language,
+                shiftSeconds: arguments.shiftSeconds ?? 0,
+                promptTopic: context.originalPrompt
+            )
+        case "translate":
+            action = .translateFileWithAppleTranslation(
+                targetLanguage: arguments.language ?? "ko",
+                bilingualSubtitles: arguments.bilingualSubtitles ?? false
+            )
+        case "synthesizeSpeech":
+            action = .synthesizeSpeechAudio(
+                text: arguments.speechText ?? context.originalPrompt,
+                languageCode: arguments.language
+            )
+        case "spokenBriefing":
+            action = .generateSpokenAudioBriefing
+        case "twoHostPodcast":
+            action = .generateTwoHostAIPodcast
+        case "audiogramQuoteVideo":
+            action = .createAudiogramQuoteVideo
+        case "chaptersAndBrief":
+            action = .generateMediaChaptersAndBrief
+        default:
+            action = .transcribeSpeech(languageCode: arguments.language)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Creative, 3D Spatial (USDZ/STL), Vision Pose HUD, Color Swatch & Interactive HTML Tool
+nonisolated struct StudioCreativeAnd3DTool: Tool {
+    let name = "creativeStudio"
+    let description = "Apple native creative, spatial & publishing engines: 3D USDZ model (spatial3DUSDZ), 3D-printable STL sculpture (sculpt3DSTL), Vision body-pose biomechanics HUD (bodyPoseHUD), depth cover poster (depthCoverPoster), gradient poster (gradientPoster), animated intro title MP4 video with optional BGM (introTitleVideo: titleOrHint=title, subtitleOrMode=subtitle, numericOption=durationSec), GPS route GPX map from geotagged photos (gpsRouteGPX), Adobe .ase color swatch (colorSwatchASE), invisible image seal (invisibleSeal), MusicXML score (musicXMLScore), or interactive HTML (interactiveBriefingHTML, interactiveDashboardHTML, studySheetHTML, travelJournalHTML, brandColorSystemHTML)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Creative operation.", .anyOf([
+            "spatial3DUSDZ", "sculpt3DSTL", "bodyPoseHUD", "depthCoverPoster", "gradientPoster", "introTitleVideo",
+            "gpsRouteGPX", "colorSwatchASE", "invisibleSeal", "musicXMLScore",
+            "interactiveBriefingHTML", "interactiveDashboardHTML",
+            "studySheetHTML", "travelJournalHTML", "brandColorSystemHTML"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional title, headline, message, or style hint.")
+        var titleOrHint: String?
+
+        @Guide(description: "Optional subtitle, mode (embed/inspect for seal; relief/lithophane for STL), or aspect ratio.")
+        var subtitleOrMode: String?
+
+        @Guide(description: "Optional count (swatch count, transpose semitones, STL width in mm, or introTitleVideo duration in seconds).")
+        var numericOption: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "spatial3DUSDZ":
+            action = .generateSpatial3DUSDZ
+        case "sculpt3DSTL":
+            action = .sculptImageTo3DSTL(
+                mode: arguments.subtitleOrMode ?? "relief",
+                widthMM: Double(max(20, min(300, arguments.numericOption ?? 100))),
+                maxDepthMM: 6.0,
+                isolateSubject: false
+            )
+        case "bodyPoseHUD":
+            action = .analyzeBodyPoseBiomechanics(style: arguments.titleOrHint ?? "biomechanics")
+        case "depthCoverPoster":
+            action = .generateDepthCoverPoster(headline: arguments.titleOrHint, subtitle: arguments.subtitleOrMode)
+        case "gradientPoster":
+            action = .createGradientPoster(
+                title: arguments.titleOrHint ?? "Studio Poster",
+                subtitle: arguments.subtitleOrMode,
+                aspectRatio: "4:5",
+                theme: "editorial"
+            )
+        case "introTitleVideo":
+            action = .createIntroTitleVideo(
+                title: arguments.titleOrHint ?? "Studio Title",
+                subtitle: arguments.subtitleOrMode,
+                aspectRatio: "16:9",
+                theme: "sunset",
+                durationSeconds: Double(max(2, min(arguments.numericOption ?? 5, 20)))
+            )
+        case "gpsRouteGPX":
+            action = .generateGeospatialRouteGPX
+        case "colorSwatchASE":
+            action = .extractColorSwatchASE(swatchCount: max(3, min(16, arguments.numericOption ?? 8)))
+        case "invisibleSeal":
+            action = .applyOrInspectInvisibleImageSeal(
+                mode: arguments.subtitleOrMode ?? "embed",
+                message: arguments.titleOrHint,
+                author: nil
+            )
+        case "musicXMLScore":
+            action = .generateMusicXMLScore(titleHint: arguments.titleOrHint, transposeSemitones: arguments.numericOption ?? 0)
+        case "interactiveBriefingHTML":
+            action = .generateInteractiveBriefingHTML
+        case "interactiveDashboardHTML":
+            action = .generateInteractiveDataDashboardHTML
+        case "studySheetHTML":
+            action = .generateInteractiveStudySheetHTML
+        case "travelJournalHTML":
+            action = .generateTravelPhotoJournalHTML
+        case "brandColorSystemHTML":
+            action = .generateBrandColorSystemHTML
+        default:
+            action = .generateInteractiveBriefingHTML
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Interactive Apple Native Media AI Labs (`mediaAILab`) — ShazamKit, Speech Diarization, Vision Relight/Coach/FaceCast/Highlights, Spatial Soundstage, Beat Grid & CBZ
+nonisolated struct StudioMediaAILabTool: Tool {
+    let name = "mediaAILab"
+    let description = "Interactive Apple native media AI labs: ShazamKit audio recognition (audioID), Speech speaker diarization (speechDiarize), Vision+CoreImage portrait relighting (relightStudio), Vision Photo Composition Coach (photoCoach), Face Cast person clustering (faceCast), Best-Shot Curator (bestShotCurator), EXIF camera forensics (exifForensics), Privacy Shield Lab (privacyShieldLab), 3D Parallax Card (parallaxCard / spatialParallaxHTML), Video Highlights (videoHighlights), Pace Director (paceDirector), Smart Chapters (smartChapters), Vocal IQ EQ mastering (vocalIQ), Sound Event Radar (soundRadar), AVAudioEnvironmentNode 3D Soundstage (spatialSoundstage), Accelerate vDSP Beat Grid (beatGrid), Ambient Soundscape (soundscape), Interactive Podcast Show Notes HTML (podcastShowNotesHTML), or Comic CBZ archive (comicCBZ)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Media AI lab operation.", .anyOf([
+            "photoCoach", "relightStudio", "bestShotCurator", "faceCast", "exifForensics",
+            "privacyShieldLab", "parallaxCard", "spatialParallaxHTML", "videoHighlights",
+            "paceDirector", "smartChapters", "audioID", "speechDiarize", "vocalIQ",
+            "soundRadar", "spatialSoundstage", "beatGrid", "soundscape",
+            "podcastShowNotesHTML", "comicCBZ"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional title or focus hint (for comicCBZ title or lab prompt focus).")
+        var titleOrHint: String?
+
+        @Guide(description: "For comicCBZ: true for right-to-left manga reading order.")
+        var isMangaRTL: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.titleOrHint ?? context.originalPrompt
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "photoCoach":
+            action = .createOrInspectPhotoCoach(promptTopic: topic)
+        case "relightStudio":
+            action = .createOrInspectRelightStudio(promptTopic: topic)
+        case "bestShotCurator":
+            action = .createOrInspectBestShot(promptTopic: topic)
+        case "faceCast":
+            action = .createOrInspectFaceCast(promptTopic: topic)
+        case "exifForensics":
+            action = .createOrInspectExifForensics(promptTopic: topic)
+        case "privacyShieldLab":
+            action = .createOrInspectPrivacyShield(promptTopic: topic)
+        case "parallaxCard":
+            action = .createOrInspectParallaxCard(promptTopic: topic)
+        case "spatialParallaxHTML":
+            action = .generateSpatialParallaxCardHTML
+        case "videoHighlights":
+            action = .createOrInspectVideoHighlights(promptTopic: topic)
+        case "paceDirector":
+            action = .createOrInspectPaceDirector(promptTopic: topic)
+        case "smartChapters":
+            action = .createOrInspectSmartChapters(promptTopic: topic)
+        case "audioID":
+            action = .createOrInspectAudioID(promptTopic: topic)
+        case "speechDiarize":
+            action = .createOrInspectSpeechDiarize(promptTopic: topic)
+        case "vocalIQ":
+            action = .createOrInspectVocalIQ(promptTopic: topic)
+        case "soundRadar":
+            action = .createOrInspectSoundRadar(promptTopic: topic)
+        case "spatialSoundstage":
+            action = .createOrInspectSpatialSoundstage(promptTopic: topic)
+        case "beatGrid":
+            action = .createOrInspectBeatGrid(promptTopic: topic)
+        case "soundscape":
+            action = .createOrInspectSoundscape(promptTopic: topic)
+        case "podcastShowNotesHTML":
+            action = .generateInteractivePodcastShowNotesHTML
+        case "comicCBZ":
+            action = .createOrInspectComicCBZ(titleHint: arguments.titleOrHint, isMangaRTL: arguments.isMangaRTL ?? false)
+        default:
+            action = .createOrInspectPhotoCoach(promptTopic: topic)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Design, Motion, Shader, CAD & Music Lead-Sheet Lab (`designAndMotionLab`)
+nonisolated struct StudioDesignAndMotionLabTool: Tool {
+    let name = "designAndMotionLab"
+    let description = "Apple native design, motion, shader & CAD labs: Image Playground artwork (imagePlaygroundArt: concept in styleOrHint, style in formatOrStyle), UI Design WCAG Audit HTML (uiDesignAuditHTML), Design Tokens (designTokens: css/json/swift), WCAG Contrast Lab (contrastLab), Color Harmony Lab (colorHarmony), Mesh Gradient Studio (meshGradient), Kinetic Motion Poster (kineticPoster), Liquid Glass App Icon Kit (appIconKit), CoreText Font Specimen (fontSpecimen), Lottie Motion Studio (lottieAnimation), Metal Shader Studio (metalShader), MaterialX PBR (materialXPBR), CAD DXF Blueprint (dxfBlueprint), G-Code Toolpath Lab (gcodeLab), or ChordPro Lead Sheet (chordProSheet)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Design/motion operation.", .anyOf([
+            "imagePlaygroundArt", "uiDesignAuditHTML", "designTokens", "contrastLab", "colorHarmony",
+            "meshGradient", "kineticPoster", "appIconKit", "fontSpecimen", "lottieAnimation",
+            "metalShader", "materialXPBR", "dxfBlueprint", "gcodeLab", "chordProSheet"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional concept, mood, finish, shader style, preset, or title hint.")
+        var styleOrHint: String?
+
+        @Guide(description: "Optional target format (css, json, swift, svg, pdf, html, cho) or Image Playground style (illustration, animation, sketch) or primary hex color.")
+        var formatOrStyle: String?
+
+        @Guide(description: "Optional numeric option (Lottie FPS 15-60, or ChordPro transpose semitones -12...12).")
+        var numericOption: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.styleOrHint ?? context.originalPrompt
+        let fmt = arguments.formatOrStyle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "json"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "imagePlaygroundArt":
+            action = .generateImagePlaygroundArt(
+                concept: arguments.styleOrHint ?? context.originalPrompt,
+                style: arguments.formatOrStyle ?? "illustration"
+            )
+        case "uiDesignAuditHTML":
+            action = .generateUIDesignAuditHTML
+        case "designTokens":
+            action = .extractOrGenerateDesignTokens(targetFormat: fmt, promptTopic: topic)
+        case "contrastLab":
+            action = .createOrInspectContrastLab(promptTopic: topic)
+        case "colorHarmony":
+            action = .createOrInspectHarmonyLab(promptTopic: topic)
+        case "meshGradient":
+            action = .createOrInspectMeshGradient(moodHint: arguments.styleOrHint, promptTopic: topic)
+        case "kineticPoster":
+            action = .createOrInspectKineticPoster(promptTopic: topic)
+        case "appIconKit":
+            action = .createOrInspectAppIconKit(promptTopic: topic)
+        case "fontSpecimen":
+            action = .generateFontSpecimenStudio
+        case "lottieAnimation":
+            let hex = arguments.formatOrStyle.flatMap { $0.hasPrefix("#") ? $0 : nil }
+            action = .createOrCustomizeLottieAnimation(
+                preset: arguments.styleOrHint,
+                fps: max(15, min(arguments.numericOption ?? 30, 60)),
+                primaryHex: hex,
+                promptTopic: topic
+            )
+        case "metalShader":
+            action = .generateOrInspectMetalShader(styleHint: arguments.styleOrHint, promptTopic: topic)
+        case "materialXPBR":
+            action = .synthesizeOrInspectMaterialX(finishHint: arguments.styleOrHint, promptTopic: topic)
+        case "dxfBlueprint":
+            action = .createOrInspectDXFBlueprint(targetFormat: fmt, promptTopic: topic)
+        case "gcodeLab":
+            action = .analyzeOrGenerateGCode(promptTopic: topic)
+        case "chordProSheet":
+            action = .generateOrConvertChordPro(
+                targetFormat: fmt,
+                transposeSemitones: max(-12, min(arguments.numericOption ?? 0, 12)),
+                titleHint: arguments.styleOrHint,
+                promptTopic: topic
+            )
+        default:
+            action = .createOrInspectContrastLab(promptTopic: topic)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Developer, Diagram, Schema, Security & Data Sandbox Lab (`devAndDataLab`)
+nonisolated struct StudioDevAndDataLabTool: Tool {
+    let name = "devAndDataLab"
+    let description = "Developer, diagram & data labs: JavaScriptCore Code Forge (codeForge), TabularData DataScope (dataScope), Vision Table Forge (tableForge), File X-Ray (fileXRay), Code Architecture Blueprint HTML (codeArchitectureHTML), Mermaid Diagram (mermaidDiagram), Excalidraw Sketch (excalidrawDiagram), Regex Pattern Lab (regexLab), Cron Schedule Lab (cronSchedule), SQL ER Schema (sqlSchema), HTTP Playground (httpCollection), GraphQL Schema (graphqlSchema), Protobuf Schema (protobufSchema), OpenAPI/Config Spec (configSpec), HAR Network Audit/Sanitize (harAudit), X.509 Certificate Lab (certificateLab), Jupyter Notebook .ipynb (jupyterNotebook), Plist/String Catalog Audit (plistOrCatalog), Email .eml Archive Studio (emailEML), or Math Lab (mathLab)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Dev/data lab operation.", .anyOf([
+            "codeForge", "dataScope", "tableForge", "fileXRay", "codeArchitectureHTML",
+            "mermaidDiagram", "excalidrawDiagram", "regexLab", "cronSchedule", "sqlSchema",
+            "httpCollection", "graphqlSchema", "protobufSchema", "configSpec", "harAudit",
+            "certificateLab", "jupyterNotebook", "plistOrCatalog", "emailEML", "mathLab"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional target format (json, yaml, xml, html, md, py, svg, pem, der, openapi) or diagram type (flowchart, sequence, class, er, gantt).")
+        var formatOrType: String?
+
+        @Guide(description: "Optional mode (audit, sanitize, summary, extractAttachments, openapi) or prompt focus.")
+        var modeOrHint: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.modeOrHint ?? context.originalPrompt
+        let fmt = arguments.formatOrType?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "json"
+        let mode = arguments.modeOrHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "audit"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "codeForge":
+            action = .createOrInspectCodeForge(promptTopic: topic)
+        case "dataScope":
+            action = .createOrInspectDataScope(promptTopic: topic)
+        case "tableForge":
+            action = .createOrInspectTableForge(promptTopic: topic)
+        case "fileXRay":
+            action = .createOrInspectFileXRay(promptTopic: topic)
+        case "codeArchitectureHTML":
+            action = .generateCodeArchitectureBlueprintHTML
+        case "mermaidDiagram":
+            action = .createOrInspectMermaidDiagram(diagramType: arguments.formatOrType ?? "flowchart", promptTopic: topic)
+        case "excalidrawDiagram":
+            action = .createOrConvertExcalidrawDiagram(targetFormat: fmt, promptTopic: topic)
+        case "regexLab":
+            action = .createOrInspectRegexLab(promptTopic: topic)
+        case "cronSchedule":
+            action = .createOrInspectCronSchedule(promptTopic: topic)
+        case "sqlSchema":
+            action = .createOrInspectSQLSchema(promptTopic: topic)
+        case "httpCollection":
+            action = .createOrInspectHTTPCollection(promptTopic: topic)
+        case "graphqlSchema":
+            action = .generateOrInspectGraphQLSchema(promptTopic: topic)
+        case "protobufSchema":
+            action = .createOrInspectProtobufSchema(promptTopic: topic)
+        case "configSpec":
+            action = .createOrInspectConfigSpec(mode: mode, targetFormat: fmt, promptTopic: topic)
+        case "harAudit":
+            action = .auditOrSanitizeHARTrace(mode: mode)
+        case "certificateLab":
+            action = .inspectOrConvertCertificate(targetFormat: fmt)
+        case "jupyterNotebook":
+            action = .processOrCreateJupyterNotebook(targetFormat: fmt, promptTopic: topic)
+        case "plistOrCatalog":
+            action = .convertOrAuditPlistOrCatalog(targetFormat: fmt)
+        case "emailEML":
+            action = .processEmailEML(mode: mode)
+        case "mathLab":
+            action = .createOrInspectMathLab(promptTopic: topic)
+        default:
+            action = .createOrInspectFileXRay(promptTopic: topic)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Knowledge, Multi-Document Research, Study & Workflow Lab (`knowledgeAndResearchLab`)
+nonisolated struct StudioKnowledgeLabTool: Tool {
+    let name = "knowledgeAndResearchLab"
+    let description = "Research, study & workflow synthesis: Cited Multi-Document Research Matrix (researchMatrix), Interactive Knowledge Graph HTML (knowledgeGraphHTML), Semantic Atlas (semanticAtlas), Weighted Decision Matrix (decisionMatrix), Legal Clause Risk X-Ray (clauseXRay), Meeting Action Hub (actionHub), Interactive Kanban Board HTML (kanbanBoardHTML), Interactive Timeline (timelineLab), Writing Style Lab (writingStyleLab), Smart Receipt Splitter (receiptSplitter), AI Share/Reply Message Draft (draftShareMessage), Anki Flashcard Deck .apkg (ankiDeck), OPML Mind Map (mindMapOPML), Academic Bibliography/Citations (bibliography), LaTeX Paper Studio (latexPaper), RSS Feed Studio (rssFeed), or Extract Calendar Event from content (extractCalendarEvent)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Knowledge/research operation.", .anyOf([
+            "researchMatrix", "knowledgeGraphHTML", "semanticAtlas", "decisionMatrix", "clauseXRay",
+            "actionHub", "kanbanBoardHTML", "timelineLab", "writingStyleLab", "receiptSplitter",
+            "draftShareMessage", "ankiDeck", "mindMapOPML", "bibliography", "latexPaper",
+            "rssFeed", "extractCalendarEvent"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional title, tone hint (professional/friendly/concise), or focus topic.")
+        var titleOrHint: String?
+
+        @Guide(description: "Optional target format (opml, md, bib, ris, tex, pdf, html, xml, rss) or citation style (APA, MLA, IEEE).")
+        var formatOrStyle: String?
+
+        @Guide(description: "Optional card count for ankiDeck (5-40, default 12).")
+        var count: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.titleOrHint ?? context.originalPrompt
+        let fmt = arguments.formatOrStyle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "html"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "researchMatrix":
+            action = .synthesizeMultiDocumentResearchMatrix
+        case "knowledgeGraphHTML":
+            action = .generateInteractiveKnowledgeGraphHTML
+        case "semanticAtlas":
+            action = .createOrInspectSemanticAtlas(promptTopic: topic)
+        case "decisionMatrix":
+            action = .createOrInspectDecisionMatrix(promptTopic: topic)
+        case "clauseXRay":
+            action = .createOrInspectClauseXRay(promptTopic: topic)
+        case "actionHub":
+            action = .createOrInspectActionHub(promptTopic: topic)
+        case "kanbanBoardHTML":
+            action = .generateInteractiveKanbanHTML
+        case "timelineLab":
+            action = .createOrInspectTimeline(promptTopic: topic)
+        case "writingStyleLab":
+            action = .createOrInspectStyleLab(promptTopic: topic)
+        case "receiptSplitter":
+            action = .createOrInspectReceiptLedger(promptTopic: topic)
+        case "draftShareMessage":
+            action = .draftShareMessage(toneHint: arguments.titleOrHint)
+        case "ankiDeck":
+            action = .generateAnkiFlashcardDeck(
+                deckTitle: arguments.titleOrHint,
+                cardCount: max(5, min(arguments.count ?? 12, 40)),
+                promptTopic: topic
+            )
+        case "mindMapOPML":
+            action = .createOrConvertMindMapOPML(targetFormat: fmt, titleHint: arguments.titleOrHint, promptTopic: topic)
+        case "bibliography":
+            action = .extractOrConvertBibliography(targetFormat: fmt, citationStyle: arguments.formatOrStyle ?? "APA", promptTopic: topic)
+        case "latexPaper":
+            action = .generateOrConvertLaTeX(targetFormat: fmt, titleHint: arguments.titleOrHint, promptTopic: topic)
+        case "rssFeed":
+            action = .buildOrParseRSSFeed(targetFormat: fmt, titleHint: arguments.titleOrHint, authorHint: nil, promptTopic: topic)
+        case "extractCalendarEvent":
+            action = .extractCalendarEventFromContent
+        default:
+            action = .synthesizeMultiDocumentResearchMatrix
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Charts, Apple Calendar/Contact/Wallet Passes & Visual Cards Tool (`templatesAndUtilities`)
+nonisolated struct StudioChartsAndCardsTool: Tool {
+    let name = "chartsAndCards"
+    let description = "Generate charts, Apple passes/events/contacts & visual cards (works with 0 files): Bar Chart PNG (barChart), Pie Chart PNG (pieChart), Line Chart PNG (lineChart), Apple Calendar Event .ics (calendarICS), Apple Contact vCard .vcf (contactVCard), Apple Wallet Pass .pkpass (walletPassPKPass), Quote Card PNG (quoteCardPNG), Visual Business Card PNG (businessCardPNG), Multi-QR Link Card PNG (multiQRLinkCard), Social Carousel PNGs (socialCarouselPNGs), or Mind Map Diagram PNG (mindMapDiagram)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Chart/card/pass operation.", .anyOf([
+            "barChart", "pieChart", "lineChart", "calendarICS", "contactVCard", "walletPassPKPass",
+            "quoteCardPNG", "businessCardPNG", "multiQRLinkCard", "socialCarouselPNGs", "mindMapDiagram"
+        ]))
+        var operation: String
+
+        @Guide(description: "Primary title, full name, quote text, or central topic.")
+        var titleOrName: String?
+
+        @Guide(description: "Optional subtitle, author, organization, location, or Wallet pass style (eventTicket/boardingPass/coupon/generic).")
+        var subtitleOrOrg: String?
+
+        @Guide(description: "Optional labels, slide headlines, branch names, or calendar/contact fields (for calendarICS: [startISO, endISO, notes]; for contactVCard/businessCardPNG: [jobTitle, phone, email, website]).")
+        var labelsOrItems: [String]?
+
+        @Guide(description: "Optional secondary strings (URLs for multiQRLinkCard, or slide bodies for socialCarouselPNGs).")
+        var secondaryItems: [String]?
+
+        @Guide(description: "For barChart/pieChart/lineChart: numeric values matching labelsOrItems.")
+        var values: [Double]?
+
+        @Guide(description: "Optional visual theme (sunset, ocean, midnight, emerald, light) or aspect ratio (1:1, 4:5, 9:16, 16:9).")
+        var themeOrAspect: String?
+
+        @Guide(description: "For barChart: true for horizontal bars.")
+        var horizontal: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let title = arguments.titleOrName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? arguments.titleOrName!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : "Studio"
+        let theme = arguments.themeOrAspect ?? "midnight"
+        let labels = arguments.labelsOrItems ?? []
+        let secondaries = arguments.secondaryItems ?? []
+        let vals = arguments.values ?? []
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "barChart":
+            action = .generateDataChart(title: title, labels: labels.isEmpty ? ["A", "B", "C"] : labels, values: vals.isEmpty ? [10, 20, 30] : vals, horizontal: arguments.horizontal ?? false)
+        case "pieChart":
+            action = .generatePieChart(title: title, labels: labels.isEmpty ? ["A", "B", "C"] : labels, values: vals.isEmpty ? [40, 35, 25] : vals)
+        case "lineChart":
+            action = .generateLineChart(title: title, labels: labels.isEmpty ? ["1", "2", "3"] : labels, values: vals.isEmpty ? [10, 25, 40] : vals)
+        case "calendarICS":
+            let startISO = labels.first ?? ISO8601DateFormatter().string(from: .now)
+            let endISO = labels.count > 1 ? labels[1] : nil
+            let notes = labels.count > 2 ? labels[2] : nil
+            action = .createCalendarICS(title: title, startISO: startISO, endISO: endISO, location: arguments.subtitleOrOrg, notes: notes)
+        case "contactVCard":
+            action = .createContactVCard(
+                fullName: title,
+                organization: arguments.subtitleOrOrg,
+                title: labels.first,
+                phone: labels.count > 1 ? labels[1] : nil,
+                email: labels.count > 2 ? labels[2] : nil,
+                website: labels.count > 3 ? labels[3] : nil,
+                notes: labels.count > 4 ? labels[4] : nil
+            )
+        case "walletPassPKPass":
+            action = .createWalletPassPKPass(styleHint: arguments.subtitleOrOrg, titleHint: arguments.titleOrName, promptContext: context.originalPrompt)
+        case "quoteCardPNG":
+            let aspect = ["1:1", "4:5", "9:16", "16:9"].contains(theme) ? theme : "1:1"
+            action = .createQuoteCardPNG(quote: title, author: arguments.subtitleOrOrg, aspectRatio: aspect, theme: aspect == theme ? "midnight" : theme)
+        case "businessCardPNG":
+            action = .createVisualBusinessCardPNG(
+                fullName: title,
+                title: labels.first,
+                organization: arguments.subtitleOrOrg,
+                phone: labels.count > 1 ? labels[1] : nil,
+                email: labels.count > 2 ? labels[2] : nil,
+                website: labels.count > 3 ? labels[3] : nil,
+                theme: theme
+            )
+        case "multiQRLinkCard":
+            action = .createMultiQRLinkCard(title: title, subtitle: arguments.subtitleOrOrg, labels: labels, urls: secondaries.isEmpty ? labels : secondaries, theme: theme)
+        case "socialCarouselPNGs":
+            action = .createSocialCarouselPNGs(slideHeadlines: labels.isEmpty ? [title] : labels, slideBodies: secondaries, theme: theme)
+        case "mindMapDiagram":
+            action = .createMindMapDiagram(centralTopic: title, branches: labels.isEmpty ? ["Idea 1", "Idea 2"] : labels, theme: theme)
+        default:
+            action = .generateDataChart(title: title, labels: labels.isEmpty ? ["A", "B"] : labels, values: vals.isEmpty ? [10, 20] : vals, horizontal: false)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Printable PDF Templates & Infographics Tool (`templatesAndUtilities`)
+nonisolated struct StudioPDFTemplatesTool: Tool {
+    let name = "pdfTemplates"
+    let description = "Generate polished printable PDF documents & infographics (works with 0 files): 16:9 Presentation Slide Deck PDF (slidesPDF), Invoice PDF (invoicePDF), Checklist PDF (checklistPDF), Study Flashcards PDF (flashcardsPDF), Resume/Profile PDF (resumePDF), Award Certificate PDF (certificatePDF), Timeline Infographic PNG/PDF (timelineInfographic), Comparison Matrix (comparisonMatrix), Lined/Grid/Dot Notes Template PDF (notesTemplatePDF), or Weekly Planner PDF (weeklyPlannerPDF)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "PDF template operation.", .anyOf([
+            "slidesPDF", "invoicePDF", "checklistPDF", "flashcardsPDF", "resumePDF",
+            "certificatePDF", "timelineInfographic", "comparisonMatrix", "notesTemplatePDF", "weeklyPlannerPDF"
+        ]))
+        var operation: String
+
+        @Guide(description: "Primary title, full name, recipient name, or week title.")
+        var title: String?
+
+        @Guide(description: "Optional subtitle, headline, award title, issuer, or currency code (KRW/USD).")
+        var subtitleOrMeta: String?
+
+        @Guide(description: "Primary string list: slide titles, invoice item names, checklist items, flashcard questions, resume section titles, timeline dates, or comparison option names.")
+        var primaryList: [String]?
+
+        @Guide(description: "Secondary string list: slide bullets, flashcard answers, resume section bodies, timeline events, or comparison criteria.")
+        var secondaryList: [String]?
+
+        @Guide(description: "Optional tertiary list: comparison matrix rows or extra metadata ([issuer, client, notes] for invoice; [contactLine, summary] for resume; [description, issuer, date] for certificate).")
+        var extraList: [String]?
+
+        @Guide(description: "For invoicePDF: numeric amounts matching primaryList.")
+        var amounts: [Double]?
+
+        @Guide(description: "Optional theme (midnight, ocean, sunset, emerald, light) or notes style (lined, grid, dot, cornell).")
+        var themeOrStyle: String?
+
+        @Guide(description: "For notesTemplatePDF: page count (1-20, default 4).")
+        var pageCount: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let cleanTitle = arguments.title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? arguments.title!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : "Studio Document"
+        let primary = arguments.primaryList ?? []
+        let secondary = arguments.secondaryList ?? []
+        let extra = arguments.extraList ?? []
+        let theme = arguments.themeOrStyle ?? "midnight"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "slidesPDF":
+            action = .createPresentationSlidesPDF(deckTitle: cleanTitle, subtitle: arguments.subtitleOrMeta, slideTitles: primary.isEmpty ? ["Overview"] : primary, slideBullets: secondary, theme: theme)
+        case "invoicePDF":
+            action = .createInvoicePDF(
+                title: cleanTitle,
+                issuer: extra.first,
+                client: extra.count > 1 ? extra[1] : nil,
+                itemNames: primary.isEmpty ? ["Service"] : primary,
+                itemAmounts: arguments.amounts ?? primary.map { _ in 0.0 },
+                currency: arguments.subtitleOrMeta ?? "USD",
+                notes: extra.count > 2 ? extra[2] : nil
+            )
+        case "checklistPDF":
+            action = .createChecklistPDF(title: cleanTitle, items: primary.isEmpty ? ["Item 1"] : primary, subtitle: arguments.subtitleOrMeta)
+        case "flashcardsPDF":
+            action = .createFlashcardsPDF(title: cleanTitle, questions: primary.isEmpty ? ["Question 1"] : primary, answers: secondary.isEmpty ? ["Answer 1"] : secondary)
+        case "resumePDF":
+            action = .createResumeProfilePDF(
+                fullName: cleanTitle,
+                headline: arguments.subtitleOrMeta,
+                contactLine: extra.first,
+                summary: extra.count > 1 ? extra[1] : nil,
+                sectionTitles: primary.isEmpty ? ["Experience"] : primary,
+                sectionBodies: secondary
+            )
+        case "certificatePDF":
+            action = .createCertificateAwardPDF(
+                recipientName: cleanTitle,
+                awardTitle: arguments.subtitleOrMeta ?? "Certificate of Achievement",
+                descriptionText: extra.first,
+                issuer: extra.count > 1 ? extra[1] : nil,
+                dateText: extra.count > 2 ? extra[2] : nil
+            )
+        case "timelineInfographic":
+            action = .createTimelineInfographic(title: cleanTitle, dates: primary.isEmpty ? ["Phase 1"] : primary, events: secondary.isEmpty ? ["Milestone"] : secondary, theme: theme)
+        case "comparisonMatrix":
+            action = .createComparisonMatrix(title: cleanTitle, optionNames: primary.isEmpty ? ["Option A", "Option B"] : primary, criteria: secondary.isEmpty ? ["Quality"] : secondary, rows: extra, theme: theme)
+        case "notesTemplatePDF":
+            action = .createNotesTemplatePDF(title: arguments.title, style: arguments.themeOrStyle ?? "lined", pageCount: max(1, min(arguments.pageCount ?? 4, 20)))
+        case "weeklyPlannerPDF":
+            action = .createWeeklyPlannerPDF(weekTitle: arguments.title, theme: theme)
+        default:
+            action = .createChecklistPDF(title: cleanTitle, items: primary.isEmpty ? ["Item 1"] : primary, subtitle: arguments.subtitleOrMeta)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+
+#endif

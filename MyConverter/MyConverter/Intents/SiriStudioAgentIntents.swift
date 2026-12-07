@@ -12,14 +12,21 @@ import UIKit
 
 // MARK: - 1. Universal Siri & Shortcuts Studio Agent Intent
 
-/// Exposes MyConverter Studio's full on-device Apple Intelligence (`FoundationModels` Tool-Calling)
+/// Exposes MyConverter Studio's 100% on-device Apple Intelligence (`FoundationModels` OS 27
+/// `DynamicProfile` + 28 native & FFmpeg tools across 19 domains, zero cloud / zero PCC)
 /// autonomous agent directly to Siri, Shortcuts, Spotlight, and Action Button.
 struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run MyConverter Studio Task"
     static let description = IntentDescription(
-        "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device AI autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations).",
+        "Runs any natural-language media, PDF, image, video, audio, 3D, design, developer, or document workflow using MyConverter Studio's 100% on-device OS 27 DynamicProfile AI agent (19 domains, 28 tools: Vision, CoreImage, AVFoundation, VideoToolbox, Accelerate vDSP, Speech, Translation, ShazamKit, TabularData, JavaScriptCore, PDFKit, and sandboxed FFmpeg).",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "ai", "agent", "natural language", "pdf", "summarize", "translate", "ocr", "transcribe", "subtitles", "blur faces", "remove background", "reframe", "collage", "slideshow", "watermark", "qr", "zip", "ffmpeg"]
+        searchKeywords: [
+            "studio", "ai", "agent", "natural language", "pdf", "summarize", "translate", "ocr",
+            "transcribe", "subtitles", "blur faces", "remove background", "reframe", "collage",
+            "slideshow", "watermark", "qr", "zip", "ffmpeg", "audio mastering", "stem separation",
+            "3d", "usdz", "stl", "svg", "lottie", "sql", "json", "yaml", "toml", "diff",
+            "research", "flashcards", "anki", "invoice", "resume", "charts", "shazam", "raw"
+        ]
     )
     static let openAppWhenRun: Bool = false
 
