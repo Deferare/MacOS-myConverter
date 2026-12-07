@@ -75,7 +75,7 @@ struct StudioInteractiveProgressOrb: View {
                     .allowsHitTesting(false)
             }
 
-            // Frosted Liquid Glass core sphere with curved top specular crescent
+            // Frosted Liquid Glass core sphere with curved top specular crescent & inner refraction rim
             Circle()
                 .fill(primaryTint.opacity(colorScheme == .dark ? 0.18 : 0.10))
                 .frame(width: 34, height: 34)
@@ -91,6 +91,21 @@ struct StudioInteractiveProgressOrb: View {
                         )
                         .frame(width: 22, height: 11)
                         .padding(.top, 2.5)
+                        .allowsHitTesting(false)
+                }
+                .overlay {
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.36 : 0.72),
+                                    Color.white.opacity(0.05)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
                         .allowsHitTesting(false)
                 }
 

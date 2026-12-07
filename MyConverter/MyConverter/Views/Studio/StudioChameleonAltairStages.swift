@@ -70,6 +70,7 @@ struct StudioAltairLiquidProgressRail: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isHovered = false
+    @State private var isPressed = false
     @State private var hoveredMilestoneIndex: Int? = nil
     @State private var shimmerPhase: CGFloat = -0.35
     @State private var railWidth: CGFloat = 0
@@ -90,12 +91,12 @@ struct StudioAltairLiquidProgressRail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Refractive Liquid Glass capillary rail (fixed vertical footprint so hover never shifts layout)
+            // Refractive Liquid Glass capillary rail (fixed vertical footprint so hover/press never shifts layout)
             GeometryReader { geo in
                 let width = max(geo.size.width, 1)
                 let fillWidth = max(14, width * clampedProgress)
-                let isInteracting = isHovered
-                let railHeight: CGFloat = isHovered ? 9.5 : 8.5
+                let isInteracting = isHovered || isPressed
+                let railHeight: CGFloat = isPressed ? 7.5 : (isHovered ? 9.5 : 8.5)
 
                 ZStack(alignment: .leading) {
                     // Base frosted capillary track
@@ -110,7 +111,7 @@ struct StudioAltairLiquidProgressRail: View {
                                 )
                         }
 
-                    // Liquid gradient fill with top specular sheen & living caustic shimmer
+                    // Liquid gradient fill with top specular sheen, living caustic shimmer & subtle inner meniscus
                     Capsule()
                         .fill(
                             LinearGradient(
@@ -153,9 +154,24 @@ struct StudioAltairLiquidProgressRail: View {
                                 .frame(height: railHeight * 0.48)
                                 .padding(.horizontal, 2)
                         }
+                        .overlay(alignment: .trailing) {
+                            if !isCompleted {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [.clear, Color.white.opacity(colorScheme == .dark ? 0.50 : 0.72)],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(width: min(14, fillWidth * 0.45), height: railHeight)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 8 : 5, y: 1)
 
                 }
+                .scaleEffect(x: 1.0, y: (!reduceMotion && isPressed) ? 0.90 : 1.0, anchor: .center)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
                     if abs(newWidth - railWidth) > 1 { railWidth = newWidth }
                 }
@@ -189,6 +205,21 @@ struct StudioAltairLiquidProgressRail: View {
                     }
                 }
                 #endif
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in
+                            if !isPressed {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.65)) {
+                                    isPressed = true
+                                }
+                            }
+                        }
+                        .onEnded { _ in
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.62)) {
+                                isPressed = false
+                            }
+                        }
+                )
                 .onTapGesture {
                     onTapRail?()
                 }
@@ -225,24 +256,34 @@ struct StudioAltairLiquidProgressRail: View {
                     shimmerPhase = 1.35
                 }
             }
+            .onChange(of: isCompleted) { _, done in
+                if done {
+                    shimmerPhase = -0.35
+                }
+            }
 
-            // Restrained live Codex OS 27 reasoning / tool-calling whisper pill
+            // Restrained live Codex OS 27 reasoning / tool-calling whisper pill (tappable to expand details)
             if let whisper = reasoningWhisper?.trimmingCharacters(in: .whitespacesAndNewlines),
                !whisper.isEmpty,
                !isCompleted {
-                HStack(spacing: 6) {
-                    Image(systemName: "apple.intelligence")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(activeTint)
-                    Text(whisper)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
+                Button {
+                    onTapRail?()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "apple.intelligence")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(activeTint)
+                        Text(whisper)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .contentTransition(.opacity)
+                    }
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.14 : 0.08)).interactive(), in: Capsule())
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.14 : 0.08)), in: Capsule())
+                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
                 .transition(.opacity.combined(with: .move(edge: .top)))
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: whisper)
             }

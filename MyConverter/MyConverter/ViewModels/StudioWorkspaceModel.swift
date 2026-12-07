@@ -330,6 +330,7 @@ final class StudioWorkspaceModel {
         let hasPDF = hasPDFs
         let hasZIP = hasZIPs
         let hasTxt = hasTextDocuments
+        let attachedExts = Array(Set(attachedURLs.map { $0.pathExtension.uppercased() }.filter { !$0.isEmpty })).sorted()
         let richMeta = attachedFileSignals.richContextSummary
         let recentSnapshot = recentExecutedPrompts
         let latestContext: String? = latestResult.map { res in
@@ -352,6 +353,7 @@ final class StudioWorkspaceModel {
                 hasPDFs: hasPDF,
                 hasZIPs: hasZIP,
                 hasTextDocuments: hasTxt,
+                attachedExtensions: attachedExts,
                 richFileContext: richMeta.isEmpty ? nil : richMeta,
                 latestResultContext: latestContext,
                 typingFlowHint: nil,
@@ -541,6 +543,9 @@ final class StudioWorkspaceModel {
         errorMessage = nil
         latestResult = nil
         latestOutputFiles.removeAll()
+        aiLiveTypingCache.removeAll()
+        aiLiveTypingSuggestions.removeAll()
+        liveTypingQueryKey = ""
         suggestionRotationSeed &+= 1
         showsSuggestions = !hasExecutedInSession
         SmartPresetAssistant.prewarmIfAvailable()
@@ -562,6 +567,9 @@ final class StudioWorkspaceModel {
         }
         latestResult = nil
         latestOutputFiles.removeAll()
+        aiLiveTypingCache.removeAll()
+        aiLiveTypingSuggestions.removeAll()
+        liveTypingQueryKey = ""
         errorMessage = nil
         suggestionRotationSeed &+= 1
         showsSuggestions = !hasExecutedInSession

@@ -5474,7 +5474,21 @@ private struct StudioSingleOutputHeroCard: View {
     }
 
     private var fileIdentityLine: some View {
-        HStack(spacing: 8) {
+        let metaParts: [String] = {
+            var parts: [String] = []
+            if let dims = metadata?.dimensionsText, !dims.isEmpty {
+                parts.append(dims)
+            }
+            if category == .video, let dur = metadata?.durationText, !dur.isEmpty {
+                parts.append(dur)
+            }
+            if let sizeText = compactSizeSummary {
+                parts.append(sizeText)
+            }
+            return parts
+        }()
+
+        return HStack(spacing: 8) {
             Text(file.filename)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.primary)
@@ -5485,28 +5499,20 @@ private struct StudioSingleOutputHeroCard: View {
             Spacer(minLength: 6)
 
             HStack(spacing: 6) {
-                if let dims = metadata?.dimensionsText, !dims.isEmpty {
-                    Text(dims)
+                if !metaParts.isEmpty {
+                    Text(metaParts.joined(separator: " · "))
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
-                }
-                if category == .video, let dur = metadata?.durationText, !dur.isEmpty {
-                    Text("· \(dur)")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                if let sizeText = compactSizeSummary {
-                    Text(sizeText)
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 if let saved = sizeSavingsPercent, saved > 0 {
-                    Text("↓ \(saved)%")
-                        .font(.caption2.weight(.semibold).monospacedDigit())
+                    Text("−\(saved)%")
+                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.green)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.green.opacity(colorScheme == .dark ? 0.20 : 0.13), in: Capsule())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .glassEffect(.regular.tint(Color.green.opacity(colorScheme == .dark ? 0.22 : 0.13)), in: Capsule())
+                        .contentTransition(.numericText())
                 }
             }
         }
@@ -10550,8 +10556,22 @@ private struct StudioQuickFollowUpPill: View {
                     : .regular.interactive(),
                 in: Capsule()
             )
+            .overlay {
+                if isHovered {
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [accentTint.opacity(0.55), Color.white.opacity(colorScheme == .dark ? 0.22 : 0.55)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.85
+                        )
+                        .allowsHitTesting(false)
+                }
+            }
         }
-        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.94))
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.93))
         #if os(macOS)
         .onHover { hovering in
             withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.68)) {

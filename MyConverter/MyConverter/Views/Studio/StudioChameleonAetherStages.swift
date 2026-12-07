@@ -97,22 +97,25 @@ struct StudioInteractivePhaseRibbon: View {
                                         .transition(.opacity.combined(with: .scale(scale: 0.90)))
                                 }
                             }
-                            .padding(.horizontal, showLabel ? 9 : 6)
-                            .frame(height: 22)
+                            .padding(.horizontal, showLabel ? 9.5 : 6.5)
+                            .frame(height: 23)
+                            .glassEffect(
+                                .regular
+                                    .tint(
+                                        (isCurrent || isInspected)
+                                            ? primaryTint.opacity(colorScheme == .dark ? 0.24 : 0.14)
+                                            : (isDone
+                                                ? Color.green.opacity(colorScheme == .dark ? 0.16 : 0.09)
+                                                : Color.clear)
+                                    )
+                                    .interactive(),
+                                in: Capsule()
+                            )
                             .background {
                                 if isCurrent {
                                     Capsule(style: .continuous)
-                                        .fill(primaryTint.opacity(colorScheme == .dark ? 0.22 : 0.13))
+                                        .fill(primaryTint.opacity(colorScheme == .dark ? 0.14 : 0.08))
                                         .matchedGeometryEffect(id: "studioAetherPhaseFill", in: phaseBeaconNamespace)
-                                } else if isInspected {
-                                    Capsule(style: .continuous)
-                                        .fill(primaryTint.opacity(colorScheme == .dark ? 0.16 : 0.10))
-                                } else if isDone {
-                                    Capsule(style: .continuous)
-                                        .fill(Color.green.opacity(colorScheme == .dark ? 0.14 : 0.09))
-                                } else {
-                                    Capsule(style: .continuous)
-                                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.035))
                                 }
                             }
                             .overlay {
@@ -120,7 +123,7 @@ struct StudioInteractivePhaseRibbon: View {
                                     Capsule(style: .continuous)
                                         .strokeBorder(
                                             LinearGradient(
-                                                colors: [primaryTint.opacity(0.60), secondaryTint.opacity(0.38)],
+                                                colors: [primaryTint.opacity(0.62), secondaryTint.opacity(0.38)],
                                                 startPoint: .leading,
                                                 endPoint: .trailing
                                             ),

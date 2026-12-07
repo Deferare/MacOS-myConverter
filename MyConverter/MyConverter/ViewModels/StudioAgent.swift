@@ -571,6 +571,13 @@ actor StudioAgentContext {
                 return "FFmpeg attempt \(customFFmpegFailureCount)/2 failed: \(reason). Adjust videoFilter/audioFilter/filterComplex, codec (use h264_videotoolbox/hevc_videotoolbox/prores_videotoolbox/aac/libmp3lame), pixelFormat, or outputExtension and retry `transcodeMedia`, or activate a native Apple media toolkit."
             }
             throw error
+        } catch let error as StudioAdvancedEngineError {
+            if customFFmpegFailureCount < 2 {
+                customFFmpegFailureCount += 1
+                let reason = String(error.localizedDescription.prefix(220))
+                return "Media transcode attempt \(customFFmpegFailureCount)/2 failed: \(reason). Call `inspectOrCompareMedia(operation: \"inspectStreams\")` to verify streams, adjust parameters, or activate a native Apple media toolkit."
+            }
+            throw error
         }
     }
 
@@ -1866,14 +1873,21 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
         }
 
-        // 5. Fill remaining slots up to maxTier2Tools with live-aware secondary core tools
-        let secondaryCoreOrder = ["manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
+        // 5. Guarantee manageWorkspaceFiles stays mounted in multi-file / previous-output workflows
+        // even when a 2-tool domain + activateMediaToolkit + transcodeMedia fills base slots.
+        let needsWorkspaceSelector = effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" })
+        if needsWorkspaceSelector && !seen.contains("manageWorkspaceFiles") {
+            let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
+                ?? StudioWorkspaceFilesTool(context: context)
+            add(selector)
+        }
+
+        // 6. Fill remaining slots up to maxTier2Tools with live-aware secondary core tools
+        let secondaryCoreOrder = ["inspectOrCompareMedia", "askUserClarification"]
         for preferredName in secondaryCoreOrder {
             guard combined.count < maxTier2Tools else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
                 add(coreTool)
-            } else if preferredName == "manageWorkspaceFiles", effectiveFileCount >= 2 {
-                add(StudioWorkspaceFilesTool(context: context))
             } else if preferredName == "inspectOrCompareMedia", effectiveFileCount > 0 {
                 add(StudioMediaInspectTool(context: context))
             }
@@ -4044,11 +4058,13 @@ extension StudioAgentRunner {
         - Suggest ONLY real capabilities listed below (automatically synced with Studio's registered tools):
         \(caps)\(avoidBlock)
         """
+        let attachedExts = Array(Set(filenames.map { URL(filePath: $0).pathExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
+        let formatsLine = attachedExts.isEmpty ? "" : "\nAttached formats: \(attachedExts)"
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let prompt = """
         \(nativeDirective)
         Attached file count: \(filenames.count)
-        Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), zips=\(effectiveHasZIPs), textDocs=\(hasTextDocuments)\(metadataBlock)
+        Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), zips=\(effectiveHasZIPs), textDocs=\(hasTextDocuments)\(formatsLine)\(metadataBlock)
         """
 
         let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
@@ -4105,6 +4121,7 @@ extension StudioAgentRunner {
         hasPDFs: Bool,
         hasZIPs: Bool = false,
         hasTextDocuments: Bool,
+        attachedExtensions: [String] = [],
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
         typingFlowHint: String? = nil,
@@ -4144,14 +4161,17 @@ extension StudioAgentRunner {
         Rules:
         - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), matching the user's natural typing language.
         - Keep each to one natural sentence (under 50 chars for CJK/Korean, under 11 words for European languages), with NO icons, bullets, numbering, or quotes.
-        - NEVER include raw filenames. Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
+        - NEVER include raw filenames or suggest converting a single file to the exact same format it already has.
+        - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
         \(caps)\(avoidBlock)
         """
+        let cleanExts = Array(Set(attachedExtensions.map { $0.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
+        let formatsLine = cleanExts.isEmpty ? "" : "\nAttached formats: \(cleanExts)"
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let query = """
         \(nativeDirective)
         Partial input: "\(effectiveInput)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(resultBlock)\(flowBlock)\(metadataBlock)
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(formatsLine)\(resultBlock)\(flowBlock)\(metadataBlock)
         """
         let lowerInput = trimmed.lowercased()
         let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
@@ -4284,6 +4304,7 @@ extension StudioAgentRunner {
         hasPDFs: Bool,
         hasZIPs: Bool = false,
         hasTextDocuments: Bool,
+        attachedExtensions: [String] = [],
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
         typingFlowHint: String? = nil,

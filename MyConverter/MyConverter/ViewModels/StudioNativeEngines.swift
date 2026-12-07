@@ -12490,8 +12490,8 @@ nonisolated extension StudioAdvancedEngines {
     private static let allowedCustomExtensions: Set<String> = [
         "mp4", "mov", "mkv", "webm", "gif", "m4v", "ts",
         "avi", "flv", "wmv", "mxf", "3gp", "apng",
-        "mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3",
-        "png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "bmp",
+        "mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3",
+        "png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp",
         "srt", "vtt", "ass"
     ]
 
@@ -12668,7 +12668,11 @@ nonisolated extension StudioAdvancedEngines {
                 "Unsupported output extension '.\(cleanExt)'. Use a supported video, audio, image, or subtitle extension."
             )
         }
-        let targetExt = cleanExt
+        let targetExt: String = switch cleanExt {
+        case "tif": "tiff"
+        case "aif": "aiff"
+        default: cleanExt
+        }
 
         if let vf = request.videoFilter, isUnsafeFilterGraph(vf) {
             throw ConversionError.ffmpegFailed(-1, "Unsupported or unsafe video filter expression.")
@@ -13499,6 +13503,38 @@ nonisolated extension StudioAdvancedEngines {
                     throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize \(targetExt.uppercased()) output.")
                 }
 
+                // Honor targetSizeMB natively on ImageIO HEIC/AVIF exports with up to 3 fast quality step-downs.
+                if let targetMB = request.targetSizeMB, targetMB >= 0.05, targetMB <= 500 {
+                    let targetBytes = Int64((targetMB * 1_048_576.0).rounded())
+                    let currentSize = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+                    if currentSize > targetBytes {
+                        let stepQualities: [CGFloat] = [0.72, 0.50, 0.32].filter { $0 < compressionQuality }
+                        for qStep in stepQualities {
+                            var steppedOptions = destOptions
+                            steppedOptions[kCGImageDestinationLossyCompressionQuality] = qStep
+                            let tmpStepURL = outputDir.appending(
+                                path: "\(stem)_qstep_\(UUID().uuidString.prefix(5)).\(targetExt)",
+                                directoryHint: .notDirectory
+                            )
+                            if let stepDest = CGImageDestinationCreateWithURL(tmpStepURL as CFURL, destTypeID, 1, nil) {
+                                CGImageDestinationAddImage(stepDest, cgImage, steppedOptions as CFDictionary)
+                                if CGImageDestinationFinalize(stepDest) {
+                                    let stepSize = (try? tmpStepURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? Int64.max
+                                    if stepSize < currentSize {
+                                        try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                                        try? FileManager.default.moveItem(at: tmpStepURL, to: destURL)
+                                        if stepSize <= targetBytes { break }
+                                    } else {
+                                        try? OutputPathUtilities.removeFileIfExists(at: tmpStepURL)
+                                    }
+                                } else {
+                                    try? OutputPathUtilities.removeFileIfExists(at: tmpStepURL)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 heicOutputs.append(makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)"))
                 onSubProgress?(min(1.0, Double(fileIdx + 1) / totalCount))
             }
@@ -13645,11 +13681,12 @@ nonisolated extension StudioAdvancedEngines {
         return outputs
     }
 
-    /// Rewrites a failing VideoToolbox hardware-encoder command into an equivalent CPU software
-    /// fallback (`libx264` / `libx265` / `prores_ks`) so unusual resolutions, pixel formats,
-    /// or hardware session limits never abort a natural-language transcode.
+    /// Rewrites a failing VideoToolbox or AudioToolbox hardware-encoder command into an equivalent
+    /// CPU software fallback (`libx264` / `libx265` / `prores_ks` / `aac` / `alac`) with compatible
+    /// pixel formats and profiles so hardware session limits or exotic formats never abort a transcode.
     private static func buildSoftwareVideoToolboxFallbackArgs(from args: [String]) -> [String]? {
-        var matchedCodec: String?
+        var matchedVideoCodec: String?
+        var matchedAnyHardwareCodec = false
         var out: [String] = []
         var i = 0
         while i < args.count {
@@ -13658,17 +13695,20 @@ nonisolated extension StudioAdvancedEngines {
                 let codec = args[i + 1]
                 switch codec {
                 case "h264_videotoolbox":
-                    matchedCodec = codec
+                    matchedVideoCodec = codec
+                    matchedAnyHardwareCodec = true
                     out += [token, "libx264", "-preset", "veryfast"]
                     i += 2
                     continue
                 case "hevc_videotoolbox":
-                    matchedCodec = codec
+                    matchedVideoCodec = codec
+                    matchedAnyHardwareCodec = true
                     out += [token, "libx265", "-preset", "fast"]
                     i += 2
                     continue
                 case "prores_videotoolbox":
-                    matchedCodec = codec
+                    matchedVideoCodec = codec
+                    matchedAnyHardwareCodec = true
                     out += [token, "prores_ks"]
                     i += 2
                     continue
@@ -13676,13 +13716,51 @@ nonisolated extension StudioAdvancedEngines {
                     break
                 }
             }
+            if (token == "-c:a" || token == "-c:a:0"), i + 1 < args.count {
+                let acodec = args[i + 1]
+                if acodec == "aac_at" {
+                    matchedAnyHardwareCodec = true
+                    out += [token, "aac"]
+                    i += 2
+                    continue
+                } else if acodec == "alac_at" {
+                    matchedAnyHardwareCodec = true
+                    out += [token, "alac"]
+                    i += 2
+                    continue
+                }
+            }
             if token == "-alpha_quality", i + 1 < args.count {
                 i += 2
                 continue
             }
+            if token == "-profile:v", i + 1 < args.count,
+               matchedVideoCodec == "h264_videotoolbox",
+               args[i + 1].lowercased() == "main10" {
+                i += 2
+                continue
+            }
+            if token == "-pix_fmt", i + 1 < args.count, let vc = matchedVideoCodec {
+                let pix = args[i + 1].lowercased()
+                if (vc == "h264_videotoolbox" || vc == "hevc_videotoolbox") && pix == "bgra" {
+                    out += ["-pix_fmt", "yuv420p"]
+                    i += 2
+                    continue
+                }
+                if (vc == "h264_videotoolbox" || vc == "hevc_videotoolbox") && pix == "p010le" {
+                    out += ["-pix_fmt", "yuv420p10le"]
+                    i += 2
+                    continue
+                }
+                if vc == "prores_videotoolbox" && pix == "bgra" {
+                    out += ["-pix_fmt", "yuva444p10le"]
+                    i += 2
+                    continue
+                }
+            }
             if token == "-q:v", i + 1 < args.count,
                let q = Int(args[i + 1]),
-               matchedCodec == "h264_videotoolbox" || matchedCodec == "hevc_videotoolbox" {
+               matchedVideoCodec == "h264_videotoolbox" || matchedVideoCodec == "hevc_videotoolbox" {
                 let crf = max(14, min(36, Int((36.0 - (Double(min(max(q, 1), 100)) / 100.0) * 20.0).rounded())))
                 out += ["-crf", "\(crf)"]
                 i += 2
@@ -13691,7 +13769,7 @@ nonisolated extension StudioAdvancedEngines {
             out.append(token)
             i += 1
         }
-        return matchedCodec != nil ? out : nil
+        return matchedAnyHardwareCodec ? out : nil
     }
 
     private static func probeMediaDurationSeconds(for url: URL) async -> Double? {
