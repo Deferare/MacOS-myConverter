@@ -185083,6 +185083,9 @@
     "vision" : {
 
     },
+    "Vision · Inspecting %@" : {
+
+    },
     "Vision 3D Lift" : {
       "localizations" : {
         "en" : {
@@ -185100,6 +185103,7 @@
       }
     },
     "Vision 27 · Inspecting %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

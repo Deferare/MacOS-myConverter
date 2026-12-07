@@ -12406,6 +12406,7 @@ nonisolated struct StudioCustomFFmpegRequest: Sendable {
     let subtitleDelaySeconds: Double?
     let pixelFormat: String?
     let toneMapHDRToSDR: Bool
+    let preserveHDR10Bit: Bool
     let stripMetadata: Bool
     let metadataTitle: String?
     let metadataTags: String?
@@ -12437,6 +12438,7 @@ nonisolated struct StudioCustomFFmpegRequest: Sendable {
         subtitleDelaySeconds: Double? = nil,
         pixelFormat: String? = nil,
         toneMapHDRToSDR: Bool = false,
+        preserveHDR10Bit: Bool = false,
         stripMetadata: Bool = false,
         metadataTitle: String? = nil,
         metadataTags: String? = nil,
@@ -12467,6 +12469,7 @@ nonisolated struct StudioCustomFFmpegRequest: Sendable {
         self.subtitleDelaySeconds = subtitleDelaySeconds
         self.pixelFormat = pixelFormat
         self.toneMapHDRToSDR = toneMapHDRToSDR
+        self.preserveHDR10Bit = preserveHDR10Bit
         self.stripMetadata = stripMetadata
         self.metadataTitle = metadataTitle
         self.metadataTags = metadataTags
@@ -12777,6 +12780,7 @@ nonisolated extension StudioAdvancedEngines {
                 return trimmedVF
             }()
 
+            let wantsPreserveHDR10 = request.preserveHDR10Bit && !request.toneMapHDRToSDR
             let needsVideoReencode = useFilterComplex
                 || !combinedVF.isEmpty
                 || request.frameRate != nil
@@ -12785,6 +12789,7 @@ nonisolated extension StudioAdvancedEngines {
                 || request.pixelFormat != nil
                 || request.videoProfile != nil
                 || request.toneMapHDRToSDR
+                || wantsPreserveHDR10
             let needsAudioReencode = useFilterComplex
                 || !trimmedAF.isEmpty
                 || request.audioBitrateKbps != nil
@@ -12813,7 +12818,10 @@ nonisolated extension StudioAdvancedEngines {
                 if let fps = request.frameRate, fps >= 1, fps <= 120 {
                     args += ["-r", String(format: "%.3g", fps)]
                 }
-                let resolvedVC = sanitizeVideoCodec(request.videoCodec, targetExt: targetExt)
+                let rawResolvedVC = sanitizeVideoCodec(request.videoCodec, targetExt: targetExt)
+                let resolvedVC: String? = (rawResolvedVC == nil && wantsPreserveHDR10)
+                    ? "hevc_videotoolbox"
+                    : rawResolvedVC
                 if autoCoverArtVideo {
                     if let resolvedVC, !(resolvedVC == "copy" && needsVideoReencode) {
                         args += ["-c:v:0", resolvedVC]
@@ -12831,6 +12839,12 @@ nonisolated extension StudioAdvancedEngines {
 
                 if let profileArg = sanitizeVideoProfile(request.videoProfile, videoCodec: resolvedVC) {
                     args += ["-profile:v", profileArg]
+                } else if wantsPreserveHDR10 && resolvedVC == "hevc_videotoolbox" {
+                    args += ["-profile:v", "main10"]
+                }
+
+                if resolvedVC == "hevc_videotoolbox" && ["mp4", "mov", "m4v"].contains(targetExt) {
+                    args += ["-tag:v", "hvc1"]
                 }
 
                 if let q = request.quality, q >= 1, q <= 100 {
@@ -12852,6 +12866,8 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-pix_fmt", pixFmt]
                 } else if request.toneMapHDRToSDR {
                     args += ["-pix_fmt", "yuv420p"]
+                } else if wantsPreserveHDR10 {
+                    args += ["-pix_fmt", "p010le", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc"]
                 }
             }
 
