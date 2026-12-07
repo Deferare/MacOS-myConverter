@@ -307,6 +307,7 @@ struct StudioWorkspaceView: View {
         #endif
         .task(id: tabActivationToken) {
             StudioAgentRunner.prewarmSession()
+            model.ensureInitialSuggestionsIfNeeded()
         }
         .userActivity(
             StudioSpotlightFileIndexer.onscreenActivityType,

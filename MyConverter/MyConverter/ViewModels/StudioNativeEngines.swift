@@ -12991,7 +12991,9 @@ nonisolated extension StudioAdvancedEngines {
                         return nil
                     }
                 }()
-                let resolvedVC: String? = rawResolvedVC ?? defaultHardwareVC
+                let resolvedVC: String? = (rawResolvedVC == "copy" && needsVideoReencode)
+                    ? defaultHardwareVC
+                    : (rawResolvedVC ?? defaultHardwareVC)
                 if autoCoverArtVideo {
                     if let resolvedVC, !(resolvedVC == "copy" && needsVideoReencode) {
                         args += ["-c:v:0", resolvedVC]
@@ -13116,11 +13118,16 @@ nonisolated extension StudioAdvancedEngines {
                             return acLower.contains("aac") || acLower.contains("mp3") || acLower.contains("alac") || acLower.contains("ac3") || acLower.contains("eac3") || acLower.contains("pcm")
                         }
                         return ["mov", "mp4", "m4v"].contains(cleanSourceExt)
-                    case "mp4", "m4v", "ts":
+                    case "mp4", "m4v":
                         if let acLower, !acLower.isEmpty {
                             return acLower.contains("aac") || acLower.contains("mp3") || acLower.contains("alac") || acLower.contains("ac3") || acLower.contains("eac3")
                         }
                         return ["mp4", "m4v"].contains(cleanSourceExt)
+                    case "ts":
+                        if let acLower, !acLower.isEmpty {
+                            return acLower.contains("aac") || acLower.contains("mp3") || acLower.contains("ac3") || acLower.contains("eac3")
+                        }
+                        return cleanSourceExt == "ts"
                     case "webm":
                         if let acLower, !acLower.isEmpty {
                             return acLower.contains("opus") || acLower.contains("vorbis")
@@ -13364,8 +13371,11 @@ nonisolated extension StudioAdvancedEngines {
             return [makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)")]
         }
 
-        // Native Apple ImageIO fast-path for HEIC / HEIF / AVIF static image outputs
-        // (supports direct image conversion with EXIF orientation baking and optional FFmpeg -vf filter chaining)
+        // Native Apple ImageIO fast-path for static image outputs (HEIC/HEIF/AVIF always, plus
+        // JPEG/PNG/TIFF/BMP when converting image inputs directly without FFmpeg -vf filters,
+        // giving accurate Camera RAW & 10-bit Display P3 HEIC decoding + EXIF orientation baking).
+        let trimmedVFForImageIO = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let allInputsAreImages = !targetFiles.isEmpty && targetFiles.allSatisfy { StudioWorkspaceModel.isImageFile($0) }
         let imageIODestinationType: CFString? = {
             if targetExt == "heic" || targetExt == "heif" {
                 return UTType.heic.identifier as CFString
@@ -13375,10 +13385,19 @@ nonisolated extension StudioAdvancedEngines {
                supported.contains("public.avif") {
                 return "public.avif" as CFString
             }
+            if allInputsAreImages && trimmedVFForImageIO.isEmpty && !request.toneMapHDRToSDR && request.videoCodec == nil {
+                switch targetExt {
+                case "jpg", "jpeg": return UTType.jpeg.identifier as CFString
+                case "png": return UTType.png.identifier as CFString
+                case "tiff": return UTType.tiff.identifier as CFString
+                case "bmp": return UTType.bmp.identifier as CFString
+                default: return nil
+                }
+            }
             return nil
         }()
         if !useMultiInputMode, let destTypeID = imageIODestinationType {
-            let trimmedVF = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let trimmedVF = trimmedVFForImageIO
             let compressionQuality = CGFloat(max(0.1, min(1.0, Double(request.quality ?? 85) / 100.0)))
             var heicOutputs: [StudioOutputFile] = []
             let totalCount = Double(max(1, targetFiles.count))
@@ -13516,12 +13535,13 @@ nonisolated extension StudioAdvancedEngines {
                     throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize \(targetExt.uppercased()) output.")
                 }
 
-                // Honor targetSizeMB natively on ImageIO HEIC/AVIF exports with up to 4 fast quality step-downs.
-                if let targetMB = request.targetSizeMB, targetMB >= 0.05, targetMB <= 500 {
+                // Honor targetSizeMB natively on lossy ImageIO exports (HEIC/AVIF/JPEG) with fast quality step-downs.
+                let isLossyImageIOTarget = ["heic", "heif", "avif", "jpg", "jpeg"].contains(targetExt)
+                if isLossyImageIOTarget, let targetMB = request.targetSizeMB, targetMB >= 0.05, targetMB <= 500 {
                     let targetBytes = Int64((targetMB * 1_048_576.0).rounded())
                     var currentSize = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
                     if currentSize > targetBytes {
-                        let stepQualities: [CGFloat] = [0.72, 0.52, 0.34, 0.20].filter { $0 < compressionQuality }
+                        let stepQualities: [CGFloat] = [0.72, 0.52, 0.34, 0.20, 0.12].filter { $0 < compressionQuality }
                         for qStep in stepQualities {
                             var steppedOptions = usedOptions
                             steppedOptions[kCGImageDestinationLossyCompressionQuality] = qStep
@@ -14309,6 +14329,8 @@ nonisolated extension StudioAdvancedEngines {
 
         // Enforce container-codec compatibility so FFmpeg never aborts on mismatched container/codec pairs
         switch targetExt {
+        case "mp4", "m4v", "ts", "3gp":
+            return mapped == "prores_videotoolbox" ? "hevc_videotoolbox" : mapped
         case "webm":
             return ["libvpx-vp9", "libvpx", "libsvtav1", "copy"].contains(mapped) ? mapped : "libvpx-vp9"
         case "gif":
@@ -14374,6 +14396,8 @@ nonisolated extension StudioAdvancedEngines {
             return ["libvorbis", "libopus", "copy"].contains(mapped) ? mapped : "libvorbis"
         case "m4a", "m4r":
             return ["aac", "aac_at", "alac", "alac_at", "copy"].contains(mapped) ? mapped : "aac"
+        case "ts":
+            return ["aac", "aac_at", "libmp3lame", "ac3", "eac3", "copy"].contains(mapped) ? mapped : "aac"
         default:
             return mapped
         }

@@ -554,6 +554,11 @@ final class StudioWorkspaceModel {
         syncSpotlightStudioFiles()
     }
 
+    func ensureInitialSuggestionsIfNeeded() {
+        guard !isRunning, aiInitialSuggestions.isEmpty, initialSuggestionTask == nil else { return }
+        refreshFileSignalsAndSuggestions()
+    }
+
     func removeFile(_ url: URL) {
         let path = url.standardizedFileURL.path(percentEncoded: false)
         attachedURLs.removeAll { $0.standardizedFileURL.path(percentEncoded: false) == path }
@@ -573,9 +578,7 @@ final class StudioWorkspaceModel {
         errorMessage = nil
         suggestionRotationSeed &+= 1
         showsSuggestions = !hasExecutedInSession
-        if !attachedURLs.isEmpty {
-            refreshFileSignalsAndSuggestions()
-        }
+        refreshFileSignalsAndSuggestions()
         syncSpotlightStudioFiles()
     }
 
@@ -611,6 +614,7 @@ final class StudioWorkspaceModel {
         resetExecutionProgressState()
         hasExecutedInSession = false
         showsSuggestions = true
+        refreshFileSignalsAndSuggestions()
         syncSpotlightStudioFiles()
         Self.pruneStaleStudioTempFiles()
     }
@@ -6113,7 +6117,7 @@ final class StudioWorkspaceModel {
             return true
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
-        return ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp"].contains(ext)
+        return ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"].contains(ext)
     }
 
     nonisolated static func isVideoFile(_ file: IntentFile) -> Bool {
@@ -6124,7 +6128,7 @@ final class StudioWorkspaceModel {
             return true
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
-        return ["mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "m2ts", "flv", "wmv"].contains(ext)
+        return ["mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "m2ts", "flv", "wmv", "mxf", "3gp", "mpg", "mpeg", "ogv"].contains(ext)
     }
 
     nonisolated static func isPureAudioURL(_ url: URL) -> Bool {
@@ -6142,7 +6146,7 @@ final class StudioWorkspaceModel {
             return true
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
-        return ["mp3", "m4a", "wav", "flac", "aac", "ogg", "opus", "aiff", "caf"].contains(ext)
+        return ["mp3", "m4a", "m4r", "wav", "flac", "aac", "ogg", "opus", "aiff", "aif", "caf", "ac3", "mid", "midi", "wma"].contains(ext)
     }
 
     nonisolated static func isPDFFile(_ file: IntentFile) -> Bool {
@@ -6156,10 +6160,12 @@ final class StudioWorkspaceModel {
     }
 
     private nonisolated static let supportedTextExtensions: Set<String> = [
-        "txt", "md", "markdown", "srt", "vtt", "json", "csv", "tsv", "xml", "log",
+        "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "json", "csv", "tsv", "xml", "log",
         "yaml", "yml", "html", "htm", "css", "js", "jsx", "ts", "tsx", "swift", "py", "sh", "sql", "ini", "toml",
         "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml", "lrc",
-        "diff", "patch", "plist", "xcstrings", "mmd", "mermaid"
+        "diff", "patch", "plist", "xcstrings", "mmd", "mermaid",
+        "docx", "xlsx", "pptx", "epub", "rtf", "sqlite", "sqlite3", "db",
+        "cube", "ahap", "ics", "vcf", "tex", "bib", "opml", "har", "eml", "ipynb"
     ]
 
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {

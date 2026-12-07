@@ -289,8 +289,8 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, split/extract/rotate/remove pages, add page numbers, add watermark, or encrypt/decrypt with password."
+            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
+            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
@@ -298,8 +298,8 @@ enum StudioCapabilityRegistry {
             domain: .documentAndText,
             supportedKinds: [.text, .pdf, .image, .video, .audio],
             minFileCount: 0,
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
-            suggestionCapabilityLine: "Documents, Office & Data: read/search text, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
+            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
+            suggestionCapabilityLine: "Documents, Office & Data: read/search text, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
         ),
         StudioToolDescriptor(
             id: "domain-speech-subtitles",
@@ -393,7 +393,17 @@ enum StudioCapabilityRegistry {
             guard effectiveCount >= desc.minFileCount else { return false }
             return kinds.isEmpty || !desc.supportedKinds.isDisjoint(with: kinds)
         }
-        var lines = matching.map(\.suggestionCapabilityLine)
+        let maxLineChars: Int = {
+            #if canImport(FoundationModels)
+            let ctxTokens = StudioOnDeviceModelProvider.contextSizeTokens
+            if ctxTokens >= 8_192 { return 420 }
+            #endif
+            return matching.count >= 8 ? 220 : 340
+        }()
+        var lines = matching.map { desc -> String in
+            let line = desc.suggestionCapabilityLine
+            return line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line
+        }
         if effectiveCount == 0 {
             lines.append("Note: No files are attached — suggest file-free creation (QR code, voice TTS, gradient poster, Markdown/PDF/Office docs) or media format/codec questions.")
         } else if effectiveCount < 2 {
@@ -412,10 +422,10 @@ enum StudioCapabilityRegistry {
         hasZIPs: Bool,
         hasTextDocuments: Bool
     ) {
-        let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"]
+        let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "m2ts", "gif", "apng"]
         let audioExts: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi"]
         let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"]
-        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xml", "html", "htm", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql"]
+        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xml", "html", "htm", "rtf", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql", "sqlite", "sqlite3", "db"]
 
         var hasVideos = false
         var hasImages = false
@@ -450,6 +460,7 @@ actor StudioAgentContext {
     let originalPrompt: String
     private(set) var steps: [StudioExecutionResult] = []
     private(set) var stepTrace: [StudioLiveStep] = []
+    private(set) var activeProducedOutputs: [StudioOutputFile] = []
     private(set) var branchCollectedOutputs: [StudioOutputFile] = []
     private(set) var didSwitchFileBranch: Bool = false
     private(set) var customFFmpegFailureCount: Int = 0
@@ -728,9 +739,15 @@ actor StudioAgentContext {
         onStepCompleted(liveStep)
 
         // Action-aware output chaining: feed newly generated files forward while preserving
-        // complementary media types (e.g., audio stays available while video is processed).
+        // complementary media types (e.g., audio stays available while video is processed),
+        // and keep non-superseded complementary outputs across multi-step pipelines.
         if !result.outputFiles.isEmpty {
             let nextFiles = result.outputFiles.map { out in
+                let ext = out.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+            }
+            let asIntent: (StudioOutputFile) -> IntentFile = { out in
                 let ext = out.url.pathExtension
                 let type = UTType(filenameExtension: ext) ?? .item
                 return IntentFile(fileURL: out.url, filename: out.filename, type: type)
@@ -738,27 +755,42 @@ actor StudioAgentContext {
             switch action {
             case .createZIPArchive:
                 currentFiles = nextFiles
+                activeProducedOutputs = result.outputFiles
             case .extractZIPArchive:
                 let preservedNonZIP = currentFiles.filter { !StudioWorkspaceModel.isZIPFile($0) }
                 currentFiles = nextFiles + preservedNonZIP
+                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter { !StudioWorkspaceModel.isZIPFile(asIntent($0)) }
             case .combineImagesToPDF, .createImageContactSheetPDF:
                 let preserved = currentFiles.filter {
                     !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isPDFFile($0)
                 }
                 currentFiles = nextFiles + preserved
+                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter {
+                    let f = asIntent($0)
+                    return !StudioWorkspaceModel.isImageFile(f) && !StudioWorkspaceModel.isPDFFile(f)
+                }
             case .createSlideshowVideo, .createAnimatedGIFFromImages:
                 let preserved = currentFiles.filter {
                     !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isVideoFile($0)
                 }
                 currentFiles = nextFiles + preserved
+                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter {
+                    let f = asIntent($0)
+                    return !StudioWorkspaceModel.isImageFile(f) && !StudioWorkspaceModel.isVideoFile(f)
+                }
             case .renderPDFToImages:
                 let preserved = currentFiles.filter {
                     !StudioWorkspaceModel.isPDFFile($0) && !StudioWorkspaceModel.isImageFile($0)
                 }
                 currentFiles = nextFiles + preserved
+                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter {
+                    let f = asIntent($0)
+                    return !StudioWorkspaceModel.isPDFFile(f) && !StudioWorkspaceModel.isImageFile(f)
+                }
             case .generateSubtitlesSRT:
                 let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
                 currentFiles = nextFiles + preserved
+                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter { !StudioWorkspaceModel.isTextDocumentFile(asIntent($0)) }
             default:
                 let producedHasImages = nextFiles.contains { StudioWorkspaceModel.isImageFile($0) }
                 let producedHasVideos = nextFiles.contains { StudioWorkspaceModel.isVideoFile($0) }
@@ -767,7 +799,7 @@ actor StudioAgentContext {
                 let producedHasText = nextFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
                 let producedHasZIP = nextFiles.contains { StudioWorkspaceModel.isZIPFile($0) }
 
-                let preservedComplementary = currentFiles.filter { existing in
+                func isNotSuperseded(_ existing: IntentFile) -> Bool {
                     if producedHasImages && StudioWorkspaceModel.isImageFile(existing) { return false }
                     if producedHasVideos && StudioWorkspaceModel.isVideoFile(existing) { return false }
                     if producedHasAudio && StudioWorkspaceModel.isAudioFile(existing) { return false }
@@ -776,7 +808,8 @@ actor StudioAgentContext {
                     if producedHasZIP && StudioWorkspaceModel.isZIPFile(existing) { return false }
                     return true
                 }
-                currentFiles = nextFiles + preservedComplementary
+                currentFiles = nextFiles + currentFiles.filter(isNotSuperseded)
+                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter { isNotSuperseded(asIntent($0)) }
             }
         }
 
@@ -857,12 +890,18 @@ actor StudioAgentContext {
             let extLower = savedFile.url.pathExtension.lowercased()
             let type = UTType(filenameExtension: extLower) ?? .plainText
             let savedIntentFile = IntentFile(fileURL: savedFile.url, filename: savedFile.filename, type: type)
+            let asIntent: (StudioOutputFile) -> IntentFile = { out in
+                let e = out.url.pathExtension
+                return IntentFile(fileURL: out.url, filename: out.filename, type: UTType(filenameExtension: e) ?? .item)
+            }
             if extLower == "pdf" {
                 let preserved = currentFiles.filter { !StudioWorkspaceModel.isPDFFile($0) }
                 currentFiles = [savedIntentFile] + preserved
+                activeProducedOutputs = [savedFile] + activeProducedOutputs.filter { !StudioWorkspaceModel.isPDFFile(asIntent($0)) }
             } else {
                 let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
                 currentFiles = [savedIntentFile] + preserved
+                activeProducedOutputs = [savedFile] + activeProducedOutputs.filter { !StudioWorkspaceModel.isTextDocumentFile(asIntent($0)) }
             }
         }
 
@@ -942,18 +981,26 @@ actor StudioAgentContext {
         guard let lastStep = steps.last else { return nil }
 
         let latestStepFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
+        let baseProducedFiles = activeProducedOutputs.isEmpty ? latestStepFiles : activeProducedOutputs
         let finalFiles: [StudioOutputFile]
         if didSwitchFileBranch && !branchCollectedOutputs.isEmpty {
             var merged = branchCollectedOutputs
             var seen = Set(merged.map { $0.url.standardizedFileURL })
-            for out in latestStepFiles {
+            for out in baseProducedFiles {
                 if seen.insert(out.url.standardizedFileURL).inserted {
                     merged.append(out)
                 }
             }
             finalFiles = merged
         } else {
-            finalFiles = latestStepFiles
+            var deduped: [StudioOutputFile] = []
+            var seen = Set<URL>()
+            for out in baseProducedFiles {
+                if seen.insert(out.url.standardizedFileURL).inserted {
+                    deduped.append(out)
+                }
+            }
+            finalFiles = deduped
         }
 
         let cleanAgentSummary = agentSummary?
@@ -1123,7 +1170,9 @@ enum StudioAgentRunner {
             memoryBlock = ""
         } else {
             let lines = recentTurns.suffix(2).map { turn -> String in
-                var line = "- Previous: \"\(turn.userPrompt)\" -> \(turn.actionLabel): \(turn.summary)"
+                let clippedPrompt = turn.userPrompt.count > 100 ? String(turn.userPrompt.prefix(100)) + "…" : turn.userPrompt
+                let clippedSummary = turn.summary.count > 140 ? String(turn.summary.prefix(140)) + "…" : turn.summary
+                var line = "- Previous: \"\(clippedPrompt)\" -> \(turn.actionLabel): \(clippedSummary)"
                 if !turn.outputFilenames.isEmpty {
                     line += " [outputs: \(turn.outputFilenames.prefix(3).joined(separator: ", "))]"
                 }
@@ -1915,20 +1964,19 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
         add(makeLiveActivateToolkitTool())
 
-        // 3. Reserve slot for manageWorkspaceFiles in multi-file / previous-output workflows
-        // while keeping total tool count strictly bounded by maxTier2Tools for 4K/8K context safety.
-        if needsWorkspaceSelector && combined.count < maxTier2Tools && !seen.contains("manageWorkspaceFiles") {
-            let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
-                ?? StudioWorkspaceFilesTool(context: context)
-            add(selector)
-        }
-
-        // 4. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
-        // (supports multi-stage pipelines starting from 0 files, PDFs, or ZIPs that later produce images/video/audio).
+        // 3. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
+        // so format/codec/FFmpeg chaining stays available even under a 4-tool on-device budget.
         if liveSupportsTranscode, combined.count < maxTier2Tools {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
             add(transcodeTool)
+        }
+
+        // 4. Mount manageWorkspaceFiles in multi-file / previous-output workflows when budget allows
+        if needsWorkspaceSelector && combined.count < maxTier2Tools && !seen.contains("manageWorkspaceFiles") {
+            let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
+                ?? StudioWorkspaceFilesTool(context: context)
+            add(selector)
         }
 
         // 5. Mount older domain's tools (if 2 domains are active) while within maxTier2Tools
@@ -1956,7 +2004,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
     /// Uses compact, file-relevant domain names instead of repeating the full Tier-1 menu,
     /// reclaiming ~450-550 tokens inside the 4K on-device context window for Tier-2 tool schemas.
-    private func buildExpandedInstructions(for orderedDomains: [StudioMediaDomain]) -> String {
+    private func buildExpandedInstructions(for orderedDomains: [StudioMediaDomain], mountedTools: [any Tool]) -> String {
         let activeSet = Set(orderedDomains)
         let activeNames = orderedDomains.map(\.rawValue).joined(separator: ", ")
         let swappable = liveRelevantDomains
@@ -1969,7 +2017,8 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         let liveFilesNote = (fileCount == 0 && effectiveFileCount > 0)
             ? "\nWorkspace now holds \(effectiveFileCount) newly generated file(s) ready for chaining."
             : ""
-        let transcodeHint = liveSupportsTranscode
+        let isTranscodeMounted = mountedTools.contains { $0.name == "transcodeMedia" }
+        let transcodeHint = isTranscodeMounted
             ? "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
             : "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
         return """
@@ -2087,9 +2136,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
         } else if !activeDomainQueue.wrappedValue.isEmpty {
+            let expandedTools = buildExpandedTools(for: activeDomainQueue.wrappedValue)
             Profile {
-                Instructions(buildExpandedInstructions(for: activeDomainQueue.wrappedValue))
-                buildExpandedTools(for: activeDomainQueue.wrappedValue)
+                Instructions(buildExpandedInstructions(for: activeDomainQueue.wrappedValue, mountedTools: expandedTools))
+                expandedTools
             }
             .model(model)
             .samplingMode(.greedy)
@@ -2518,6 +2568,9 @@ private nonisolated struct StudioImageTransformTool: Tool {
 
         @Guide(description: "For extractAnimatedFrames: max frames to extract (2-36, default 12).")
         var maxFrames: Int?
+
+        @Guide(description: "For removeBackground: true to tightly crop canvas around the isolated subject.")
+        var cropToSubject: Bool?
     }
 
     func call(arguments: Arguments) async throws -> String {
@@ -2559,7 +2612,7 @@ private nonisolated struct StudioImageTransformTool: Tool {
         case "straightenHorizon":
             action = .straightenHorizon
         case "removeBackground":
-            action = .removeBackground(cropToSubject: false)
+            action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "replaceBackgroundColor":
             action = .replaceImageBackgroundColor(hexColor: arguments.backgroundHex ?? "#FFFFFF")
         default:
@@ -3400,14 +3453,15 @@ private nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 private nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
             "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
-            "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark", "encrypt", "decrypt"
+            "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark",
+            "stripMetadata", "darkModePDF", "twoUpHandout", "encrypt", "decrypt"
         ]))
         var operation: String
 
@@ -3460,6 +3514,12 @@ private nonisolated struct StudioPDFToolsTool: Tool {
             action = .addPDFPageNumbers
         case "watermark":
             action = .watermarkPDF(text: arguments.textOrPassword ?? "CONFIDENTIAL")
+        case "stripMetadata":
+            action = .stripPDFMetadata
+        case "darkModePDF":
+            action = .createDarkModePDF
+        case "twoUpHandout":
+            action = .createPDFTwoUpHandout
         case "encrypt":
             action = .encryptPDF(password: arguments.textOrPassword ?? "")
         case "decrypt":
@@ -3474,13 +3534,13 @@ private nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 private nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Process text, code, Office & data files: read/search text (readText), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let description = "Process text, code, Office & data files: read/search text (readText), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Document operation.", .anyOf([
-            "readText", "saveTextFile", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
+            "readText", "saveTextFile", "redactSensitiveDoc", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
             "convertStructuredConfig", "extractJSON", "extractExpenseCSV",
             "compareDocuments", "auditRisksAndActions", "publishEPUB",
             "sqliteReport", "vaultEncryptDecrypt", "cleanDocumentScan"
@@ -3553,6 +3613,8 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
             action = .exportSQLiteStudioReport(format: fmt, tableFilter: arguments.queryOrTitle)
         case "vaultEncryptDecrypt":
             action = .encryptOrDecryptVault(mode: fmt, passphrase: arguments.queryOrTitle, hint: nil)
+        case "redactSensitiveDoc":
+            action = .redactSensitiveDocument
         case "cleanDocumentScan":
             action = .enhanceCleanDocumentScan(monochrome: arguments.monochrome ?? false)
         default:
@@ -4039,10 +4101,16 @@ extension StudioAgentRunner {
         Output formats: \(outputExts.isEmpty ? "text only" : outputExts)
         Has text output: \(hasText)
         """
+        let followUpOptions: GenerationOptions = {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                return GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
+            }
+            return GenerationOptions(samplingMode: .greedy)
+        }()
         guard let response = try? await StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions).respond(
             to: contextPrompt,
             generating: GenerableCategorizedFollowUps.self,
-            options: GenerationOptions(samplingMode: .greedy)
+            options: followUpOptions
         ) else {
             return []
         }
@@ -4133,7 +4201,8 @@ extension StudioAgentRunner {
         """
         let attachedExts = Array(Set(filenames.map { URL(filePath: $0).pathExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let formatsLine = attachedExts.isEmpty ? "" : "\nAttached formats: \(attachedExts)"
-        let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
+        let clippedMeta = richFileContext.map { $0.count > 480 ? String($0.prefix(480)) + "…" : $0 }
+        let metadataBlock = (clippedMeta?.isEmpty == false) ? "\nMetadata:\n\(clippedMeta!)" : ""
         let prompt = """
         \(nativeDirective)
         Attached file count: \(filenames.count)
@@ -4141,13 +4210,19 @@ extension StudioAgentRunner {
         """
 
         let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
+        let initialOptions: GenerationOptions = {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                return GenerationOptions(temperature: 0.6, toolCallingMode: .disallowed)
+            }
+            return GenerationOptions(temperature: 0.6)
+        }()
         var lastEmittedCount = 0
         var finalItems: [String] = []
         do {
             for try await snapshot in session.streamResponse(
                 to: prompt,
                 generating: GenerableCategorizedInitialPrompts.self,
-                options: GenerationOptions(temperature: 0.6)
+                options: initialOptions
             ) {
                 try Task.checkCancellation()
                 let c = snapshot.content
@@ -4240,7 +4315,8 @@ extension StudioAgentRunner {
         """
         let cleanExts = Array(Set(attachedExtensions.map { $0.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let formatsLine = cleanExts.isEmpty ? "" : "\nAttached formats: \(cleanExts)"
-        let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
+        let clippedMeta = richFileContext.map { $0.count > 420 ? String($0.prefix(420)) + "…" : $0 }
+        let metadataBlock = (clippedMeta?.isEmpty == false) ? "\nMetadata:\n\(clippedMeta!)" : ""
         let query = """
         \(nativeDirective)
         Partial input: "\(effectiveInput)"
@@ -4248,13 +4324,19 @@ extension StudioAgentRunner {
         """
         let lowerInput = trimmed.lowercased()
         let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
+        let liveOptions: GenerationOptions = {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                return GenerationOptions(temperature: 0.35, toolCallingMode: .disallowed)
+            }
+            return GenerationOptions(temperature: 0.35)
+        }()
         var lastEmittedCount = 0
         var finalItems: [String] = []
         do {
             for try await snapshot in session.streamResponse(
                 to: query,
                 generating: GenerableLiveCompletions.self,
-                options: GenerationOptions(temperature: 0.35)
+                options: liveOptions
             ) {
                 try Task.checkCancellation()
                 let c = snapshot.content
@@ -4326,16 +4408,23 @@ extension StudioAgentRunner {
         - Use ONLY real capabilities listed below (automatically synced with Studio's registered tools):
         \(caps)
         """
-        let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
+        let clippedMeta = richFileContext.map { $0.count > 420 ? String($0.prefix(420)) + "…" : $0 }
+        let metadataBlock = (clippedMeta?.isEmpty == false) ? "\nMetadata:\n\(clippedMeta!)" : ""
         let query = """
         \(nativeDirective)
         User draft: "\(trimmed)"
         Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(metadataBlock)
         """
+        let enhanceOptions: GenerationOptions = {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                return GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
+            }
+            return GenerationOptions(samplingMode: .greedy)
+        }()
         guard let response = try? await StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions).respond(
             to: query,
             generating: GenerableEnhancedPrompt.self,
-            options: GenerationOptions(samplingMode: .greedy)
+            options: enhanceOptions
         ) else {
             return nil
         }
