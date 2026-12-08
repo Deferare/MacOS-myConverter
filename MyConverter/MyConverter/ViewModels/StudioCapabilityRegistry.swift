@@ -603,7 +603,7 @@ enum StudioCapabilityRegistry {
             return kinds.isEmpty || !desc.supportedKinds.isDisjoint(with: kinds)
         }
         let perToolCap: Int = {
-            if let override = maxCharsPerToolOverride { return max(48, override) }
+            if let override = maxCharsPerToolOverride { return max(36, override) }
             #if canImport(FoundationModels)
             let ctxTokens = StudioOnDeviceModelProvider.contextSizeTokens
             if ctxTokens >= 8_192 { return 300 }
@@ -788,9 +788,18 @@ enum StudioCapabilityRegistry {
             return "\(name): \(clippedDesc)"
         }
         let lowerDesc = clippedDesc.lowercased()
-        let extraOps = extractLiveSchemaOperations(from: parameterSchemaSignature)
+        let missingOps = extractLiveSchemaOperations(from: parameterSchemaSignature)
             .filter { !lowerDesc.contains($0.lowercased()) }
-            .prefix(maxExtraOps)
+        let extraOps: [String]
+        if missingOps.count <= maxExtraOps {
+            extraOps = missingOps
+        } else if maxExtraOps >= 4 {
+            let headCount = maxExtraOps / 2
+            let tailCount = maxExtraOps - headCount
+            extraOps = Array(missingOps.prefix(headCount)) + Array(missingOps.suffix(tailCount))
+        } else {
+            extraOps = Array(missingOps.prefix(maxExtraOps))
+        }
         if extraOps.isEmpty {
             return "\(name): \(clippedDesc)"
         }

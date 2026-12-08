@@ -328,7 +328,7 @@ enum StudioAgentRunner {
 
             Rules:
             1. For questions about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter, answer clearly and concisely in the user's language without calling tools.
-            2. When the user asks to CREATE or GENERATE something file-free (QR code, voice TTS audio, gradient poster, Markdown/PDF/HTML/Office note or document), call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and finish with one crisp sentence in the user's language.
+            2. When the user asks to CREATE or GENERATE something file-free using any toolkit listed below, call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and finish with one crisp sentence in the user's language.
             3. If previous turn outputs are available and the user asks to convert, edit, or inspect them, call `manageWorkspaceFiles(operation: "usePreviousOutputs")` first to load them into the active workspace.
             4. Only when a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
             """
@@ -564,7 +564,7 @@ enum StudioAgentRunner {
             if workingFiles.isEmpty {
                 compactSystemPrompt = """
                 \(Self.sharedAgentSystemHeader) No files attached.
-                Answer media questions directly in the user's language, or call `activateMediaToolkit(domains: [...])` to generate QR codes, voice TTS, posters, or documents.
+                Answer media questions directly in the user's language, or call `activateMediaToolkit(domains: [...])` to mount any available file-free toolkit listed below.
                 """
             } else {
                 compactSystemPrompt = """
@@ -1460,7 +1460,7 @@ extension StudioAgentRunner {
         let model = StudioOnDeviceModelProvider.primaryModel
         let maxInputTokens = max(1_600, Int(Double(contextSize) * 0.68))
         let promptTokens = (try? await model.tokenCount(for: promptText)) ?? 140
-        let candidateCaps: [Int?] = [nil, 120, 88, 60]
+        let candidateCaps: [Int?] = [nil, 120, 88, 60, 44]
         var lastBuilt = buildInstructions(defaultSummary)
         for cap in candidateCaps {
             let summary = cap == nil ? defaultSummary : StudioCapabilityRegistry.capabilitiesSummary(
@@ -1617,7 +1617,7 @@ extension StudioAgentRunner {
             StudioCapabilityRegistry.isTranscodableMediaFilename($0)
         }
         let scopeNote = filenames.isEmpty
-            ? "tailored for file-free creation (QR code, voice TTS, gradient poster, Markdown/PDF/Office docs) and media format/codec questions"
+            ? "tailored for file-free creation using ONLY the live tools listed below, or general media format/codec questions"
             : "tailored to the attached file metadata"
         let attachedExts = Array(Set(filenames.map { URL(filePath: $0).pathExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let formatsLine = attachedExts.isEmpty ? "" : "\nAttached formats: \(attachedExts)"

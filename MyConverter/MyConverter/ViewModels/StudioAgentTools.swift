@@ -35,26 +35,31 @@ nonisolated struct StudioActivateToolkitTool: Tool {
 
     var description: String {
         let domainsText = allowedDomainNames.joined(separator: ", ")
-        return "Mount 1–\(maxActiveDomains) specialized Studio toolkits (\(domainsText)). Set replaceExisting=true when switching stages."
+        return "Mount 1–\(maxActiveDomains) specialized Studio toolkits (\(domainsText)). Set replaceExisting=true when switching stages, or returnToCore=true to return to Tier-1 core tools."
     }
 
     struct Arguments: ConvertibleFromGeneratedContent, Sendable {
         let domains: [String]
         let replaceExisting: Bool?
+        let returnToCore: Bool?
 
         init(_ content: GeneratedContent) throws {
-            self.domains = try content.value([String].self, forProperty: "domains")
+            self.domains = (try? content.value([String].self, forProperty: "domains")) ?? []
             self.replaceExisting = try? content.value(Bool?.self, forProperty: "replaceExisting")
+            self.returnToCore = try? content.value(Bool?.self, forProperty: "returnToCore")
         }
     }
 
     @Generable
     struct FallbackSchemaArguments {
-        @Guide(description: "1 to 3 Studio toolkit domain names to mount.", .minimumCount(1), .maximumCount(3))
+        @Guide(description: "0 to 3 Studio toolkit domain names to mount (empty when returnToCore is true).", .maximumCount(3))
         var domains: [String]
 
         @Guide(description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.")
         var replaceExisting: Bool?
+
+        @Guide(description: "Set true to unmount Tier-2 domains and return to Tier-1 core tools (transcodeMedia, inspectOrCompareMedia, manageWorkspaceFiles).")
+        var returnToCore: Bool?
     }
 
     var parameters: GenerationSchema {
@@ -66,16 +71,17 @@ nonisolated struct StudioActivateToolkitTool: Tool {
         )
         let domainsArraySchema = DynamicGenerationSchema(
             arrayOf: domainChoiceSchema,
-            minimumElements: 1,
+            minimumElements: 0,
             maximumElements: maxActiveDomains
         )
-        let replaceSchema = DynamicGenerationSchema(type: Bool.self)
+        let boolSchema = DynamicGenerationSchema(type: Bool.self)
         let root = DynamicGenerationSchema(
             name: "ActivateMediaToolkitArguments",
-            description: "Mount Studio toolkits.",
+            description: "Mount Studio toolkits or return to Tier-1 core tools.",
             properties: [
-                .init(name: "domains", description: "1–\(maxActiveDomains) Studio toolkit domains to mount.", schema: domainsArraySchema),
-                .init(name: "replaceExisting", description: "True to replace mounted domain(s) on stage switch.", schema: replaceSchema, isOptional: true)
+                .init(name: "domains", description: "1–\(maxActiveDomains) Studio toolkit domains to mount (empty if returnToCore=true).", schema: domainsArraySchema),
+                .init(name: "replaceExisting", description: "True to replace mounted domain(s) on stage switch.", schema: boolSchema, isOptional: true),
+                .init(name: "returnToCore", description: "True to unmount Tier-2 domains and return to Tier-1 transcodeMedia/inspect tools.", schema: boolSchema, isOptional: true)
             ]
         )
         if let compiled = try? GenerationSchema(root: root, dependencies: []) {
@@ -85,13 +91,22 @@ nonisolated struct StudioActivateToolkitTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
+        if arguments.returnToCore == true {
+            if activeDomainQueue.wrappedValue.isEmpty {
+                lastToolkitSwapApplied.wrappedValue = false
+                return "Tier-1 core tools (transcodeMedia, inspectOrCompareMedia, manageWorkspaceFiles) are already active. Call the core tool directly now."
+            }
+            activeDomainQueue.wrappedValue = []
+            lastToolkitSwapApplied.wrappedValue = true
+            return "Returned to Tier-1 core tools (transcodeMedia, inspectOrCompareMedia, manageWorkspaceFiles). Call the core tool next."
+        }
         let parsed = arguments.domains.compactMap { StudioMediaDomain(rawValue: $0) }
         guard !parsed.isEmpty else {
             lastToolkitSwapApplied.wrappedValue = false
             let validList = allowedDomainNames.isEmpty
                 ? StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
                 : allowedDomainNames.joined(separator: ", ")
-            return await context.markRecoverableToolFailure("No valid domain specified. Choose from: \(validList).")
+            return await context.markRecoverableToolFailure("No valid domain specified. Choose from: \(validList), or set returnToCore=true.")
         }
         let capped = Array(parsed.prefix(maxActiveDomains))
         let mountedNames = capped.flatMap { domain in

@@ -923,7 +923,7 @@ nonisolated enum StudioModernAppleEngines {
                     return "[\(localIdx + 1)] \(singleLine)"
                 }.joined(separator: "\n")
 
-                let session = LanguageModelSession(instructions: instructions)
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
                 if let resp = try? await session.respond(
                     to: numberedInput,
                     options: GenerationOptions(samplingMode: .greedy)
@@ -1308,7 +1308,7 @@ nonisolated enum StudioModernAppleEngines {
             Extract clean, accurate structured fields from the provided document text (receipt, invoice, form, ticket, or table).
             Preserve exact numbers, dates, currencies, and proper nouns verbatim. Write descriptive labels in '\(appLang)'.
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: String(trimmed.prefix(3_200)),
                 generating: GenerableStructuredDocumentData.self,
@@ -1441,7 +1441,7 @@ nonisolated enum StudioModernAppleEngines {
             Create YouTube/podcast-ready chronological chapter timestamps, an executive summary, and key takeaways from the timestamped transcript.
             Write all text naturally in '\(appLang)'. Every chapter MUST start with its exact MM:SS timestamp from the transcript (starting at 00:00).
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: String(compactTimeline.prefix(3_000)),
                 generating: GenerableMediaChaptersBrief.self,
@@ -1656,7 +1656,7 @@ nonisolated enum StudioModernAppleEngines {
             Compare the provided documents carefully and highlight every concrete difference in numbers, dates, terms, scope, or clauses.
             Write all output naturally in '\(appLang)'. Be concise, factual, and scannable.
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: corpus,
                 generating: GenerableDocumentComparison.self,
@@ -1834,7 +1834,7 @@ nonisolated enum StudioModernAppleEngines {
             Audit the provided document carefully for key clauses, deadlines, obligations, potential risks, and next action items.
             Write all fields naturally in '\(appLang)'. Keep each item crisp, factual, and grounded strictly in the text.
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: String(trimmed.prefix(3_200)),
                 generating: GenerableDocumentAudit.self,
@@ -2044,7 +2044,7 @@ nonisolated enum StudioModernAppleEngines {
             \(toneClause)
             Write all fields naturally in '\(appLang)'. Ground every fact strictly in the provided content.
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: "File: \(firstFile.filename)\n\n\(String(trimmed.prefix(3_000)))",
                 generating: GenerableShareDraft.self,
@@ -2245,7 +2245,7 @@ nonisolated enum StudioModernAppleEngines {
             Today's local date is \(todayISO). Write title and notes in '\(appLang)'.
             Return startISO strictly as YYYY-MM-DD'T'HH:mm (or YYYY-MM-DD if no time is specified).
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: String(trimmed.prefix(2_800)),
                 generating: GenerableCalendarEvent.self,
@@ -2556,7 +2556,7 @@ nonisolated enum StudioModernAppleEngines {
             Create an engaging, accurate interactive study sheet from the provided content.
             Write all text naturally in '\(appLang)'. Ground every card and quiz strictly in the source material.
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(
                 to: String(trimmed.prefix(3_200)),
                 generating: GenerableInteractiveStudySheet.self,
@@ -2883,7 +2883,7 @@ nonisolated enum StudioModernAppleEngines {
                 Keep the headline ultra-short (1-2 punchy words, <= 12 chars) so it looks dramatic behind a subject.
                 """
                 let prompt = "Photo scene: \(sceneLabel). Filename: \(file.filename)."
-                if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions).respond(
                     to: prompt,
                     generating: GenerableDepthCoverCopy.self,
                     options: GenerationOptions(temperature: 0.7)
@@ -3053,7 +3053,7 @@ nonisolated enum StudioModernAppleEngines {
             Create a sharp, boardroom-ready executive briefing from the provided source content.
             Write all text naturally in '\(appLang)'. Every metric, finding, and action must be grounded strictly in the source.
             """
-            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions).respond(
                 to: String(trimmed.prefix(3_600)),
                 generating: GenerableExecutiveBriefing.self,
                 options: GenerationOptions(samplingMode: .greedy)
@@ -3522,7 +3522,7 @@ nonisolated enum StudioModernAppleEngines {
                 Preserve exact numbers and dates. Write category and memo in '\(appLang)'.
                 Return totalAmount as a plain number with digits and optional decimal point only.
                 """
-                if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions).respond(
                     to: String(trimmed.prefix(2_400)),
                     generating: GenerableExpenseEntry.self,
                     options: GenerationOptions(samplingMode: .greedy)
@@ -3686,7 +3686,7 @@ nonisolated enum StudioModernAppleEngines {
             Pick the single most shareable, memorable quote from this transcript for a square social audiogram video card.
             Write headline, quote, and badge naturally in '\(appLang)'. Keep quote under 130 characters.
             """
-            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions).respond(
                 to: String(transcriptText.prefix(2_600)),
                 generating: GenerableAudiogramHighlight.self,
                 options: GenerationOptions(samplingMode: .greedy)
@@ -4123,7 +4123,7 @@ nonisolated enum StudioModernAppleEngines {
             Synthesize clear executive dashboard insights from the dataset summary and sample rows below.
             Write all fields naturally in '\(appLang)'. Ground every number strictly in the provided data.
             """
-            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions).respond(
                 to: "\(statsNote)\n\n\(String(samplePreview.prefix(2_400)))",
                 generating: GenerableDataDashboardInsights.self,
                 options: GenerationOptions(samplingMode: .greedy)
@@ -4445,7 +4445,7 @@ nonisolated enum StudioModernAppleEngines {
             Write strictly in \(appLang). Create a warm, editorial travel photo journal for these \(entries.count) photos:
             \(summaryLines)
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a warm editorial photojournalist writing concise photo journal titles and captions in \(appLang)."
             ).respond(to: prompt, generating: GenerableTravelPhotoJournal.self) {
                 let c = resp.content
@@ -4665,7 +4665,7 @@ nonisolated enum StudioModernAppleEngines {
             let prompt = """
             Write strictly in \(appLang). Design a concise brand color system guide for these 5 HEX colors extracted from an image: \(hexList).
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a senior Apple-platform brand designer writing concise style guides in \(appLang)."
             ).respond(to: prompt, generating: GenerableBrandColorSystem.self) {
                 let c = resp.content
@@ -4826,7 +4826,7 @@ nonisolated enum StudioModernAppleEngines {
             Write strictly in \(appLang). Build polished podcast/lecture show notes from this transcript:
             \(String(transcript.prefix(6500)))
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a podcast producer creating concise, engaging show notes with chapters, standout quotes, and key takeaways in \(appLang)."
             ).respond(to: prompt, generating: GenerablePodcastShowNotes.self) {
                 let c = resp.content
@@ -5089,7 +5089,7 @@ nonisolated enum StudioModernAppleEngines {
             File: \(first.filename) (duration \(String(format: "%.1fs", totalDuration)))
             \(shotList)
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a film editor crafting concise video storyboard descriptions in \(appLang)."
             ).respond(to: prompt, generating: GenerableVideoStoryboard.self) {
                 let c = resp.content
@@ -5277,7 +5277,7 @@ nonisolated enum StudioModernAppleEngines {
             Dominant colors: \(hexSummary) (primary surface luminance \(String(format: "%.2f", surfaceLum)), WCAG AA-ready swatches: \(aaPassCount)/\(swatches.count))
             Visible UI text (\(extracted.ocrLines.count) elements): \(String(sampleCopy.prefix(1400)))
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a Staff Apple UI/UX Designer performing a concise, actionable screenshot audit in \(appLang)."
             ).respond(to: prompt, generating: GenerableUIDesignAudit.self) {
                 let c = resp.content
@@ -5600,7 +5600,7 @@ nonisolated enum StudioModernAppleEngines {
             Aspect ratio: \(scaledCG.width)x\(scaledCG.height)
             Respond strictly in \(langName).
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableSpatialParallaxCard.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "Generate concise editorial spatial photo card metadata.").respond(to: prompt, generating: GenerableSpatialParallaxCard.self) {
                 let g = resp.content
                 if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { cardTitle = g.title }
                 if !g.caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { cardCaption = g.caption }
@@ -5852,7 +5852,7 @@ nonisolated enum StudioModernAppleEngines {
             Content:
             \(String(combined.prefix(4500)))
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableKnowledgeGraph.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "Extract a concise concept knowledge graph grounded strictly in the provided text.").respond(to: prompt, generating: GenerableKnowledgeGraph.self) {
                 let g = resp.content
                 if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { graphTitle = g.title }
                 if !g.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { graphOverview = g.overview }
@@ -6083,7 +6083,7 @@ nonisolated enum StudioModernAppleEngines {
             Source content:
             \(String(sourceText.prefix(4500)))
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableSpokenBriefing.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "Write a clear, natural spoken-word executive briefing grounded strictly in the provided text.").respond(to: prompt, generating: GenerableSpokenBriefing.self) {
                 let g = resp.content
                 if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { title = g.title }
                 let spokenBlocks = ([g.intro] + g.spokenSections + [g.closing])

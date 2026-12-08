@@ -353,9 +353,14 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             ? "\nWorkspace now holds \(effectiveFileCount) active file(s) ready for processing or chaining."
             : ""
         let isTranscodeMounted = mountedTools.contains { $0.name == "transcodeMedia" }
-        let transcodeHint = isTranscodeMounted
-            ? "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
-            : "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
+        let transcodeHint: String
+        if isTranscodeMounted {
+            transcodeHint = "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
+        } else if liveSupportsTranscode {
+            transcodeHint = "Call `activateMediaToolkit(domains: [], returnToCore: true)` to return to Tier-1 `transcodeMedia`, or `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
+        } else {
+            transcodeHint = "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
+        }
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
@@ -416,7 +421,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             let wasInvalidDomain = await context.consumeRecoverableFailureFlag()
             let hadPriorRecoverableFailure = lastToolCallFailed.wrappedValue
             if lastToolkitSwapApplied.wrappedValue {
-                awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                awaitingMountedToolExecution.wrappedValue = true
                 lastToolCallFailed.wrappedValue = false
             } else if wasInvalidDomain {
                 lastToolCallFailed.wrappedValue = true

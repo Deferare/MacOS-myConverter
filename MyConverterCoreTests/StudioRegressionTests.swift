@@ -332,6 +332,16 @@ struct StudioRegressionTests {
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
         #expect(toolsText.contains("GenerationSchema(root: root, dependencies: [])"))
         #expect(!toolsText.contains("GenerationSchema(root: root, dependencies: [domainChoiceSchema])"))
+        #expect(toolsText.contains("let returnToCore: Bool?"))
+        #expect(toolsText.contains("if arguments.returnToCore == true"))
+        #expect(profileText.contains("returnToCore: true"))
+        #expect(agentText.contains("let candidateCaps: [Int?] = [nil, 120, 88, 60, 44]"))
+        #expect(agentText.contains("tailored for file-free creation using ONLY the live tools listed below"))
+        #expect(registryText.contains("Array(missingOps.prefix(headCount)) + Array(missingOps.suffix(tailCount))"))
+
+        let modernEnginesText = try Self.readText(Self.viewModelsDir.appending(path: "StudioModernAppleEngines.swift"))
+        #expect(modernEnginesText.contains("StudioOnDeviceModelProvider.makePermissiveLocalSession("))
+        #expect(!modernEnginesText.contains("LanguageModelSession().respond("))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [
