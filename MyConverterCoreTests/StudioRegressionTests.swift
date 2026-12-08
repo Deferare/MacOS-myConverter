@@ -123,6 +123,18 @@ struct StudioRegressionTests {
         let toolStructs = toolsText.matches(of: structRegex).map { String($0.output[1].substring ?? "") }
         #expect(toolStructs.count == 28)
 
+        // Verify every Tool.name in StudioAgentTools.swift is registered in StudioCapabilityRegistry.swift
+        let registrySyncText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let nameRegex = try Regex(#"let name = "([A-Za-z0-9_]+)""#)
+        let declaredToolNames = toolsText.matches(of: nameRegex).map { String($0.output[1].substring ?? "") }
+        #expect(declaredToolNames.count == 28)
+        for toolName in declaredToolNames {
+            #expect(
+                registrySyncText.contains("\"\(toolName)\""),
+                "Tool '\(toolName)' in StudioAgentTools.swift is missing from StudioCapabilityRegistry.swift"
+            )
+        }
+
         // Ensure every single-line tool description stays lean for 4K on-device context windows
         let descRegex = try Regex(#"(?m)^\s*let description = "([^"]+)""#)
         for match in toolsText.matches(of: descRegex) {
@@ -179,6 +191,7 @@ struct StudioRegressionTests {
         #expect(profileText.contains("toolCallCount.wrappedValue == 0 && !clarificationAsked.wrappedValue"))
         #expect(profileText.contains("StudioCapabilityRegistry.isTranscodeAdjacentDomain"))
         #expect(profileText.contains("StudioCapabilityRegistry.stepDisplayName(forToolName:"))
+        #expect(profileText.contains("workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0"))
         #expect(toolsText.contains("let maxActiveDomains: Int"))
         #expect(toolsText.contains("markRecoverableToolFailure"))
         #expect(registryText.contains("isTranscodableMediaFilename"))
@@ -199,6 +212,8 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("lastExecutedPrompt = sourcePrompt"))
         #expect(workspaceText.contains("isRefreshingSuggestions"))
         #expect(workspaceText.contains("preserveExisting: true"))
+        #expect(workspaceText.contains("shouldShowLiveTypingIndicator"))
+        #expect(workspaceText.contains("\"StudioClipboard\""))
     }
 
     @Test

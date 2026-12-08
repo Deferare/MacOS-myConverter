@@ -396,6 +396,21 @@ struct StudioWorkspaceView: View {
                             removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
                         )
                     )
+            } else if model.shouldShowLiveTypingIndicator {
+                HStack(spacing: 6) {
+                    Image(systemName: "apple.intelligence")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(activeTint)
+                        .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                    Text("Suggesting…")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.14 : 0.08)), in: Capsule())
+                .padding(.horizontal, isCompact ? 8 : 12)
+                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading)))
             }
 
             if let errorMessage = model.errorMessage {
@@ -737,8 +752,10 @@ struct StudioWorkspaceView: View {
             tracksPointerCatchlight: true
         ) {
             VStack(alignment: .leading, spacing: 12) {
+                let hasExpandableDetail = nodes.count >= 2 || (model.livePlanSummary?.isEmpty == false)
                 HStack(spacing: 10) {
                     Button {
+                        guard hasExpandableDetail else { return }
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
                             isStepTraceExpanded.toggle()
                             if isStepTraceExpanded {
@@ -778,7 +795,6 @@ struct StudioWorkspaceView: View {
 
                             Spacer(minLength: 6)
 
-                            let hasExpandableDetail = nodes.count >= 2 || (model.livePlanSummary?.isEmpty == false)
                             HStack(spacing: 5) {
                                 Image(systemName: "circle.fill")
                                     .font(.system(size: 5.5))
@@ -819,8 +835,8 @@ struct StudioWorkspaceView: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.008, pressedScale: 0.99))
-                    .help(isStepTraceExpanded ? "Hide details" : "Show details")
+                    .buttonStyle(TactileGlassButtonStyle(hoverScale: hasExpandableDetail ? 1.008 : 1.0, pressedScale: hasExpandableDetail ? 0.99 : 1.0))
+                    .help(hasExpandableDetail ? (isStepTraceExpanded ? "Hide details" : "Show details") : "")
                     .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse execution details" : "Expand execution details"))
                 }
 
@@ -1855,7 +1871,15 @@ struct StudioWorkspaceView: View {
 
                         // Only show dedicated text action bar when there are no output files (avoid double action bars)
                         if result.outputFiles.isEmpty {
+                            let textFormatLabel: String = isDiffLike ? "Diff" : (isCodeLike ? "Code" : (textOutput.contains("# ") || textOutput.contains("**") ? "Markdown" : "Text"))
                             HStack(spacing: 8) {
+                                Text(textFormatLabel)
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(cardAccent)
+                                    .padding(.horizontal, 7.5)
+                                    .padding(.vertical, 2.5)
+                                    .glassEffect(.regular.tint(cardAccent.opacity(colorScheme == .dark ? 0.22 : 0.12)), in: Capsule())
+
                                 Text("\(textOutput.count.formatted()) chars")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)

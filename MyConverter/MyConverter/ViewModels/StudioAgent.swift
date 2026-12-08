@@ -515,6 +515,7 @@ enum StudioAgentRunner {
             }
 
             // Compact DynamicProfile recovery session under context-window pressure (zero keyword routing)
+            await context.resetTransientFailureState()
             let shortNames = workingFiles.prefix(6).map(\.filename).joined(separator: ", ")
             let compactSystemPrompt: String
             if workingFiles.isEmpty {

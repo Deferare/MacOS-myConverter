@@ -163,10 +163,15 @@ struct StudioInteractiveProgressOrb: View {
                 .symbolEffect(.pulse, options: .repeating, isActive: !isCompleted && !reduceMotion)
         }
         .frame(width: 38, height: 38)
-        .scaleEffect(reduceMotion ? 1.0 : (isPressed ? 0.91 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0))))
-        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.64), value: isPressed)
+        .scaleEffect(
+            x: reduceMotion ? 1.0 : (isPressed ? 0.94 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0))),
+            y: reduceMotion ? 1.0 : (isPressed ? 0.89 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0)))
+        )
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.60), value: isPressed)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.65), value: isCompleted)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.42), value: primaryTint)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.42), value: secondaryTint)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in

@@ -524,6 +524,14 @@ final class StudioWorkspaceModel {
             && !displayedSuggestions.isEmpty
     }
 
+    var shouldShowLiveTypingIndicator: Bool {
+        !isRunning
+            && errorMessage == nil
+            && isFilteringSuggestionsWhileTyping
+            && isLoadingLiveTypingSuggestions
+            && displayedSuggestions.isEmpty
+    }
+
     // MARK: - File Management
 
     func addFiles(_ urls: [URL]) {
@@ -633,7 +641,7 @@ final class StudioWorkspaceModel {
         Task.detached(priority: .background) {
             let fm = FileManager.default
             let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
-            let folders = ["StudioOutputs", "StudioSiriImports", "StudioSiriClipboard"]
+            let folders = ["StudioOutputs", "StudioClipboard", "StudioSiriImports", "StudioSiriClipboard"]
             for folder in folders {
                 let dir = URL.temporaryDirectory.appending(path: folder, directoryHint: .isDirectory)
                 guard let items = try? fm.contentsOfDirectory(

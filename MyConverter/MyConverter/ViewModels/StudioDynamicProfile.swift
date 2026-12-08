@@ -294,7 +294,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             ? ""
             : " (other domains: \(swappable))"
         let liveFilesNote = (fileCount == 0 && effectiveFileCount > 0)
-            ? "\nWorkspace now holds \(effectiveFileCount) newly generated file(s) ready for chaining."
+            ? "\nWorkspace now holds \(effectiveFileCount) active file(s) ready for processing or chaining."
             : ""
         let isTranscodeMounted = mountedTools.contains { $0.name == "transcodeMedia" }
         let transcodeHint = isTranscodeMounted
@@ -449,6 +449,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             }
         } else {
             let supportsTools = model.capabilities.contains(.toolCalling)
+            let mustExecuteTool = (toolCallCount.wrappedValue == 0 && (requireInitialToolCall || (workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0)))
+                || lastToolCallFailed.wrappedValue
             Profile {
                 Instructions(tier1InstructionsText)
                 tier1ToolsLive
@@ -456,7 +458,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((supportsTools && ((toolCallCount.wrappedValue == 0 && requireInitialToolCall) || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
+            .toolCallingMode((supportsTools && mustExecuteTool) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)

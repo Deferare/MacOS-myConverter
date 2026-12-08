@@ -199,6 +199,23 @@ struct StudioAltairLiquidProgressRail: View {
                                     .blendMode(.plusLighter)
                                     .allowsHitTesting(false)
                             }
+                            if let frac = hoverFraction, !reduceMotion {
+                                let relativeFrac = min(max((frac * width) / max(fillWidth, 1), 0), 1)
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                .clear,
+                                                Color.white.opacity(colorScheme == .dark ? 0.44 : 0.68),
+                                                .clear
+                                            ],
+                                            startPoint: UnitPoint(x: max(0, relativeFrac - 0.20), y: 0.5),
+                                            endPoint: UnitPoint(x: min(1, relativeFrac + 0.20), y: 0.5)
+                                        )
+                                    )
+                                    .blendMode(.plusLighter)
+                                    .allowsHitTesting(false)
+                            }
                         }
                         .overlay(alignment: .top) {
                             Capsule()
