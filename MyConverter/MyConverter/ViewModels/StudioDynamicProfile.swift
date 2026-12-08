@@ -233,7 +233,13 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     }
 
     private var finalizeInstructionsText: String {
-        if toolCallCount.wrappedValue == 0 && !clarificationAsked.wrappedValue {
+        if clarificationAsked.wrappedValue {
+            return """
+            \(coreSystemPrompt)
+            A clarification question with clickable options is now shown to the user. Reply with one brief sentence in the same language as the user's prompt inviting them to pick an option.
+            """
+        }
+        if toolCallCount.wrappedValue == 0 {
             return """
             \(coreSystemPrompt)
             No media processing tool was executed. Do NOT claim the task is complete; briefly explain what was missing or how the user should refine the request in one short sentence in the user's language.
@@ -284,16 +290,18 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
 
         // 3. On 4K multi-file workflows with a 2-tool domain, prioritize manageWorkspaceFiles so
         // the model never loses file-selection capability; otherwise mount transcodeMedia first
-        // when the live workspace contains transcodable media, the domain is transcode-adjacent,
+        // when the live workspace contains transcodable media, the domain is transcode-adjacent
+        // (or a prior step newly produced transcodable media, e.g. PDF -> images or 0 files -> poster),
         // and its schema fits within maxTier2ToolSchemaTokens.
         let latestSupportsTranscodeChaining = orderedDomains.last.map(StudioCapabilityRegistry.isTranscodeAdjacentDomain) ?? true
+        let workspaceGainedTranscodableMedia = liveSupportsTranscode && !hasTranscodableMedia
         let prioritizeSelectorOnConstrainedMultiFile = maxTier2Tools <= 4 && needsWorkspaceSelector && combined.count >= 3
         if prioritizeSelectorOnConstrainedMultiFile {
             let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
                 ?? StudioWorkspaceFilesTool(context: context)
             addIfFitsBudget(selector)
         }
-        if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining) {
+        if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining || workspaceGainedTranscodableMedia) {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
             addIfFitsBudget(transcodeTool)

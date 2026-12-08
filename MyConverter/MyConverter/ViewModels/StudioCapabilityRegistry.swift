@@ -684,6 +684,10 @@ enum StudioCapabilityRegistry {
             var seen = Set<String>()
             var ops: [String] = []
             func appendEnums(from node: [String: Any]) {
+                if let constVal = node["const"] as? String, seen.insert(constVal).inserted {
+                    ops.append(constVal)
+                    if ops.count >= 28 { return }
+                }
                 if let enumValues = node["enum"] as? [String] {
                     for val in enumValues where seen.insert(val).inserted {
                         ops.append(val)
@@ -692,6 +696,19 @@ enum StudioCapabilityRegistry {
                 }
                 if let items = node["items"] as? [String: Any] {
                     appendEnums(from: items)
+                    if ops.count >= 28 { return }
+                }
+                if let anyOf = node["anyOf"] as? [[String: Any]] {
+                    for branch in anyOf {
+                        appendEnums(from: branch)
+                        if ops.count >= 28 { return }
+                    }
+                }
+                if let oneOf = node["oneOf"] as? [[String: Any]] {
+                    for branch in oneOf {
+                        appendEnums(from: branch)
+                        if ops.count >= 28 { return }
+                    }
                 }
                 if let ref = node["$ref"] as? String {
                     let refName = ref.components(separatedBy: "/").last ?? ref

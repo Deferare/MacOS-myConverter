@@ -73,23 +73,33 @@ enum StudioOnDeviceModelProvider {
         SystemLanguageModel.default
     }
 
+    @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static var permissiveLocalLanguageModel: any LanguageModel {
+        permissiveContentModel
+    }
+
     nonisolated static var contextSizeTokens: Int {
         primaryModel.contextSize
     }
 
     @available(iOS 27.0, macOS 27.0, *)
     nonisolated static var supportsVisionInput: Bool {
-        primaryModel.capabilities.contains(.vision)
+        localLanguageModel.capabilities.contains(.vision)
     }
 
     @available(iOS 27.0, macOS 27.0, *)
     nonisolated static var supportsReasoning: Bool {
-        primaryModel.capabilities.contains(.reasoning)
+        localLanguageModel.capabilities.contains(.reasoning)
     }
 
     @available(iOS 27.0, macOS 27.0, *)
     nonisolated static var supportsToolCalling: Bool {
-        primaryModel.capabilities.contains(.toolCalling)
+        localLanguageModel.capabilities.contains(.toolCalling)
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static var supportsGuidedGeneration: Bool {
+        localLanguageModel.capabilities.contains(.guidedGeneration)
     }
 
     @available(iOS 27.0, macOS 27.0, *)
@@ -140,6 +150,17 @@ enum StudioOnDeviceModelProvider {
             return makeSession(model: localLanguageModel, instructions: instructions)
         }
         return makeSession(model: primaryModel, instructions: instructions)
+    }
+
+    /// Creates a 100% on-device session routed through `permissiveLocalLanguageModel` (`any LanguageModel`)
+    /// on OS 27+ for summarizing, translating, or transforming user-supplied transcripts and documents.
+    nonisolated static func makePermissiveLocalSession(
+        instructions: String
+    ) -> LanguageModelSession {
+        if #available(iOS 27.0, macOS 27.0, *) {
+            return makeSession(model: permissiveLocalLanguageModel, instructions: instructions)
+        }
+        return makeSession(model: permissiveContentModel, instructions: instructions)
     }
 
     nonisolated static func makeSession(
@@ -501,8 +522,7 @@ enum StudioAgentRunner {
                         Extracted content:
                         \(clipped)
                         """
-                        let synthSession = StudioOnDeviceModelProvider.makeSession(
-                            model: StudioOnDeviceModelProvider.permissiveContentModel,
+                        let synthSession = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                             instructions: synthesisInstructions
                         )
                         let synthOptions = GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
@@ -576,7 +596,7 @@ enum StudioAgentRunner {
                 recoveryCoreTools.append(StudioWorkspaceFilesTool(context: context))
             }
             let recoveryModel: any LanguageModel = isGuardrailOrRefusalError(primaryError)
-                ? StudioOnDeviceModelProvider.permissiveContentModel
+                ? StudioOnDeviceModelProvider.permissiveLocalLanguageModel
                 : StudioOnDeviceModelProvider.localLanguageModel
             let recoveryProfile = StudioCodexDynamicProfile(
                 model: recoveryModel,
@@ -1136,7 +1156,6 @@ enum StudioMapReduceIntelligence {
             )
         }
 
-        let model = StudioOnDeviceModelProvider.permissiveContentModel
         var sectionNotes: [String] = []
         let mapInstructions = """
         You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
@@ -1147,7 +1166,7 @@ enum StudioMapReduceIntelligence {
         for (index, chunk) in chunks.enumerated() {
             try Task.checkCancellation()
             onProgress(String(localized: "Analyzing section \(index + 1) of \(chunks.count) with Apple Intelligence…"))
-            let mapSession = StudioOnDeviceModelProvider.makeSession(model: model, instructions: mapInstructions)
+            let mapSession = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: mapInstructions)
             let query = """
             User instruction: "\(instruction)"
             Section \(index + 1)/\(chunks.count):
@@ -1201,8 +1220,7 @@ enum StudioMapReduceIntelligence {
         Content:
         \(text)
         """
-        let reduceSession = StudioOnDeviceModelProvider.makeSession(
-            model: StudioOnDeviceModelProvider.permissiveContentModel,
+        let reduceSession = StudioOnDeviceModelProvider.makePermissiveLocalSession(
             instructions: reduceInstructions
         )
         let reduceOptions: GenerationOptions
@@ -1474,6 +1492,7 @@ extension StudioAgentRunner {
     ) async -> [String] {
         let model = StudioOnDeviceModelProvider.primaryModel
         guard case .available = model.availability else { return [] }
+        if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return [] }
         let targetLangCode = resolvedOutputLanguageCode(forUserText: originalPrompt)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
@@ -1587,6 +1606,7 @@ extension StudioAgentRunner {
     ) async -> [String] {
         let model = StudioOnDeviceModelProvider.primaryModel
         guard case .available = model.availability else { return [] }
+        if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return [] }
         let appLanguage = activeAppLanguageDescriptor()
         let nativeDirective = nativeOutputLanguageDirective()
         let effectiveHasZIPs = hasZIPs || filenames.contains { $0.lowercased().hasSuffix(".zip") }
@@ -1699,6 +1719,7 @@ extension StudioAgentRunner {
         let model = StudioOnDeviceModelProvider.primaryModel
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, case .available = model.availability else { return [] }
+        if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return [] }
         let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
@@ -1811,6 +1832,7 @@ extension StudioAgentRunner {
         let model = StudioOnDeviceModelProvider.primaryModel
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, case .available = model.availability else { return nil }
+        if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return nil }
         let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)

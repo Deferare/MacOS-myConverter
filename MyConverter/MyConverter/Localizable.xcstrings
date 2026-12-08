@@ -21806,6 +21806,9 @@
     "Anonymizes emails, phone numbers, card numbers, and IDs across text, Markdown, CSV, JSON, or subtitle files on-device." : {
 
     },
+    "Another Apple Intelligence request is already running. Try again in a moment." : {
+
+    },
     "ANSWER" : {
       "localizations" : {
         "de" : {
@@ -120322,6 +120325,9 @@
         }
       }
     },
+    "On-device Apple Intelligence is temporarily busy. Please try again shortly." : {
+
+    },
     "On-Device Privacy Audit (%lld finding(s)):" : {
       "localizations" : {
         "de" : {
@@ -168784,6 +168790,12 @@
     "The on-device model returned an empty response." : {
 
     },
+    "The on-device model timed out before finishing. Try a simpler or shorter step." : {
+
+    },
+    "The on-device session state changed mid-response. Please try again." : {
+
+    },
     "The output folder or external drive is no longer available." : {
       "localizations" : {
         "de" : {
@@ -170109,6 +170121,9 @@
           }
         }
       }
+    },
+    "This language or locale is not yet supported by the on-device Apple Intelligence model." : {
+
     },
     "This PDF already contains selectable digital text." : {
       "localizations" : {
