@@ -344,8 +344,9 @@ enum StudioCapabilityRegistry {
 
     /// Compact domain menu injected into the agent's Tier-1 instructions so the on-device
     /// model knows every capability it can activate on demand for the currently attached files.
-    /// Derived directly from live compiled `FoundationModels.Tool`s so adding, removing, renaming,
-    /// or editing any tool description immediately synchronizes the Tier-1 domain menu.
+    /// Derived directly from live compiled `FoundationModels.Tool`s with per-tool fair budgeting
+    /// so multi-tool domains (`videoEdit`, `imageEdit`, `archiveAndRename`, `templatesAndUtilities`)
+    /// never truncate away their secondary tools on 4K devices.
     nonisolated static func domainCatalogForAgent(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
@@ -356,11 +357,13 @@ enum StudioCapabilityRegistry {
             guard effectiveCount >= desc.minFileCount else { return false }
             return attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds)
         }
-        let maxSummaryChars: Int? = {
+        let perToolDescCap: Int? = {
             #if canImport(FoundationModels)
             if StudioOnDeviceModelProvider.contextSizeTokens >= 8_192 { return nil }
             #endif
-            return relevant.count >= 10 ? 220 : nil
+            if relevant.count >= 12 { return 110 }
+            if relevant.count >= 8 { return 150 }
+            return nil
         }()
         #if canImport(FoundationModels)
         let liveByDomain = Dictionary(grouping: liveToolCatalogSnapshot) { $0.domain }
@@ -371,18 +374,20 @@ enum StudioCapabilityRegistry {
                 return nil
             }
             let liveToolNames = liveTools.map { "`\($0.name)`" }.joined(separator: ", ")
-            let liveDescriptions = liveTools.map { "\($0.name): \($0.description)" }.joined(separator: " | ")
-            let summary = "\(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
-            if let cap = maxSummaryChars, summary.count > cap {
-                return "- \(String(summary.prefix(cap)))…"
-            }
-            return "- \(summary)"
+            let liveDescriptions = liveTools.map { tool -> String in
+                let rawDesc = tool.description
+                if let cap = perToolDescCap, rawDesc.count > cap {
+                    return "\(tool.name): \(String(rawDesc.prefix(cap)))…"
+                }
+                return "\(tool.name): \(rawDesc)"
+            }.joined(separator: " | ")
+            return "- \(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
         }.joined(separator: "\n")
         #else
         return relevant.map { desc in
             let summary = desc.agentCatalogSummary
-            if let cap = maxSummaryChars, summary.count > cap {
-                return "- \(String(summary.prefix(cap)))…"
+            if let cap = perToolDescCap, summary.count > cap * 2 {
+                return "- \(String(summary.prefix(cap * 2)))…"
             }
             return "- \(summary)"
         }.joined(separator: "\n")
@@ -440,19 +445,31 @@ enum StudioCapabilityRegistry {
         }
     }
 
-    /// Lookup table built directly from `descriptors` (plus meta-orchestration tools) so adding,
-    /// renaming, or removing any tool in `descriptors` automatically syncs step badges.
+    /// Lookup table built directly from `descriptors` AND live compiled `FoundationModels.Tool`s
+    /// (plus meta-orchestration tools) so adding, renaming, or moving any live tool automatically
+    /// syncs step badges without stale static entries.
     private nonisolated static let stepDisplayNamesByToolName: [String: String] = {
         var map: [String: String] = [
             "activateMediaToolkit": String(localized: "Selecting Apple native toolkit…"),
             "manageWorkspaceFiles": String(localized: "Organizing workspace files"),
             "askUserClarification": String(localized: "Preparing quick options…")
         ]
+        var domainStepNames: [StudioMediaDomain: String] = [:]
         for desc in descriptors {
+            if let domain = desc.domain {
+                domainStepNames[domain] = desc.stepDisplayName
+            }
             for name in desc.toolNames {
                 map[name] = desc.stepDisplayNamesByTool[name] ?? desc.stepDisplayName
             }
         }
+        #if canImport(FoundationModels)
+        for liveTool in liveToolCatalogSnapshot {
+            if map[liveTool.name] == nil, let domain = liveTool.domain, let label = domainStepNames[domain] {
+                map[liveTool.name] = label
+            }
+        }
+        #endif
         return map
     }()
 
@@ -490,8 +507,9 @@ enum StudioCapabilityRegistry {
 
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
     /// autocomplete, follow-up, and prompt-enhancement sessions strictly from live compiled
-    /// `FoundationModels.Tool` metadata, ensuring any tool addition, removal, rename, or
-    /// description update stays synchronized automatically with zero stale fallbacks.
+    /// `FoundationModels.Tool` metadata with per-tool fair budgeting, ensuring any tool
+    /// addition, removal, rename, or description update stays synchronized automatically
+    /// without truncating secondary tools in multi-tool domains.
     nonisolated static func capabilitiesSummary(
         hasVideos: Bool,
         hasImages: Bool,
@@ -500,7 +518,8 @@ enum StudioCapabilityRegistry {
         hasZIPs: Bool = false,
         hasTextDocuments: Bool = false,
         hasTranscodableMedia: Bool? = nil,
-        fileCount: Int = 1
+        fileCount: Int = 1,
+        maxCharsPerToolOverride: Int? = nil
     ) -> String {
         var kinds = Set<StudioMediaKind>()
         if hasVideos { kinds.insert(.video) }
@@ -519,12 +538,13 @@ enum StudioCapabilityRegistry {
             }
             return kinds.isEmpty || !desc.supportedKinds.isDisjoint(with: kinds)
         }
-        let maxLineChars: Int = {
+        let perToolCap: Int = {
+            if let override = maxCharsPerToolOverride { return max(48, override) }
             #if canImport(FoundationModels)
             let ctxTokens = StudioOnDeviceModelProvider.contextSizeTokens
-            if ctxTokens >= 8_192 { return 420 }
+            if ctxTokens >= 8_192 { return 300 }
             #endif
-            return matching.count >= 8 ? 220 : 340
+            return matching.count >= 8 ? 140 : 220
         }()
         #if canImport(FoundationModels)
         let liveSnapshot = liveToolCatalogSnapshot
@@ -532,6 +552,11 @@ enum StudioCapabilityRegistry {
         let liveToolsByName = Dictionary(uniqueKeysWithValues: liveSnapshot.map { ($0.name, $0) })
         var lines: [String] = []
         var coveredToolNames = Set<String>()
+        func formatLiveTool(_ tool: (domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)) -> String {
+            let desc = tool.description
+            let clipped = desc.count > perToolCap ? String(desc.prefix(perToolCap)) + "…" : desc
+            return "\(tool.name): \(clipped)"
+        }
         for desc in matching {
             let liveForDescriptor: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)]
             if let domain = desc.domain {
@@ -543,24 +568,20 @@ enum StudioCapabilityRegistry {
             guard !liveForDescriptor.isEmpty else { continue }
             for tool in liveForDescriptor {
                 coveredToolNames.insert(tool.name)
+                lines.append(formatLiveTool(tool))
             }
-            let line = liveForDescriptor.map { "\($0.name): \($0.description)" }.joined(separator: " | ")
-            lines.append(line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line)
         }
         let relevantDomainSet = Set(matching.compactMap(\.domain))
         for liveTool in liveSnapshot {
             guard !coveredToolNames.contains(liveTool.name) else { continue }
             guard liveTool.name != "manageWorkspaceFiles" else { continue }
             if let domain = liveTool.domain, !relevantDomainSet.contains(domain) { continue }
-            let clipped = liveTool.description.count > maxLineChars
-                ? String(liveTool.description.prefix(maxLineChars)) + "…"
-                : liveTool.description
-            lines.append("\(liveTool.name): \(clipped)")
+            lines.append(formatLiveTool(liveTool))
         }
         #else
         var lines = matching.map { desc -> String in
             let line = desc.suggestionCapabilityLine
-            return line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line
+            return line.count > perToolCap * 2 ? String(line.prefix(perToolCap * 2)) + "…" : line
         }
         #endif
         if effectiveCount == 0 {

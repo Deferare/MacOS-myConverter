@@ -129,94 +129,94 @@ nonisolated struct StudioTranscodeMediaTool: Tool {
 
     @Generable
     struct Arguments {
-        @Guide(description: "Output extension without dot (mp4, mov, m4v, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, aac, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, tiff, bmp, srt, vtt, ass).")
+        @Guide(description: "Extension without dot (mp4/mov/m4v/mkv/webm/avi/flv/wmv/mxf/3gp/ts/gif/apng/mp3/m4a/m4r/aac/wav/flac/opus/ogg/aiff/caf/ac3/png/jpg/webp/heic/heif/avif/tiff/bmp/srt/vtt/ass).")
         var outputExtension: String
 
-        @Guide(description: "Optional video codec (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy).")
+        @Guide(description: "Video codec (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy).")
         var videoCodec: String?
 
-        @Guide(description: "Optional video profile: ProRes (proxy, lt, 422, hq, 4444) or H.264/HEVC (baseline, main, high, main10).")
+        @Guide(description: "Video profile: ProRes (proxy/lt/422/hq/4444) or H.264/HEVC (baseline/main/high/main10).")
         var videoProfile: String?
 
-        @Guide(description: "Optional audio codec (aac, aac_at, libmp3lame, flac, libopus, alac, alac_at, ac3, pcm_s16le, copy).")
+        @Guide(description: "Audio codec (aac, aac_at, libmp3lame, flac, libopus, alac, alac_at, ac3, pcm_s16le, copy).")
         var audioCodec: String?
 
-        @Guide(description: "Optional quality 1-100 (higher = better).")
+        @Guide(description: "Quality 1-100 (higher = better).")
         var quality: Int?
 
-        @Guide(description: "Optional video bitrate in kbps.")
+        @Guide(description: "Video bitrate (kbps).")
         var videoBitrateKbps: Int?
 
-        @Guide(description: "Optional audio bitrate in kbps (e.g. 128, 192, 320).")
+        @Guide(description: "Audio bitrate (kbps, e.g. 128, 192, 320).")
         var audioBitrateKbps: Int?
 
-        @Guide(description: "Optional output FPS (e.g. 24, 30, 60).")
+        @Guide(description: "Output FPS (e.g. 24, 30, 60).")
         var frameRate: Double?
 
-        @Guide(description: "Optional audio sample rate Hz (44100, 48000, 16000) or channels via audioChannels.")
+        @Guide(description: "Audio sample rate Hz (44100, 48000, 16000).")
         var sampleRateHz: Int?
 
-        @Guide(description: "Optional audio channels (1 mono, 2 stereo).")
+        @Guide(description: "Audio channels (1 mono, 2 stereo).")
         var audioChannels: Int?
 
-        @Guide(description: "Optional start offset in seconds (-ss).")
+        @Guide(description: "Start offset seconds (-ss).")
         var startSeconds: Double?
 
-        @Guide(description: "Optional clip duration in seconds (-t).")
+        @Guide(description: "Clip duration seconds (-t).")
         var durationSeconds: Double?
 
-        @Guide(description: "Optional FFmpeg -vf video filter (e.g. 'scale=1280:-2', 'bwdif', 'hflip').")
+        @Guide(description: "FFmpeg -vf filter (e.g. 'scale=1280:-2', 'bwdif', 'hflip').")
         var videoFilter: String?
 
-        @Guide(description: "Optional FFmpeg -af audio filter (e.g. 'loudnorm', 'volume=1.5').")
+        @Guide(description: "FFmpeg -af filter (e.g. 'loudnorm', 'volume=1.5').")
         var audioFilter: String?
 
-        @Guide(description: "Optional multi-input -filter_complex graph (e.g. '[0:v][1:v]overlay=20:20[outv]').")
+        @Guide(description: "Multi-input -filter_complex graph (e.g. '[0:v][1:v]overlay=20:20[outv]').")
         var filterComplex: String?
 
-        @Guide(description: "Optional -map stream selectors (e.g. ['0:v:0', '0:a:1'] or ['0:s:0']).")
+        @Guide(description: "-map selectors (e.g. ['0:v:0', '0:a:1'] or ['0:s:0']).")
         var mapStreams: [String]?
 
-        @Guide(description: "Optional soft subtitle codec (mov_text, srt, ass, webvtt, copy) and 3-letter ISO language (kor, eng, jpn).")
+        @Guide(description: "Soft subtitle codec (mov_text, srt, ass, webvtt, copy).")
         var subtitleCodec: String?
 
-        @Guide(description: "Optional 3-letter ISO subtitle language (kor, eng, jpn).")
+        @Guide(description: "3-letter ISO subtitle language (kor, eng, jpn).")
         var subtitleLanguage: String?
 
-        @Guide(description: "Optional audio sync offset seconds (-itsoffset; + delays, - advances).")
+        @Guide(description: "Audio sync offset seconds (-itsoffset; + delays, - advances).")
         var audioDelaySeconds: Double?
 
-        @Guide(description: "Optional subtitle sync offset seconds (-itsoffset).")
+        @Guide(description: "Subtitle sync offset seconds (-itsoffset).")
         var subtitleDelaySeconds: Double?
 
-        @Guide(description: "Optional pixel format (e.g. yuv420p, p010le).")
+        @Guide(description: "Pixel format (e.g. yuv420p, p010le).")
         var pixelFormat: String?
 
-        @Guide(description: "True to tone-map HDR video to SDR (BT.709 yuv420p).")
+        @Guide(description: "Tone-map HDR to SDR (BT.709 yuv420p).")
         var toneMapHDRToSDR: Bool?
 
-        @Guide(description: "True to preserve 10-bit HDR (HEVC Main10 p010le + BT.2020 PQ).")
+        @Guide(description: "Preserve 10-bit HDR (HEVC Main10 p010le + BT.2020 PQ).")
         var preserveHDR10Bit: Bool?
 
-        @Guide(description: "True to strip all container metadata (-map_metadata -1).")
+        @Guide(description: "Strip container metadata (-map_metadata -1).")
         var stripMetadata: Bool?
 
-        @Guide(description: "Optional metadata tags separated by ';' (e.g. 'title=Song; artist=IU; album=Palette').")
+        @Guide(description: "Metadata tags separated by ';' (e.g. 'title=Song; artist=IU').")
         var metadataTags: String?
 
-        @Guide(description: "True to attach accompanying image file as album cover art (attached_pic).")
+        @Guide(description: "Attach image file as album cover art (attached_pic).")
         var attachCoverArt: Bool?
 
-        @Guide(description: "True to strip audio (-an).")
+        @Guide(description: "Strip audio (-an).")
         var disableAudio: Bool?
 
-        @Guide(description: "True to strip embedded subtitle streams (-sn).")
+        @Guide(description: "Strip embedded subtitle streams (-sn).")
         var disableSubtitles: Bool?
 
-        @Guide(description: "Optional target output size in MB (auto-calculates video bitrate from duration, e.g. 8, 25).")
+        @Guide(description: "Target output size in MB (auto-calculates bitrate, e.g. 8, 25).")
         var targetSizeMB: Double?
 
-        @Guide(description: "True to preserve video transparency/alpha channel (ProRes 4444, HEVC with alpha, VP9 yuva420p, or animated WebP).")
+        @Guide(description: "Preserve alpha channel (ProRes 4444, HEVC alpha, VP9 yuva420p, WebP).")
         var preserveAlpha: Bool?
     }
 

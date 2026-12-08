@@ -254,15 +254,23 @@ struct StudioRegressionTests {
     @Test
     func liveToolCatalogSyncAndZeroStaleLegacyToolNames() throws {
         let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let agentText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
         let workspaceText = try Self.readText(Self.viewModelsDir.appending(path: "StudioWorkspaceModel.swift"))
         let intentsText = try Self.readText(Self.intentsDir.appending(path: "SiriStudioAgentIntents.swift"))
         let skillText = try Self.readText(Self.skillMarkdownURL)
 
-        // Single-source-of-truth live tool catalog synchronization
+        // Single-source-of-truth live tool catalog synchronization & per-tool fair budgeting
         #expect(registryText.contains("static let liveToolCatalogSnapshot"))
         #expect(registryText.contains("let activeLiveDomains = Set(liveToolCatalogSnapshot.compactMap(\\.domain))"))
         #expect(registryText.contains("guard !liveForDescriptor.isEmpty else { continue }"))
+        #expect(registryText.contains("let perToolDescCap: Int?"))
+        #expect(registryText.contains("maxCharsPerToolOverride: Int? = nil"))
+        #expect(registryText.contains("func formatLiveTool("))
         #expect(registryText.contains("humanizedToolName"))
+        #expect(agentText.contains("nonisolated static func makeLocalSession("))
+        #expect(agentText.contains("private nonisolated static func coreCatalogTools(context: StudioAgentContext)"))
+        #expect(agentText.contains("private nonisolated static func fitCapabilitiesSummaryToContextBudget("))
+        #expect(agentText.contains("StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions)"))
         #expect(workspaceText.contains("lastInitialSuggestionsFingerprint"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md

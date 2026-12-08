@@ -130,6 +130,18 @@ enum StudioOnDeviceModelProvider {
         LanguageModelSession(model: model, dynamicInstructions: Instructions(instructions))
     }
 
+    /// Creates a 100% on-device session routed through `localLanguageModel` (`any LanguageModel`)
+    /// on OS 27+ (zero cloud / zero Private Cloud Compute) for recommendations, autocomplete,
+    /// follow-ups, and prompt enhancement.
+    nonisolated static func makeLocalSession(
+        instructions: String
+    ) -> LanguageModelSession {
+        if #available(iOS 27.0, macOS 27.0, *) {
+            return makeSession(model: localLanguageModel, instructions: instructions)
+        }
+        return makeSession(model: primaryModel, instructions: instructions)
+    }
+
     nonisolated static func makeSession(
         model: SystemLanguageModel = .default,
         tools: [any Tool],
@@ -707,6 +719,15 @@ enum StudioAgentRunner {
         }
     }
 
+    /// Shared Tier-1 catalog core tools (single source of truth for `registeredToolCatalogSnapshot`).
+    private nonisolated static func coreCatalogTools(context: StudioAgentContext) -> [any Tool] {
+        [
+            StudioTranscodeMediaTool(context: context),
+            StudioMediaInspectTool(context: context),
+            StudioWorkspaceFilesTool(context: context)
+        ]
+    }
+
     /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 19 Tier-2 domains),
     /// including each tool's compiled `GenerationSchema` signature, so `StudioCapabilityRegistry`
     /// automatically reflects any tool addition, rename, description edit, or `@Guide`/parameter change
@@ -718,12 +739,7 @@ enum StudioAgentRunner {
             onProgress: { _ in }
         )
         var snapshot: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)] = []
-        let coreTools: [any Tool] = [
-            StudioTranscodeMediaTool(context: probeContext),
-            StudioMediaInspectTool(context: probeContext),
-            StudioWorkspaceFilesTool(context: probeContext)
-        ]
-        for tool in coreTools {
+        for tool in coreCatalogTools(context: probeContext) {
             snapshot.append((nil, tool.name, tool.description, String(describing: tool.parameters)))
         }
         for domain in StudioMediaDomain.allCases {
@@ -1305,6 +1321,63 @@ extension StudioAgentRunner {
         return "Output language: Write strictly in natural English."
     }
 
+    /// Dynamically fits live-tool `capabilitiesSummary` + prompt instructions inside the device's
+    /// exact `FoundationModels` token budget (`tokenCount(for:)`) so recommendations, autocomplete,
+    /// follow-ups, and prompt enhancement never fail silently with `exceededContextWindowSize`
+    /// even when many mixed media types or 0 files are attached on 4K devices.
+    private nonisolated static func fitCapabilitiesSummaryToContextBudget(
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasZIPs: Bool,
+        hasTextDocuments: Bool,
+        hasTranscodableMedia: Bool,
+        fileCount: Int,
+        promptText: String,
+        buildInstructions: (String) -> String
+    ) async -> String {
+        let contextSize = StudioOnDeviceModelProvider.contextSizeTokens
+        let defaultSummary = StudioCapabilityRegistry.capabilitiesSummary(
+            hasVideos: hasVideos,
+            hasImages: hasImages,
+            hasAudio: hasAudio,
+            hasPDFs: hasPDFs,
+            hasZIPs: hasZIPs,
+            hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodableMedia,
+            fileCount: fileCount
+        )
+        guard #available(iOS 26.4, macOS 26.4, *) else {
+            return buildInstructions(defaultSummary)
+        }
+        let model = StudioOnDeviceModelProvider.primaryModel
+        let maxInputTokens = max(1_600, Int(Double(contextSize) * 0.68))
+        let promptTokens = (try? await model.tokenCount(for: promptText)) ?? 140
+        let candidateCaps: [Int?] = [nil, 120, 88, 60]
+        var lastBuilt = buildInstructions(defaultSummary)
+        for cap in candidateCaps {
+            let summary = cap == nil ? defaultSummary : StudioCapabilityRegistry.capabilitiesSummary(
+                hasVideos: hasVideos,
+                hasImages: hasImages,
+                hasAudio: hasAudio,
+                hasPDFs: hasPDFs,
+                hasZIPs: hasZIPs,
+                hasTextDocuments: hasTextDocuments,
+                hasTranscodableMedia: hasTranscodableMedia,
+                fileCount: fileCount,
+                maxCharsPerToolOverride: cap
+            )
+            let built = buildInstructions(summary)
+            lastBuilt = built
+            let instTokens = (try? await model.tokenCount(for: Instructions(built))) ?? (built.count / 4)
+            if instTokens + promptTokens <= maxInputTokens {
+                return built
+            }
+        }
+        return lastBuilt
+    }
+
     /// Generates 3 diverse, registry-synchronized follow-up prompts after a Studio run.
     nonisolated static func suggestFollowUpPrompts(
         originalPrompt: String,
@@ -1324,27 +1397,6 @@ extension StudioAgentRunner {
             StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
         }
         let effectiveCount = result.outputFiles.isEmpty ? max(1, attachedExtensions.count) : result.outputFiles.count
-        let caps = StudioCapabilityRegistry.capabilitiesSummary(
-            hasVideos: classified.hasVideos,
-            hasImages: classified.hasImages,
-            hasAudio: classified.hasAudio,
-            hasPDFs: classified.hasPDFs,
-            hasZIPs: classified.hasZIPs,
-            hasTextDocuments: hasText || classified.hasTextDocuments,
-            hasTranscodableMedia: hasTranscodable,
-            fileCount: effectiveCount
-        )
-        let instructions = """
-        You suggest 3 genuinely diverse, immediately executable natural-language follow-up commands for MyConverter Studio.
-        Rules:
-        - ALWAYS write every suggestion strictly in \(appLanguage), matching the user's active workflow language seamlessly.
-        - Keep each suggestion to one short, natural sentence (under 45 characters for CJK/Korean, under 9 words for European languages), with no icons, bullets, or numbering.
-        - NEVER include raw filenames.
-        - NEVER suggest converting a single file to the exact same format it already has.
-        - Make all 3 suggestions meaningfully DIFFERENT from each other and from the original prompt.
-        - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
-        \(caps)
-        """
         let contextPrompt = """
         \(nativeDirective)
         Original user request: "\(originalPrompt)"
@@ -1354,13 +1406,36 @@ extension StudioAgentRunner {
         Output formats: \(outputExts.isEmpty ? "text only" : outputExts)
         Has text output: \(hasText)
         """
+        let instructions = await fitCapabilitiesSummaryToContextBudget(
+            hasVideos: classified.hasVideos,
+            hasImages: classified.hasImages,
+            hasAudio: classified.hasAudio,
+            hasPDFs: classified.hasPDFs,
+            hasZIPs: classified.hasZIPs,
+            hasTextDocuments: hasText || classified.hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
+            fileCount: effectiveCount,
+            promptText: contextPrompt
+        ) { caps in
+            """
+            You suggest 3 genuinely diverse, immediately executable natural-language follow-up commands for MyConverter Studio.
+            Rules:
+            - ALWAYS write every suggestion strictly in \(appLanguage), matching the user's active workflow language seamlessly.
+            - Keep each suggestion to one short, natural sentence (under 45 characters for CJK/Korean, under 9 words for European languages), with no icons, bullets, or numbering.
+            - NEVER include raw filenames.
+            - NEVER suggest converting a single file to the exact same format it already has.
+            - Make all 3 suggestions meaningfully DIFFERENT from each other and from the original prompt.
+            - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
+            \(caps)
+            """
+        }
         let followUpOptions: GenerationOptions = {
             if #available(iOS 27.0, macOS 27.0, *) {
                 return GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
             }
             return GenerationOptions(samplingMode: .greedy)
         }()
-        guard let response = try? await StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions).respond(
+        guard let response = try? await StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions).respond(
             to: contextPrompt,
             generating: GenerableCategorizedFollowUps.self,
             options: followUpOptions
@@ -1433,29 +1508,9 @@ extension StudioAgentRunner {
         let hasTranscodable = hasVideos || hasImages || hasAudio || filenames.contains {
             StudioCapabilityRegistry.isTranscodableMediaFilename($0)
         }
-        let caps = StudioCapabilityRegistry.capabilitiesSummary(
-            hasVideos: hasVideos,
-            hasImages: hasImages,
-            hasAudio: hasAudio,
-            hasPDFs: hasPDFs,
-            hasZIPs: effectiveHasZIPs,
-            hasTextDocuments: hasTextDocuments,
-            hasTranscodableMedia: hasTranscodable,
-            fileCount: filenames.count
-        )
         let scopeNote = filenames.isEmpty
             ? "tailored for file-free creation (QR code, voice TTS, gradient poster, Markdown/PDF/Office docs) and media format/codec questions"
             : "tailored to the attached file metadata"
-        let instructions = """
-        You suggest 4 diverse, immediately executable natural-language commands for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio) \(scopeNote).
-        Rules:
-        - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
-        - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.
-        - NEVER include raw filenames.
-        - NEVER suggest converting a single file to the exact same format it already has.
-        - Suggest ONLY real capabilities listed below (automatically synced with Studio's registered tools):
-        \(caps)\(avoidBlock)
-        """
         let attachedExts = Array(Set(filenames.map { URL(filePath: $0).pathExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let formatsLine = attachedExts.isEmpty ? "" : "\nAttached formats: \(attachedExts)"
         let clippedMeta = richFileContext.map { $0.count > 480 ? String($0.prefix(480)) + "…" : $0 }
@@ -1465,8 +1520,30 @@ extension StudioAgentRunner {
         Attached file count: \(filenames.count)
         Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), zips=\(effectiveHasZIPs), textDocs=\(hasTextDocuments)\(formatsLine)\(metadataBlock)
         """
+        let instructions = await fitCapabilitiesSummaryToContextBudget(
+            hasVideos: hasVideos,
+            hasImages: hasImages,
+            hasAudio: hasAudio,
+            hasPDFs: hasPDFs,
+            hasZIPs: effectiveHasZIPs,
+            hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
+            fileCount: filenames.count,
+            promptText: prompt
+        ) { caps in
+            """
+            You suggest 4 diverse, immediately executable natural-language commands for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio) \(scopeNote).
+            Rules:
+            - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
+            - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.
+            - NEVER include raw filenames.
+            - NEVER suggest converting a single file to the exact same format it already has.
+            - Suggest ONLY real capabilities listed below (automatically synced with Studio's registered tools):
+            \(caps)\(avoidBlock)
+            """
+        }
 
-        let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
+        let session = StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions)
         let initialOptions: GenerationOptions = {
             if #available(iOS 27.0, macOS 27.0, *) {
                 return GenerationOptions(temperature: 0.6, toolCallingMode: .disallowed)
@@ -1552,28 +1629,6 @@ extension StudioAgentRunner {
         let hasTranscodable = hasVideos || hasImages || hasAudio || attachedExtensions.contains {
             StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
         }
-        let caps = StudioCapabilityRegistry.capabilitiesSummary(
-            hasVideos: hasVideos,
-            hasImages: hasImages,
-            hasAudio: hasAudio,
-            hasPDFs: hasPDFs,
-            hasZIPs: hasZIPs,
-            hasTextDocuments: hasTextDocuments,
-            hasTranscodableMedia: hasTranscodable,
-            fileCount: fileCount
-        )
-        let instructions = """
-        You generate 3 complementary, immediately executable natural-language Studio commands from the user's partial input:
-        1) directCompletion: completes the user's exact conversion/edit/analysis intent crisply.
-        2) chainedWorkflowExpansion: elevates the user's intent into a practical 2-step FFmpeg or Apple native workflow.
-        3) creativeAlternative: offers a distinct format, quality, or privacy-optimized alternative.
-        Rules:
-        - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), matching the user's natural typing language.
-        - Keep each to one natural sentence (under 50 chars for CJK/Korean, under 11 words for European languages), with NO icons, bullets, numbering, or quotes.
-        - NEVER include raw filenames or suggest converting a single file to the exact same format it already has.
-        - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
-        \(caps)\(avoidBlock)
-        """
         let cleanExts = Array(Set(attachedExtensions.map { $0.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let formatsLine = cleanExts.isEmpty ? "" : "\nAttached formats: \(cleanExts)"
         let clippedMeta = richFileContext.map { $0.count > 420 ? String($0.prefix(420)) + "…" : $0 }
@@ -1583,8 +1638,32 @@ extension StudioAgentRunner {
         Partial input: "\(effectiveInput)"
         Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(formatsLine)\(resultBlock)\(flowBlock)\(metadataBlock)
         """
+        let instructions = await fitCapabilitiesSummaryToContextBudget(
+            hasVideos: hasVideos,
+            hasImages: hasImages,
+            hasAudio: hasAudio,
+            hasPDFs: hasPDFs,
+            hasZIPs: hasZIPs,
+            hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
+            fileCount: fileCount,
+            promptText: query
+        ) { caps in
+            """
+            You generate 3 complementary, immediately executable natural-language Studio commands from the user's partial input:
+            1) directCompletion: completes the user's exact conversion/edit/analysis intent crisply.
+            2) chainedWorkflowExpansion: elevates the user's intent into a practical 2-step FFmpeg or Apple native workflow.
+            3) creativeAlternative: offers a distinct format, quality, or privacy-optimized alternative.
+            Rules:
+            - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), matching the user's natural typing language.
+            - Keep each to one natural sentence (under 50 chars for CJK/Korean, under 11 words for European languages), with NO icons, bullets, numbering, or quotes.
+            - NEVER include raw filenames or suggest converting a single file to the exact same format it already has.
+            - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
+            \(caps)\(avoidBlock)
+            """
+        }
         let lowerInput = trimmed.lowercased()
-        let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
+        let session = StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions)
         let liveOptions: GenerationOptions = {
             if #available(iOS 27.0, macOS 27.0, *) {
                 return GenerationOptions(temperature: 0.35, toolCallingMode: .disallowed)
@@ -1656,24 +1735,6 @@ extension StudioAgentRunner {
         let hasTranscodable = hasVideos || hasImages || hasAudio || attachedExtensions.contains {
             StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
         }
-        let caps = StudioCapabilityRegistry.capabilitiesSummary(
-            hasVideos: hasVideos,
-            hasImages: hasImages,
-            hasAudio: hasAudio,
-            hasPDFs: hasPDFs,
-            hasZIPs: hasZIPs,
-            hasTextDocuments: hasTextDocuments,
-            hasTranscodableMedia: hasTranscodable,
-            fileCount: fileCount
-        )
-        let instructions = """
-        You refine a brief or vague user command into one crisp, specific, immediately executable natural-language prompt for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio).
-        Rules:
-        - ALWAYS reply strictly in \(appLanguage), matching the user's active writing language organically.
-        - Keep it to 1 natural sentence (under 75 chars for CJK/Korean, under 18 words for European languages), with no quotes, prefixes, or explanations.
-        - Use ONLY real capabilities listed below (automatically synced with Studio's registered tools):
-        \(caps)
-        """
         let clippedMeta = richFileContext.map { $0.count > 420 ? String($0.prefix(420)) + "…" : $0 }
         let metadataBlock = (clippedMeta?.isEmpty == false) ? "\nMetadata:\n\(clippedMeta!)" : ""
         let query = """
@@ -1681,13 +1742,33 @@ extension StudioAgentRunner {
         User draft: "\(trimmed)"
         Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(metadataBlock)
         """
+        let instructions = await fitCapabilitiesSummaryToContextBudget(
+            hasVideos: hasVideos,
+            hasImages: hasImages,
+            hasAudio: hasAudio,
+            hasPDFs: hasPDFs,
+            hasZIPs: hasZIPs,
+            hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
+            fileCount: fileCount,
+            promptText: query
+        ) { caps in
+            """
+            You refine a brief or vague user command into one crisp, specific, immediately executable natural-language prompt for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio).
+            Rules:
+            - ALWAYS reply strictly in \(appLanguage), matching the user's active writing language organically.
+            - Keep it to 1 natural sentence (under 75 chars for CJK/Korean, under 18 words for European languages), with no quotes, prefixes, or explanations.
+            - Use ONLY real capabilities listed below (automatically synced with Studio's registered tools):
+            \(caps)
+            """
+        }
         let enhanceOptions: GenerationOptions = {
             if #available(iOS 27.0, macOS 27.0, *) {
                 return GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
             }
             return GenerationOptions(samplingMode: .greedy)
         }()
-        guard let response = try? await StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions).respond(
+        guard let response = try? await StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions).respond(
             to: query,
             generating: GenerableEnhancedPrompt.self,
             options: enhanceOptions
