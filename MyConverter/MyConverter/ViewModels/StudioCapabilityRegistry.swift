@@ -311,15 +311,31 @@ enum StudioCapabilityRegistry {
         )
     ]
 
+    /// Cached live snapshot of all compiled `FoundationModels.Tool`s so `domainCatalogForAgent`,
+    /// `relevantDomains`, `capabilitiesSummary`, and `capabilityFingerprint` stay 100% synchronized
+    /// with live compiled tools without re-instantiating tool schemas on every keystroke.
+    #if canImport(FoundationModels)
+    nonisolated static let liveToolCatalogSnapshot: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)] = {
+        StudioAgentRunner.registeredToolCatalogSnapshot()
+    }()
+    #endif
+
     /// Returns the ordered list of Tier-2 domains relevant to the currently attached files
     /// (supports `fileCount == 0` for file-free creation workflows like QR, TTS, posters, or docs).
+    /// Strictly filters to domains that currently have at least one live compiled `FoundationModels.Tool`.
     nonisolated static func relevantDomains(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
     ) -> [StudioMediaDomain] {
         let effectiveCount = max(0, fileCount)
+        #if canImport(FoundationModels)
+        let activeLiveDomains = Set(liveToolCatalogSnapshot.compactMap(\.domain))
+        #endif
         return descriptors.compactMap { desc -> StudioMediaDomain? in
             guard let domain = desc.domain else { return nil }
+            #if canImport(FoundationModels)
+            guard activeLiveDomains.contains(domain) else { return nil }
+            #endif
             guard effectiveCount >= desc.minFileCount else { return nil }
             guard attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds) else { return nil }
             return domain
@@ -328,7 +344,8 @@ enum StudioCapabilityRegistry {
 
     /// Compact domain menu injected into the agent's Tier-1 instructions so the on-device
     /// model knows every capability it can activate on demand for the currently attached files.
-    /// Automatically appends any newly compiled `FoundationModels.Tool` in a relevant domain.
+    /// Derived directly from live compiled `FoundationModels.Tool`s so adding, removing, renaming,
+    /// or editing any tool description immediately synchronizes the Tier-1 domain menu.
     nonisolated static func domainCatalogForAgent(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
@@ -346,25 +363,30 @@ enum StudioCapabilityRegistry {
             return relevant.count >= 10 ? 220 : nil
         }()
         #if canImport(FoundationModels)
-        let liveByDomain = Dictionary(grouping: StudioAgentRunner.registeredToolCatalogSnapshot()) { $0.domain }
-        #endif
-        return relevant.map { desc in
-            var summary = desc.agentCatalogSummary
-            #if canImport(FoundationModels)
-            if let domain = desc.domain, let liveTools = liveByDomain[domain] {
-                let declaredSet = Set(desc.toolNames)
-                let extraTools = liveTools.filter { !declaredSet.contains($0.name) }
-                if !extraTools.isEmpty {
-                    let extras = extraTools.map { "\($0.name): \($0.description)" }.joined(separator: "; ")
-                    summary += " | \(extras)"
-                }
+        let liveByDomain = Dictionary(grouping: liveToolCatalogSnapshot) { $0.domain }
+        return relevant.compactMap { desc -> String? in
+            guard let domain = desc.domain,
+                  let liveTools = liveByDomain[domain],
+                  !liveTools.isEmpty else {
+                return nil
             }
-            #endif
+            let liveToolNames = liveTools.map { "`\($0.name)`" }.joined(separator: ", ")
+            let liveDescriptions = liveTools.map { "\($0.name): \($0.description)" }.joined(separator: " | ")
+            let summary = "\(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
             if let cap = maxSummaryChars, summary.count > cap {
                 return "- \(String(summary.prefix(cap)))…"
             }
             return "- \(summary)"
         }.joined(separator: "\n")
+        #else
+        return relevant.map { desc in
+            let summary = desc.agentCatalogSummary
+            if let cap = maxSummaryChars, summary.count > cap {
+                return "- \(String(summary.prefix(cap)))…"
+            }
+            return "- \(summary)"
+        }.joined(separator: "\n")
+        #endif
     }
 
     /// Deterministic fingerprint derived from all registered `descriptors` AND live compiled
@@ -397,7 +419,7 @@ enum StudioCapabilityRegistry {
             mix(desc.suggestionCapabilityLine)
         }
         #if canImport(FoundationModels)
-        for liveTool in StudioAgentRunner.registeredToolCatalogSnapshot() {
+        for liveTool in liveToolCatalogSnapshot {
             mix(liveTool.domain?.rawValue ?? "core")
             mix(liveTool.name)
             mix(liveTool.description)
@@ -434,15 +456,42 @@ enum StudioCapabilityRegistry {
         return map
     }()
 
+    /// Converts an unregistered camelCase tool name (e.g. `spatialAudioLab`) into a readable label
+    /// so newly added `FoundationModels.Tool`s get clean step badges automatically.
+    private nonisolated static func humanizedToolName(_ toolName: String) -> String {
+        let trimmed = toolName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return String(localized: "Running Studio tool") }
+        var words: [String] = []
+        var current = ""
+        for ch in trimmed {
+            if ch == "_" || ch == "-" {
+                if !current.isEmpty { words.append(current); current = "" }
+                continue
+            }
+            if ch.isUppercase, let last = current.last, last.isLowercase {
+                words.append(current)
+                current = String(ch)
+            } else {
+                current.append(ch)
+            }
+        }
+        if !current.isEmpty { words.append(current) }
+        guard !words.isEmpty else { return String(localized: "Running Studio tool") }
+        return words.map { word in
+            if word.count <= 4 && word.allSatisfy(\.isUppercase) { return word }
+            return word.prefix(1).uppercased() + word.dropFirst()
+        }.joined(separator: " ")
+    }
+
     /// Single-source-of-truth localized step label for every registered Studio tool name.
     nonisolated static func stepDisplayName(forToolName toolName: String) -> String {
-        stepDisplayNamesByToolName[toolName] ?? String(localized: "Running Studio tool")
+        stepDisplayNamesByToolName[toolName] ?? humanizedToolName(toolName)
     }
 
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
-    /// autocomplete, follow-up, and prompt-enhancement sessions directly from live compiled
-    /// `FoundationModels.Tool` metadata and `descriptors`, ensuring any tool addition, removal,
-    /// or description update stays synchronized automatically.
+    /// autocomplete, follow-up, and prompt-enhancement sessions strictly from live compiled
+    /// `FoundationModels.Tool` metadata, ensuring any tool addition, removal, rename, or
+    /// description update stays synchronized automatically with zero stale fallbacks.
     nonisolated static func capabilitiesSummary(
         hasVideos: Bool,
         hasImages: Bool,
@@ -478,7 +527,7 @@ enum StudioCapabilityRegistry {
             return matching.count >= 8 ? 220 : 340
         }()
         #if canImport(FoundationModels)
-        let liveSnapshot = StudioAgentRunner.registeredToolCatalogSnapshot()
+        let liveSnapshot = liveToolCatalogSnapshot
         let liveToolsByDomain = Dictionary(grouping: liveSnapshot) { $0.domain }
         let liveToolsByName = Dictionary(uniqueKeysWithValues: liveSnapshot.map { ($0.name, $0) })
         var lines: [String] = []
@@ -490,17 +539,12 @@ enum StudioCapabilityRegistry {
             } else {
                 liveForDescriptor = desc.toolNames.compactMap { liveToolsByName[$0] }
             }
+            // Never fall back to static descriptor text when a tool/domain has been removed from live buildDomainTools.
+            guard !liveForDescriptor.isEmpty else { continue }
             for tool in liveForDescriptor {
                 coveredToolNames.insert(tool.name)
             }
-            // Prefer live compiled tool descriptions so editing any Tool.description immediately
-            // reflects in recommended prompts, autocomplete, and follow-ups without manual duplication.
-            let line: String
-            if !liveForDescriptor.isEmpty {
-                line = liveForDescriptor.map { "\($0.name): \($0.description)" }.joined(separator: " | ")
-            } else {
-                line = desc.suggestionCapabilityLine
-            }
+            let line = liveForDescriptor.map { "\($0.name): \($0.description)" }.joined(separator: " | ")
             lines.append(line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line)
         }
         let relevantDomainSet = Set(matching.compactMap(\.domain))

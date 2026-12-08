@@ -250,4 +250,42 @@ struct StudioRegressionTests {
             #expect(skillText.contains(domain), "SKILL.md missing Tier-2 domain \(domain)")
         }
     }
+
+    @Test
+    func liveToolCatalogSyncAndZeroStaleLegacyToolNames() throws {
+        let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let workspaceText = try Self.readText(Self.viewModelsDir.appending(path: "StudioWorkspaceModel.swift"))
+        let intentsText = try Self.readText(Self.intentsDir.appending(path: "SiriStudioAgentIntents.swift"))
+        let skillText = try Self.readText(Self.skillMarkdownURL)
+
+        // Single-source-of-truth live tool catalog synchronization
+        #expect(registryText.contains("static let liveToolCatalogSnapshot"))
+        #expect(registryText.contains("let activeLiveDomains = Set(liveToolCatalogSnapshot.compactMap(\\.domain))"))
+        #expect(registryText.contains("guard !liveForDescriptor.isEmpty else { continue }"))
+        #expect(registryText.contains("humanizedToolName"))
+        #expect(workspaceText.contains("lastInitialSuggestionsFingerprint"))
+
+        // Zero stale deleted legacy tool names in Siri intents and SKILL.md
+        let deletedLegacyTools = [
+            "deliverTextResult",
+            "readAttachedTextFile",
+            "createCalendarInvite",
+            "createContactCard",
+            "createSlideDeck",
+            "createChecklistPDF",
+            "createFlashcardsPDF",
+            "createSocialCarousel",
+            "createTimelineInfographic",
+            "createComparisonMatrix",
+            "createQuoteCard",
+            "createMindMap",
+            "createDataChart",
+            "compareTextFiles",
+            "generateVoiceoverAudio"
+        ]
+        for legacy in deletedLegacyTools {
+            #expect(!intentsText.contains(legacy), "Stale legacy tool name '\(legacy)' found in SiriStudioAgentIntents.swift")
+            #expect(!skillText.contains(legacy), "Stale legacy tool name '\(legacy)' found in SKILL.md")
+        }
+    }
 }

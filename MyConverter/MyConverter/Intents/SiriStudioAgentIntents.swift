@@ -497,7 +497,7 @@ struct SpeakStudioSummaryIntent: AppIntent {
         let hasTextDocs = StudioWorkspaceModel.isTextDocumentFile(inputFile)
 
         let preferredLang = Locale.preferredLanguages.first ?? "en"
-        let voicePrompt = "Extract the content of this file and deliver a clear, spoken-friendly 3-sentence summary in \(preferredLang) via deliverTextResult."
+        let voicePrompt = "Extract the content of this file and deliver a clear, spoken-friendly 3-sentence summary in \(preferredLang)."
 
         if let result = try await StudioAgentRunner.run(
             prompt: voicePrompt,
@@ -869,8 +869,8 @@ struct TranslateFileWithStudioIntent: AppIntent, ProgressReportingIntent {
         let lang = targetLanguage.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedLang = lang.isEmpty ? "Korean" : lang
         let exportClause = saveAsPDF
-            ? "and save it as a PDF via deliverTextResult(saveAsFile: true, fileExtension: \"pdf\")"
-            : "and present it via deliverTextResult(saveAsFile: false)"
+            ? "and save the translation as a PDF file"
+            : "and present the translated text directly"
         let prompt = "Extract all text or speech from this file, translate it naturally and accurately into \(resolvedLang), \(exportClause)."
 
         progress.totalUnitCount = 100
@@ -938,7 +938,7 @@ struct CreateMeetingNotesWithStudioIntent: AppIntent, ProgressReportingIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let ext = saveAsPDF ? "pdf" : "md"
-        let prompt = "Transcribe or extract all content from this file, then organize it into clear structured Meeting Notes (1. Summary, 2. Key Decisions, 3. Action Items) in \(preferredLang) and save via deliverTextResult(title: \"Meeting Notes\", saveAsFile: true, fileExtension: \"\(ext)\")."
+        let prompt = "Transcribe or extract all content from this file, then organize it into clear structured Meeting Notes (1. Summary, 2. Key Decisions, 3. Action Items) in \(preferredLang) and save as a .\(ext) file titled \"Meeting Notes\"."
 
         progress.totalUnitCount = 100
         progress.completedUnitCount = 5
@@ -1005,7 +1005,7 @@ struct CreateStudyGuideWithStudioIntent: AppIntent, ProgressReportingIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let ext = saveAsHTML ? "html" : "pdf"
-        let prompt = "Extract all text or speech from this file, then create a concise, high-clarity Study Guide in \(preferredLang) with: 1) Core Summary, 2) Key Concepts, and 3) 5 Review Q&A Flashcards. Save via deliverTextResult(title: \"Study Guide\", saveAsFile: true, fileExtension: \"\(ext)\")."
+        let prompt = "Extract all text or speech from this file, then create a concise, high-clarity Study Guide in \(preferredLang) with: 1) Core Summary, 2) Key Concepts, and 3) 5 Review Q&A Flashcards. Save as a .\(ext) file titled \"Study Guide\"."
 
         progress.totalUnitCount = 100
         progress.completedUnitCount = 5
@@ -1061,7 +1061,7 @@ struct ExtractCalendarEventWithStudioIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
-        let prompt = "Extract all visible text or speech from this file, identify the event title, date, start time, end time, location, and key details, and generate an Apple Calendar invite via createCalendarInvite."
+        let prompt = "Extract all visible text or speech from this file, identify the event title, date, start time, end time, location, and key details, and generate an import-ready Apple Calendar (.ics) invite file."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: [inputFile], request: prompt)
         return .result(
             value: outcome.files,
@@ -1097,7 +1097,7 @@ struct ScanBusinessCardToContactIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
-        let prompt = "Extract all text from this business card using Vision OCR or PDF extraction, parse the person's full name, company/organization, job title, phone number, email, website, and notes, and generate an Apple Contacts card via createContactCard."
+        let prompt = "Extract all text from this business card using Vision OCR or PDF extraction, parse the person's full name, company/organization, job title, phone number, email, website, and notes, and generate an Apple Contacts (.vcf) vCard."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: [inputFile], request: prompt)
         return .result(
             value: outcome.files,
@@ -1133,7 +1133,7 @@ struct ScanReceiptToExpenseCSVIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
-        let prompt = "Extract all text from these receipt/invoice files using Vision OCR or PDF text extraction, parse each entry into clean CSV columns (Date,Merchant,Category,Total,Currency), and save via deliverTextResult(title: \"Expenses\", saveAsFile: true, fileExtension: \"csv\")."
+        let prompt = "Extract all text from these receipt/invoice files using Vision OCR or PDF text extraction, parse each entry into clean CSV columns (Date,Merchant,Category,Total,Currency), and save as an Expenses CSV file."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: inputFiles, request: prompt)
         return .result(
             value: outcome.files,
@@ -1183,7 +1183,7 @@ struct CreatePresentationDeckWithStudioIntent: AppIntent, ProgressReportingInten
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
-        let prompt = "\(sourceClause)design a crisp 5-slide 16:9 presentation deck about \"\(topic)\" in \(preferredLang) using createSlideDeck with concise titles and bullet points."
+        let prompt = "\(sourceClause)design a crisp 5-slide 16:9 presentation slide deck PDF about \"\(topic)\" in \(preferredLang) with concise titles and bullet points."
         progress.totalUnitCount = 100
         progress.completedUnitCount = 5
         let intentProgress = progress
@@ -1441,7 +1441,7 @@ struct CreateChecklistWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
-        let prompt = "\(sourceClause)create a clear, practical printable checklist PDF about \"\(topic)\" in \(preferredLang) using createChecklistPDF."
+        let prompt = "\(sourceClause)create a clear, practical printable checklist PDF about \"\(topic)\" in \(preferredLang)."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: prompt)
         return .result(
             value: outcome.files,
@@ -1491,7 +1491,7 @@ struct CreateFlashcardsWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
-        let prompt = "\(sourceClause)create 8 clear, exam-ready Q&A study flashcards about \"\(topic)\" in \(preferredLang) using createFlashcardsPDF."
+        let prompt = "\(sourceClause)create 8 clear, exam-ready Q&A study flashcards PDF about \"\(topic)\" in \(preferredLang)."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: prompt)
         return .result(
             value: outcome.files,
@@ -1590,7 +1590,7 @@ struct CreateSocialCarouselWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
-        let prompt = "\(sourceClause)design a punchy 5-slide 4:5 social media carousel about \"\(topic)\" in \(preferredLang) using createSocialCarousel."
+        let prompt = "\(sourceClause)design a punchy 5-slide 4:5 social media carousel PNG set about \"\(topic)\" in \(preferredLang)."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: prompt)
         return .result(
             value: outcome.files,
@@ -1709,7 +1709,7 @@ struct CreateTimelineWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
-        let prompt = "\(sourceClause)create a clean 4-milestone visual timeline roadmap about \"\(topic)\" in \(preferredLang) using createTimelineInfographic."
+        let prompt = "\(sourceClause)create a clean 4-milestone visual timeline roadmap infographic about \"\(topic)\" in \(preferredLang)."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: prompt)
         return .result(
             value: outcome.files,
@@ -1758,7 +1758,7 @@ struct CreateComparisonMatrixWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let hasFiles = (inputFiles?.isEmpty == false)
         let sourceClause = hasFiles ? "First extract the content from the attached file(s), then " : ""
-        let prompt = "\(sourceClause)build a crisp visual side-by-side comparison matrix for \"\(topic)\" in \(preferredLang) using createComparisonMatrix with clear options, criteria, and pipe-separated cell values."
+        let prompt = "\(sourceClause)build a crisp visual side-by-side comparison matrix for \"\(topic)\" in \(preferredLang) with clear options, criteria, and structured cell values."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: inputFiles, request: prompt)
         return .result(
             value: outcome.files,
@@ -1808,7 +1808,7 @@ struct CreateQuoteCardWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file and pick the single most impactful quote, then " : ""
-        let instruction = "\(sourceClause)design an editorial quote card PNG for \"\(prompt)\" in \(preferredLang) using createQuoteCard."
+        let instruction = "\(sourceClause)design an editorial quote card PNG for \"\(prompt)\" in \(preferredLang)."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: instruction)
         return .result(
             value: outcome.files,
@@ -1858,7 +1858,7 @@ struct CreateMindMapWithStudioIntent: AppIntent {
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
-        let prompt = "\(sourceClause)create a clear 6-branch radial visual mind map about \"\(topic)\" in \(preferredLang) using createMindMap."
+        let prompt = "\(sourceClause)create a clear 6-branch radial visual mind map diagram PNG about \"\(topic)\" in \(preferredLang)."
         let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: prompt)
         return .result(
             value: outcome.files,
@@ -1967,9 +1967,9 @@ struct AnalyzeDataWithStudioIntent: AppIntent, ProgressReportingIntent {
             ? " Focus on: \"\(focus!)\"."
             : ""
         let chartClause = includeChart
-            ? " Then visualize the top aggregated metric as a clean chart PNG using createDataChart."
-            : " Then present concise, accurate insights in \(preferredLang) via deliverTextResult."
-        let prompt = "Run readAttachedTextFile(operation: \"analyzeData\") to compute exact statistics for this dataset.\(focusClause)\(chartClause)"
+            ? " Then visualize the top aggregated metric as a clean chart PNG."
+            : " Then present concise, accurate insights in \(preferredLang)."
+        let prompt = "Analyze this structured dataset and compute exact statistics.\(focusClause)\(chartClause)"
 
         progress.totalUnitCount = 100
         progress.completedUnitCount = 5

@@ -162,6 +162,7 @@ final class StudioWorkspaceModel {
     var pinnedPrompts: [String] = StudioWorkspaceModel.savedPinnedPrompts()
     var recentExecutedPrompts: [String] = StudioWorkspaceModel.savedRecentPrompts()
     var aiInitialSuggestions: [StudioSuggestionItem] = []
+    @ObservationIgnored private var lastInitialSuggestionsFingerprint: String = ""
     var aiLiveTypingSuggestions: [StudioSuggestionItem] = []
     var liveTypingQueryKey: String = ""
     @ObservationIgnored private var aiLiveTypingCache: [String: [StudioSuggestionItem]] = [:]
@@ -566,7 +567,8 @@ final class StudioWorkspaceModel {
     }
 
     func ensureInitialSuggestionsIfNeeded() {
-        guard !isRunning, aiInitialSuggestions.isEmpty, initialSuggestionTask == nil else { return }
+        let fingerprintStale = lastInitialSuggestionsFingerprint != StudioCapabilityRegistry.capabilityFingerprint
+        guard !isRunning, (aiInitialSuggestions.isEmpty || fingerprintStale), initialSuggestionTask == nil else { return }
         refreshFileSignalsAndSuggestions()
     }
 
@@ -723,6 +725,7 @@ final class StudioWorkspaceModel {
                 )
                 let filtered = self?.sanitizeAISuggestions(generated) ?? []
                 guard !Task.isCancelled, let self, self.attachedURLs.isEmpty, !filtered.isEmpty else { return }
+                self.lastInitialSuggestionsFingerprint = StudioCapabilityRegistry.capabilityFingerprint
                 self.aiInitialSuggestions = filtered.enumerated().map { idx, text in
                     StudioSuggestionItem(
                         id: "ai-init-empty-\(idx)-\(text.hashValue)",
@@ -797,6 +800,7 @@ final class StudioWorkspaceModel {
                 guard !Task.isCancelled, let self, !filtered.isEmpty else { return }
                 let livePaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
                 guard livePaths == snapshotPaths else { return }
+                self.lastInitialSuggestionsFingerprint = StudioCapabilityRegistry.capabilityFingerprint
                 self.aiInitialSuggestions = filtered.enumerated().map { idx, text in
                     StudioSuggestionItem(
                         id: "ai-init-\(idx)-\(text.hashValue)",
