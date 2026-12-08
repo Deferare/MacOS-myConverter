@@ -871,6 +871,465 @@ nonisolated enum StudioImageIOAppleEngines {
         return makeOutputFile(url: destURL, filename: "favicon.ico")
     }
 
+    // MARK: - 8. Apple Vision Aligned & Feathered Panorama Stitcher (2–8 Overlapping Photos → Display P3 PNG)
+
+    struct PanoramaStitchResult: Sendable {
+        let output: StudioOutputFile
+        let stitchedCount: Int
+        let dimensions: String
+    }
+
+    static func stitchPanorama(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PanoramaStitchResult {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let capped = Array(files.prefix(8))
+
+        var loaded: [CGImage] = []
+        for (idx, file) in capped.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let cg: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 1600
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            if let cg { loaded.append(cg) }
+            onSubProgress?(0.25 * Double(idx + 1) / Double(max(1, capped.count)))
+        }
+        guard loaded.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+
+        // Normalize heights to first image height so Vision translational alignment is exact
+        let targetH = loaded[0].height
+        var normalizedCGs: [CGImage] = [loaded[0]]
+        let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        for cg in loaded.dropFirst() {
+            if cg.height == targetH {
+                normalizedCGs.append(cg)
+            } else {
+                let scale = CGFloat(targetH) / max(1, CGFloat(cg.height))
+                let newW = max(2, Int((CGFloat(cg.width) * scale).rounded()))
+                let scaled = CIImage(cgImage: cg).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                if let outCG = ciContext.createCGImage(scaled, from: CGRect(x: 0, y: 0, width: newW, height: targetH), format: .RGBA8, colorSpace: colorSpace) {
+                    normalizedCGs.append(outCG)
+                }
+            }
+        }
+
+        // Estimate cumulative (x, y) placement for each frame via Vision VNTranslationalImageRegistrationRequest
+        var origins: [CGPoint] = [.zero]
+        for i in 1..<normalizedCGs.count {
+            try Task.checkCancellation()
+            let prevCG = normalizedCGs[i - 1]
+            let curCG = normalizedCGs[i]
+            var stepX = CGFloat(prevCG.width) * 0.72
+            var stepY: CGFloat = 0
+
+            let req = VNTranslationalImageRegistrationRequest(targetedCGImage: curCG)
+            let handler = VNImageRequestHandler(cgImage: prevCG, options: [:])
+            if (try? handler.perform([req])) != nil,
+               let obs = req.results?.first as? VNImageTranslationAlignmentObservation {
+                let tx = obs.alignmentTransform.tx
+                let ty = obs.alignmentTransform.ty
+                // Accept plausible horizontal overlap (10%–95% of frame width) and modest vertical drift
+                if abs(tx) > CGFloat(prevCG.width) * 0.05 && abs(tx) < CGFloat(prevCG.width) * 0.95 {
+                    stepX = tx
+                }
+                if abs(ty) < CGFloat(targetH) * 0.25 {
+                    stepY = ty
+                }
+            }
+            let prevOrigin = origins[i - 1]
+            origins.append(CGPoint(x: prevOrigin.x + stepX, y: prevOrigin.y + stepY))
+            onSubProgress?(0.25 + 0.45 * Double(i) / Double(max(1, normalizedCGs.count - 1)))
+        }
+
+        // Compute tight bounding box across all aligned frames
+        var minX = CGFloat.greatestFiniteMagnitude
+        var minY = CGFloat.greatestFiniteMagnitude
+        var maxX = -CGFloat.greatestFiniteMagnitude
+        var maxY = -CGFloat.greatestFiniteMagnitude
+        for (i, cg) in normalizedCGs.enumerated() {
+            let o = origins[i]
+            minX = min(minX, o.x)
+            minY = min(minY, o.y)
+            maxX = max(maxX, o.x + CGFloat(cg.width))
+            maxY = max(maxY, o.y + CGFloat(cg.height))
+        }
+
+        let rawW = max(2, Int((maxX - minX).rounded()))
+        let rawH = max(2, Int((maxY - minY).rounded()))
+        // Cap canvas dimension to 8192px to prevent GPU OOM
+        let scaleDown: CGFloat = min(1.0, 8192.0 / CGFloat(max(rawW, rawH)))
+        let canvasW = max(2, Int((CGFloat(rawW) * scaleDown).rounded()))
+        let canvasH = max(2, Int((CGFloat(rawH) * scaleDown).rounded()))
+        let canvasRect = CGRect(x: 0, y: 0, width: canvasW, height: canvasH)
+
+        var composite = CIImage.empty()
+        for (i, cg) in normalizedCGs.enumerated() {
+            try Task.checkCancellation()
+            var img = CIImage(cgImage: cg)
+            let dx = (origins[i].x - minX) * scaleDown
+            let dy = (origins[i].y - minY) * scaleDown
+            if scaleDown < 0.999 {
+                img = img.transformed(by: CGAffineTransform(scaleX: scaleDown, y: scaleDown))
+            }
+            img = img.transformed(by: CGAffineTransform(translationX: dx, y: dy))
+
+            if i == 0 {
+                composite = img
+            } else {
+                // Linear alpha feathering across the leading seam edge for smooth exposure transition
+                let imgExtent = img.extent
+                let featherWidth = min(imgExtent.width * 0.22, 160.0 * scaleDown)
+                if featherWidth > 4,
+                   let grad = CIFilter(name: "CILinearGradient"),
+                   let blend = CIFilter(name: "CIBlendWithMask") {
+                    grad.setValue(CIVector(x: imgExtent.minX, y: 0), forKey: "inputPoint0")
+                    grad.setValue(CIColor(red: 0, green: 0, blue: 0, alpha: 1), forKey: "inputColor0")
+                    grad.setValue(CIVector(x: imgExtent.minX + featherWidth, y: 0), forKey: "inputPoint1")
+                    grad.setValue(CIColor(red: 1, green: 1, blue: 1, alpha: 1), forKey: "inputColor1")
+                    if let mask = grad.outputImage?.cropped(to: imgExtent) {
+                        blend.setValue(img, forKey: kCIInputImageKey)
+                        blend.setValue(composite, forKey: kCIInputBackgroundImageKey)
+                        blend.setValue(mask, forKey: kCIInputMaskImageKey)
+                        composite = (blend.outputImage ?? img.composited(over: composite))
+                    } else {
+                        composite = img.composited(over: composite)
+                    }
+                } else {
+                    composite = img.composited(over: composite)
+                }
+            }
+            onSubProgress?(0.7 + 0.25 * Double(i + 1) / Double(normalizedCGs.count))
+        }
+
+        guard let finalCG = ciContext.createCGImage(composite, from: canvasRect, format: .RGBA8, colorSpace: colorSpace) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let baseStem = safeStem(from: files[0].filename, fallback: "panorama")
+        let destURL = outputDir.appending(
+            path: "\(baseStem)_panorama_\(UUID().uuidString.prefix(6)).png",
+            directoryHint: .notDirectory
+        )
+        try writeCGImage(finalCG, to: destURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+        return PanoramaStitchResult(
+            output: makeOutputFile(url: destURL, filename: "\(baseStem)_panorama.png"),
+            stitchedCount: normalizedCGs.count,
+            dimensions: "\(canvasW)×\(canvasH)"
+        )
+    }
+
+    // MARK: - 9. Apple Vision + Local Laplacian Focus Stacking (Macro / Product All-in-Focus Fusion)
+
+    struct FocusStackResult: Sendable {
+        let output: StudioOutputFile
+        let stackedCount: Int
+        let dimensions: String
+    }
+
+    static func mergeFocusStack(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> FocusStackResult {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let capped = Array(files.prefix(7))
+
+        var loadedCGs: [CGImage] = []
+        for (idx, file) in capped.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let cg: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 2048
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            if let cg { loadedCGs.append(cg) }
+            onSubProgress?(0.2 * Double(idx + 1) / Double(max(1, capped.count)))
+        }
+        guard loadedCGs.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+
+        let refCG = loadedCGs[0]
+        let w = refCG.width
+        let h = refCG.height
+        let canvasRect = CGRect(x: 0, y: 0, width: w, height: h)
+        let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        let pixelCount = w * h
+
+        var bestSharpness = [Float](repeating: -1.0, count: pixelCount)
+        var outRGBA = [UInt8](repeating: 255, count: pixelCount * 4)
+
+        for (index, cg) in loadedCGs.enumerated() {
+            try Task.checkCancellation()
+            var workingCI = CIImage(cgImage: cg)
+            if cg.width != w || cg.height != h {
+                let sx = CGFloat(w) / max(1, CGFloat(cg.width))
+                let sy = CGFloat(h) / max(1, CGFloat(cg.height))
+                workingCI = workingCI.transformed(by: CGAffineTransform(scaleX: sx, y: sy)).cropped(to: canvasRect)
+            }
+            if index > 0 {
+                let req = VNTranslationalImageRegistrationRequest(targetedCGImage: cg)
+                let handler = VNImageRequestHandler(cgImage: refCG, options: [:])
+                if (try? handler.perform([req])) != nil,
+                   let obs = req.results?.first as? VNImageTranslationAlignmentObservation {
+                    let tx = obs.alignmentTransform.tx
+                    let ty = obs.alignmentTransform.ty
+                    if abs(tx) < CGFloat(w) * 0.12 && abs(ty) < CGFloat(h) * 0.12 {
+                        workingCI = workingCI.clampedToExtent()
+                            .transformed(by: CGAffineTransform(translationX: tx, y: ty))
+                            .cropped(to: canvasRect)
+                    }
+                }
+            }
+
+            var rgba = [UInt8](repeating: 0, count: pixelCount * 4)
+            rgba.withUnsafeMutableBytes { ptr in
+                guard let base = ptr.baseAddress else { return }
+                ciContext.render(
+                    workingCI,
+                    toBitmap: base,
+                    rowBytes: w * 4,
+                    bounds: canvasRect,
+                    format: .RGBA8,
+                    colorSpace: colorSpace
+                )
+            }
+
+            // Compute luminance array
+            var luma = [Float](repeating: 0, count: pixelCount)
+            for p in 0..<pixelCount {
+                let b = p * 4
+                luma[p] = 0.2126 * Float(rgba[b]) + 0.7152 * Float(rgba[b + 1]) + 0.0722 * Float(rgba[b + 2])
+            }
+
+            // 4-neighbor Laplacian sharpness energy per pixel (winner-takes-all focus selection)
+            for y in 0..<h {
+                let yUp = max(0, y - 1) * w
+                let yMid = y * w
+                let yDown = min(h - 1, y + 1) * w
+                for x in 0..<w {
+                    let p = yMid + x
+                    let xLeft = max(0, x - 1)
+                    let xRight = min(w - 1, x + 1)
+                    let center = luma[p]
+                    let lap = abs(4.0 * center - luma[yUp + x] - luma[yDown + x] - luma[yMid + xLeft] - luma[yMid + xRight])
+                    if lap > bestSharpness[p] {
+                        bestSharpness[p] = lap
+                        let b = p * 4
+                        outRGBA[b] = rgba[b]
+                        outRGBA[b + 1] = rgba[b + 1]
+                        outRGBA[b + 2] = rgba[b + 2]
+                        outRGBA[b + 3] = 255
+                    }
+                }
+            }
+            onSubProgress?(0.2 + 0.72 * Double(index + 1) / Double(loadedCGs.count))
+        }
+
+        let provider = CGDataProvider(data: Data(outRGBA) as CFData)
+        guard let provider,
+              let stackedCG = CGImage(
+                  width: w,
+                  height: h,
+                  bitsPerComponent: 8,
+                  bitsPerPixel: 32,
+                  bytesPerRow: w * 4,
+                  space: colorSpace,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  provider: provider,
+                  decode: nil,
+                  shouldInterpolate: true,
+                  intent: .defaultIntent
+              ) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let baseStem = safeStem(from: files[0].filename, fallback: "focus_stack")
+        let destURL = outputDir.appending(
+            path: "\(baseStem)_focus_stack_\(UUID().uuidString.prefix(6)).png",
+            directoryHint: .notDirectory
+        )
+        try writeCGImage(stackedCG, to: destURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+        return FocusStackResult(
+            output: makeOutputFile(url: destURL, filename: "\(baseStem)_focus_stack.png"),
+            stackedCount: loadedCGs.count,
+            dimensions: "\(w)×\(h)"
+        )
+    }
+
+    // MARK: - 10. Transparent RGBA Sprite Sheet PNG + JSON Frame Atlas Builder (CoreGraphics + ImageIO)
+
+    struct SpriteSheetResult: Sendable {
+        let outputs: [StudioOutputFile]
+        let frameCount: Int
+        let columns: Int
+        let rows: Int
+        let cellSize: String
+    }
+
+    static func createSpriteSheetPNG(
+        _ files: [IntentFile],
+        columns: Int = 0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> SpriteSheetResult {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+        let outputDir = try studioOutputDirectory()
+        let capped = Array(files.prefix(64))
+
+        var sprites: [(name: String, image: CGImage)] = []
+        var maxCellW = 64
+        var maxCellH = 64
+        for (idx, file) in capped.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let cg: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 512
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            if let cg {
+                sprites.append((file.filename, cg))
+                maxCellW = max(maxCellW, cg.width)
+                maxCellH = max(maxCellH, cg.height)
+            }
+            onSubProgress?(0.45 * Double(idx + 1) / Double(max(1, capped.count)))
+        }
+        guard sprites.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+
+        let cols = columns > 0
+            ? max(1, min(columns, sprites.count))
+            : max(2, Int(ceil(sqrt(Double(sprites.count)))))
+        let rows = Int(ceil(Double(sprites.count) / Double(cols)))
+
+        let sheetW = cols * maxCellW
+        let sheetH = rows * maxCellH
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+        guard let ctx = CGContext(
+            data: nil,
+            width: sheetW,
+            height: sheetH,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.clear(CGRect(x: 0, y: 0, width: sheetW, height: sheetH))
+        ctx.interpolationQuality = .high
+
+        var atlasFrames: [[String: Any]] = []
+        for (idx, item) in sprites.enumerated() {
+            let col = idx % cols
+            let row = idx / cols
+            let topY = row * maxCellH
+            let cgY = sheetH - (row + 1) * maxCellH
+            let iw = CGFloat(item.image.width)
+            let ih = CGFloat(item.image.height)
+            let scale = min(CGFloat(maxCellW) / max(iw, 1), CGFloat(maxCellH) / max(ih, 1))
+            let dw = iw * scale
+            let dh = ih * scale
+            let drawRect = CGRect(
+                x: CGFloat(col * maxCellW) + (CGFloat(maxCellW) - dw) * 0.5,
+                y: CGFloat(cgY) + (CGFloat(maxCellH) - dh) * 0.5,
+                width: dw,
+                height: dh
+            )
+            ctx.draw(item.image, in: drawRect)
+            atlasFrames.append([
+                "filename": item.name,
+                "index": idx,
+                "x": col * maxCellW,
+                "y": topY,
+                "w": maxCellW,
+                "h": maxCellH
+            ])
+            onSubProgress?(0.45 + 0.45 * Double(idx + 1) / Double(sprites.count))
+        }
+
+        guard let sheetCG = ctx.makeImage() else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let baseStem = safeStem(from: files[0].filename, fallback: "sprites")
+        let pngURL = outputDir.appending(
+            path: "\(baseStem)_spritesheet_\(UUID().uuidString.prefix(6)).png",
+            directoryHint: .notDirectory
+        )
+        try writeCGImage(sheetCG, to: pngURL, utType: UTType.png.identifier as CFString)
+
+        let atlasDict: [String: Any] = [
+            "meta": [
+                "image": "\(baseStem)_spritesheet.png",
+                "width": sheetW,
+                "height": sheetH,
+                "columns": cols,
+                "rows": rows,
+                "cellWidth": maxCellW,
+                "cellHeight": maxCellH,
+                "frameCount": sprites.count
+            ],
+            "frames": atlasFrames
+        ]
+        let jsonURL = outputDir.appending(
+            path: "\(baseStem)_spritesheet_\(UUID().uuidString.prefix(6)).json",
+            directoryHint: .notDirectory
+        )
+        let jsonData = try JSONSerialization.data(withJSONObject: atlasDict, options: [.prettyPrinted, .sortedKeys])
+        try jsonData.write(to: jsonURL, options: .atomic)
+        onSubProgress?(1.0)
+
+        return SpriteSheetResult(
+            outputs: [
+                makeOutputFile(url: pngURL, filename: "\(baseStem)_spritesheet.png"),
+                makeOutputFile(url: jsonURL, filename: "\(baseStem)_spritesheet.json")
+            ],
+            frameCount: sprites.count,
+            columns: cols,
+            rows: rows,
+            cellSize: "\(maxCellW)×\(maxCellH)"
+        )
+    }
+
     // MARK: - Helpers
 
     private static func makeAuxiliaryCIImage(

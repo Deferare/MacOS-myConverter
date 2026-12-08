@@ -319,33 +319,30 @@ nonisolated enum StudioVideoToolboxAppleEngines {
             } ?? []
             onSubProgress?(0.2)
 
-            let videoComp = try await AVMutableVideoComposition.videoComposition(
-                with: asset,
-                applyingCIFiltersWithHandler: { request in
-                    var image = request.sourceImage.clampedToExtent()
-                    let extent = request.sourceImage.extent
-                    for spec in sampledFilters {
-                        if let f = CIFilter(name: spec.name) {
-                            f.setValue(image, forKey: kCIInputImageKey)
-                            for (k, v) in spec.params {
-                                f.setValue(v, forKey: k)
-                            }
-                            if let out = f.outputImage {
-                                image = out
-                            }
+            let videoComp = try await makeFilteredVideoComposition(for: asset) { request in
+                var image = request.sourceImage.clampedToExtent()
+                let extent = request.sourceImage.extent
+                for spec in sampledFilters {
+                    if let f = CIFilter(name: spec.name) {
+                        f.setValue(image, forKey: kCIInputImageKey)
+                        for (k, v) in spec.params {
+                            f.setValue(v, forKey: k)
                         }
-                    }
-                    if sharpen, let sharp = CIFilter(name: "CIUnsharpMask") {
-                        sharp.setValue(image, forKey: kCIInputImageKey)
-                        sharp.setValue(1.8, forKey: kCIInputRadiusKey)
-                        sharp.setValue(0.42, forKey: kCIInputIntensityKey)
-                        if let out = sharp.outputImage {
+                        if let out = f.outputImage {
                             image = out
                         }
                     }
-                    request.finish(with: image.cropped(to: extent), context: nil)
                 }
-            )
+                if sharpen, let sharp = CIFilter(name: "CIUnsharpMask") {
+                    sharp.setValue(image, forKey: kCIInputImageKey)
+                    sharp.setValue(1.8, forKey: kCIInputRadiusKey)
+                    sharp.setValue(0.42, forKey: kCIInputIntensityKey)
+                    if let out = sharp.outputImage {
+                        image = out
+                    }
+                }
+                return image.cropped(to: extent)
+            }
 
             guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
                 throw StudioAdvancedEngineError.exportFailed
@@ -1254,26 +1251,22 @@ nonisolated enum StudioVideoToolboxAppleEngines {
             let outH = max(2, Int((baseH * effectiveScale).rounded()) & ~1)
             let renderSize = CGSize(width: outW, height: outH)
 
-            let videoComp = try await AVMutableVideoComposition.videoComposition(
-                with: asset,
-                applyingCIFiltersWithHandler: { request in
-                    var image = request.sourceImage
-                    if let lanczos = CIFilter(name: "CILanczosScaleTransform") {
-                        lanczos.setValue(image, forKey: kCIInputImageKey)
-                        lanczos.setValue(effectiveScale, forKey: kCIInputScaleKey)
-                        lanczos.setValue(1.0, forKey: kCIInputAspectRatioKey)
-                        if let out = lanczos.outputImage { image = out }
-                    }
-                    if let sharp = CIFilter(name: "CIUnsharpMask") {
-                        sharp.setValue(image, forKey: kCIInputImageKey)
-                        sharp.setValue(1.5, forKey: kCIInputRadiusKey)
-                        sharp.setValue(0.38, forKey: kCIInputIntensityKey)
-                        if let out = sharp.outputImage { image = out }
-                    }
-                    request.finish(with: image.cropped(to: CGRect(origin: .zero, size: renderSize)), context: nil)
+            let videoComp = try await makeFilteredVideoComposition(for: asset, renderSize: renderSize) { request in
+                var image = request.sourceImage
+                if let lanczos = CIFilter(name: "CILanczosScaleTransform") {
+                    lanczos.setValue(image, forKey: kCIInputImageKey)
+                    lanczos.setValue(effectiveScale, forKey: kCIInputScaleKey)
+                    lanczos.setValue(1.0, forKey: kCIInputAspectRatioKey)
+                    if let out = lanczos.outputImage { image = out }
                 }
-            )
-            videoComp.renderSize = renderSize
+                if let sharp = CIFilter(name: "CIUnsharpMask") {
+                    sharp.setValue(image, forKey: kCIInputImageKey)
+                    sharp.setValue(1.5, forKey: kCIInputRadiusKey)
+                    sharp.setValue(0.38, forKey: kCIInputIntensityKey)
+                    if let out = sharp.outputImage { image = out }
+                }
+                return image.cropped(to: CGRect(origin: .zero, size: renderSize))
+            }
 
             guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
                 throw StudioAdvancedEngineError.exportFailed
@@ -2172,35 +2165,30 @@ nonisolated enum StudioVideoToolboxAppleEngines {
             }
             onSubProgress?(0.15)
 
-            let videoComp = try await AVMutableVideoComposition.videoComposition(
-                with: asset,
-                applyingCIFiltersWithHandler: { request in
-                    let source = request.sourceImage
-                    let extent = source.extent
-                    guard let cubeFilter = CIFilter(name: "CIColorCubeWithColorSpace") else {
-                        request.finish(with: source, context: nil)
-                        return
-                    }
-                    cubeFilter.setValue(cubeDim, forKey: "inputCubeDimension")
-                    cubeFilter.setValue(cubeData, forKey: "inputCubeData")
-                    cubeFilter.setValue(colorSpace, forKey: "inputColorSpace")
-                    cubeFilter.setValue(source, forKey: kCIInputImageKey)
-                    guard let graded = cubeFilter.outputImage?.cropped(to: extent) else {
-                        request.finish(with: source, context: nil)
-                        return
-                    }
-                    if clampedIntensity >= 0.99 {
-                        request.finish(with: graded, context: nil)
-                    } else if let dissolve = CIFilter(name: "CIDissolveTransition") {
-                        dissolve.setValue(source, forKey: kCIInputImageKey)
-                        dissolve.setValue(graded, forKey: kCIInputTargetImageKey)
-                        dissolve.setValue(clampedIntensity, forKey: kCIInputTimeKey)
-                        request.finish(with: (dissolve.outputImage ?? graded).cropped(to: extent), context: nil)
-                    } else {
-                        request.finish(with: graded, context: nil)
-                    }
+            let videoComp = try await makeFilteredVideoComposition(for: asset) { request in
+                let source = request.sourceImage
+                let extent = source.extent
+                guard let cubeFilter = CIFilter(name: "CIColorCubeWithColorSpace") else {
+                    return source
                 }
-            )
+                cubeFilter.setValue(cubeDim, forKey: "inputCubeDimension")
+                cubeFilter.setValue(cubeData, forKey: "inputCubeData")
+                cubeFilter.setValue(colorSpace, forKey: "inputColorSpace")
+                cubeFilter.setValue(source, forKey: kCIInputImageKey)
+                guard let graded = cubeFilter.outputImage?.cropped(to: extent) else {
+                    return source
+                }
+                if clampedIntensity >= 0.99 {
+                    return graded
+                } else if let dissolve = CIFilter(name: "CIDissolveTransition") {
+                    dissolve.setValue(source, forKey: kCIInputImageKey)
+                    dissolve.setValue(graded, forKey: kCIInputTargetImageKey)
+                    dissolve.setValue(clampedIntensity, forKey: kCIInputTimeKey)
+                    return (dissolve.outputImage ?? graded).cropped(to: extent)
+                } else {
+                    return graded
+                }
+            }
 
             guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
                 throw StudioAdvancedEngineError.exportFailed
@@ -2846,6 +2834,655 @@ nonisolated enum StudioVideoToolboxAppleEngines {
         onSubProgress?(1.0)
         return VideoEnhanceOutput(
             output: makeOutputFile(url: m4aURL, filename: "\(stem)_pitch_\(signTag)\(semiStr).m4a"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 21. EBU R128 Broadcast Loudness & True-Peak QC Report (FFmpeg ebur128)
+
+    struct LoudnessQCReport: Sendable {
+        let reportMarkdown: String
+        let integratedLUFS: Double?
+        let truePeakDBTP: Double?
+    }
+
+    static func measureLoudnessLUFS(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> LoudnessQCReport {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "an audio or video file"))
+        }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+
+        let targetFiles = Array(files.prefix(6))
+        var sections: [String] = []
+        var firstLUFS: Double?
+        var firstPeak: Double?
+
+        func extractMetric(_ pattern: String, from text: String) -> Double? {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+            let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            guard let last = matches.last, last.numberOfRanges >= 2,
+                  let range = Range(last.range(at: 1), in: text) else { return nil }
+            return Double(text[range])
+        }
+
+        for (idx, file) in targetFiles.enumerated() {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let src = try materialize(file, fallbackExtension: ext.isEmpty ? "m4a" : ext)
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let outputLog: String = try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedURL in
+                let args = [
+                    "-hide_banner", "-nostats",
+                    "-i", stagedURL.path(percentEncoded: false),
+                    "-filter_complex", "ebur128=peak=true",
+                    "-f", "null", "-"
+                ]
+                let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+                return res.output
+            }
+
+            let integrated = extractMetric(#"I:\s*(-?\d+(?:\.\d+)?)\s*LUFS"#, from: outputLog)
+            let lra = extractMetric(#"LRA:\s*(-?\d+(?:\.\d+)?)\s*LU"#, from: outputLog)
+            let truePeak = extractMetric(#"Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS"#, from: outputLog)
+            let threshold = extractMetric(#"Threshold:\s*(-?\d+(?:\.\d+)?)\s*LUFS"#, from: outputLog)
+
+            if idx == 0 {
+                firstLUFS = integrated
+                firstPeak = truePeak
+            }
+
+            var lines: [String] = ["### \(file.filename)"]
+            if let integrated {
+                lines.append("- **Integrated Loudness**: \(String(format: "%.1f LUFS", integrated))")
+            } else {
+                lines.append("- **Integrated Loudness**: N/A (no active audio stream detected)")
+            }
+            if let truePeak {
+                lines.append("- **True Peak**: \(String(format: "%.1f dBTP", truePeak))")
+            }
+            if let lra {
+                lines.append("- **Loudness Range (LRA)**: \(String(format: "%.1f LU", lra))")
+            }
+            if let threshold {
+                lines.append("- **Gating Threshold**: \(String(format: "%.1f LUFS", threshold))")
+            }
+
+            if let integrated {
+                let targets: [(name: String, lufs: Double, maxPeak: Double)] = [
+                    ("YouTube / Spotify", -14.0, -1.0),
+                    ("Apple Podcasts / Music", -16.0, -1.0),
+                    ("EBU R128 Broadcast", -23.0, -1.0)
+                ]
+                lines.append("- **Platform Compliance**:")
+                for t in targets {
+                    let delta = t.lufs - integrated
+                    let peakOK = (truePeak ?? -2.0) <= t.maxPeak + 0.1
+                    let lufsOK = abs(delta) <= 1.5
+                    let badge = (lufsOK && peakOK) ? "PASS" : (delta > 0 ? String(format: "%+.1f dB gain needed", delta) : String(format: "%.1f dB too loud", abs(delta)))
+                    let peakNote = peakOK ? "" : " (True Peak exceeds \(String(format: "%.0f", t.maxPeak)) dBTP)"
+                    lines.append("  - \(t.name) (\(String(format: "%.0f", t.lufs)) LUFS): **\(badge)**\(peakNote)")
+                }
+            }
+            sections.append(lines.joined(separator: "\n"))
+            onSubProgress?(Double(idx + 1) / Double(max(1, targetFiles.count)))
+        }
+
+        return LoudnessQCReport(
+            reportMarkdown: sections.joined(separator: "\n\n"),
+            integratedLUFS: firstLUFS,
+            truePeakDBTP: firstPeak
+        )
+    }
+
+    // MARK: - 22. High-Speed Timelapse / Hyperlapse Video Generator (4×–60× VideoToolbox)
+
+    static func createTimelapseVideo(
+        _ file: IntentFile,
+        speedMultiplier: Double = 10.0,
+        blendFrames: Bool = true,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let clampedSpeed = max(4.0, min(speedMultiplier, 60.0))
+        let speedFactor = String(format: "%.4f", 1.0 / clampedSpeed)
+        let speedLabel = clampedSpeed.truncatingRemainder(dividingBy: 1) == 0
+            ? "\(Int(clampedSpeed))x"
+            : String(format: "%.1fx", clampedSpeed)
+
+        let vf = blendFrames
+            ? "setpts=\(speedFactor)*PTS,tblend=all_mode=average"
+            : "setpts=\(speedFactor)*PTS"
+
+        let req = StudioCustomFFmpegRequest(
+            outputExtension: "mp4",
+            videoFilter: vf,
+            videoCodec: "hevc_videotoolbox",
+            frameRate: 30.0,
+            disableAudio: true
+        )
+        let outputs = try await StudioAdvancedEngines.runCustomFFmpegPipeline([file], request: req, onSubProgress: onSubProgress)
+        guard let first = outputs.first else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        let detail = blendFrames
+            ? "Timelapse \(speedLabel) with Motion Trails (30fps HEVC)"
+            : "Timelapse \(speedLabel) (30fps HEVC)"
+        return VideoEnhanceOutput(
+            output: first,
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: detail
+        )
+    }
+
+    // MARK: - 23. Smooth Crossfade Montage Video Merge (FFmpeg xfade + acrossfade + VideoToolbox)
+
+    static func crossfadeMergeVideos(
+        _ files: [IntentFile],
+        transition: String = "fade",
+        durationSeconds: Double = 0.8,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least 2 video files"))
+        }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+        let outputDir = try studioOutputDirectory()
+        let clips = Array(files.prefix(6))
+        let validTransitions: Set<String> = [
+            "fade", "dissolve", "wipeleft", "wiperight", "slideleft", "slideright", "smoothleft", "circleopen", "zoomin"
+        ]
+        let cleanTransition = validTransitions.contains(transition.lowercased()) ? transition.lowercased() : "fade"
+        let requestedFade = max(0.25, min(durationSeconds, 3.0))
+
+        var materialized: [(url: URL, ownsTemp: Bool, duration: Double, hasAudio: Bool)] = []
+        defer {
+            for item in materialized where item.ownsTemp {
+                try? OutputPathUtilities.removeFileIfExists(at: item.url)
+            }
+        }
+
+        var targetW = 1920
+        var targetH = 1080
+        for (idx, clip) in clips.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(clip, fallbackExtension: "mp4")
+            let info: (dur: Double, hasAudio: Bool, w: Int, h: Int) = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+                let asset = AVURLAsset(url: src.url)
+                guard let vTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                    throw StudioAdvancedEngineError.noVideoTrackFound
+                }
+                let dur = max(0.5, CMTimeGetSeconds(try await asset.load(.duration)))
+                let nat = try await vTrack.load(.naturalSize)
+                let pref = try await vTrack.load(.preferredTransform)
+                let size = orientedEvenSize(naturalSize: nat, transform: pref)
+                let hasAud = (try? await asset.loadTracks(withMediaType: .audio).first) != nil
+                return (dur, hasAud, size.width, size.height)
+            }
+            if idx == 0 {
+                let maxSide = max(info.w, info.h)
+                if maxSide > 1920 {
+                    let scale = 1920.0 / Double(maxSide)
+                    targetW = max(2, Int((Double(info.w) * scale).rounded()) & ~1)
+                    targetH = max(2, Int((Double(info.h) * scale).rounded()) & ~1)
+                } else {
+                    targetW = info.w
+                    targetH = info.h
+                }
+            }
+            materialized.append((src.url, src.ownsTemp, info.dur, info.hasAudio))
+            onSubProgress?(0.2 * Double(idx + 1) / Double(clips.count))
+        }
+
+        let minClipDur = materialized.map(\.duration).min() ?? 1.0
+        let fadeDur = max(0.2, min(requestedFade, minClipDur * 0.45))
+        let allHaveAudio = materialized.allSatisfy(\.hasAudio)
+
+        var filterParts: [String] = []
+        for i in 0..<materialized.count {
+            filterParts.append("[\(i):v]scale=\(targetW):\(targetH):force_original_aspect_ratio=decrease,pad=\(targetW):\(targetH):(ow-iw)/2:(oh-ih)/2:color=black,fps=30,format=yuv420p,setsar=1[v\(i)]")
+            if allHaveAudio {
+                filterParts.append("[\(i):a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[a\(i)]")
+            }
+        }
+
+        var prevV = "[v0]"
+        var prevA = "[a0]"
+        var runningOffset = materialized[0].duration - fadeDur
+
+        for i in 1..<materialized.count {
+            let outV = (i == materialized.count - 1) ? "[outv]" : "[vx\(i)]"
+            let offsetStr = String(format: "%.3f", max(0.05, runningOffset))
+            let durStr = String(format: "%.3f", fadeDur)
+            filterParts.append("\(prevV)[v\(i)]xfade=transition=\(cleanTransition):duration=\(durStr):offset=\(offsetStr)\(outV)")
+            prevV = outV
+
+            if allHaveAudio {
+                let outA = (i == materialized.count - 1) ? "[outa]" : "[ax\(i)]"
+                filterParts.append("\(prevA)[a\(i)]acrossfade=d=\(durStr):c1=tri:c2=tri\(outA)")
+                prevA = outA
+            }
+            runningOffset += materialized[i].duration - fadeDur
+        }
+
+        let stem = safeStem(from: clips[0].filename, fallback: "montage")
+        let destURL = outputDir.appending(
+            path: "\(stem)_crossfade_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let videoEncoder = ffmpegContext.introspection.videoEncoders.contains("hevc_videotoolbox")
+            ? "hevc_videotoolbox"
+            : (ffmpegContext.introspection.videoEncoders.contains("h264_videotoolbox") ? "h264_videotoolbox" : "libx264")
+        let audioEncoder = ffmpegContext.introspection.audioEncoders.contains("aac_at") ? "aac_at" : "aac"
+
+        var args: [String] = ["-y", "-hide_banner", "-loglevel", "error"]
+        for item in materialized {
+            args += ["-i", item.url.path(percentEncoded: false)]
+        }
+        args += [
+            "-filter_complex", filterParts.joined(separator: ";"),
+            "-map", "[outv]",
+            "-c:v", videoEncoder,
+            "-b:v", "\(estimatedTargetBitrate(width: targetW, height: targetH, fps: 30) / 1000)k",
+            "-pix_fmt", "yuv420p"
+        ]
+        if videoEncoder == "hevc_videotoolbox" {
+            args += ["-tag:v", "hvc1"]
+        }
+        if allHaveAudio {
+            args += ["-map", "[outa]", "-c:a", audioEncoder, "-b:a", "192k"]
+        } else {
+            args += ["-an"]
+        }
+        args += ["-movflags", "+faststart", destURL.path(percentEncoded: false)]
+
+        let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+        guard res.terminationStatus == 0 else {
+            throw ConversionError.ffmpegFailed(res.terminationStatus, "Crossfade merge failed: \(res.output)")
+        }
+
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_crossfade.mp4"),
+            usedHardwareVTFrameProcessor: videoEncoder.contains("videotoolbox"),
+            detailLabel: "Crossfade Montage (\(clips.count) clips, \(cleanTransition), \(String(format: "%.1fs", fadeDur)))"
+        )
+    }
+
+    // MARK: - 24. Synchronized Multi-Cam Video Grid Wall (2–4 Videos via FFmpeg xstack + VideoToolbox)
+
+    static func createVideoGridWall(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least 2 video files"))
+        }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+        let outputDir = try studioOutputDirectory()
+        let clips = Array(files.prefix(4))
+
+        var materialized: [(url: URL, ownsTemp: Bool, hasAudio: Bool)] = []
+        defer {
+            for item in materialized where item.ownsTemp {
+                try? OutputPathUtilities.removeFileIfExists(at: item.url)
+            }
+        }
+        for clip in clips {
+            let src = try materialize(clip, fallbackExtension: "mp4")
+            let hasAud: Bool = await SecurityScopedResourceAccess.withAccess(to: src.url) {
+                let asset = AVURLAsset(url: src.url)
+                return (try? await asset.loadTracks(withMediaType: .audio).first) != nil
+            }
+            materialized.append((src.url, src.ownsTemp, hasAud))
+        }
+        onSubProgress?(0.2)
+
+        let count = materialized.count
+        let cellW = 960
+        let cellH = 540
+        var filterParts: [String] = []
+        for i in 0..<count {
+            filterParts.append("[\(i):v]scale=\(cellW):\(cellH):force_original_aspect_ratio=increase,crop=\(cellW):\(cellH),fps=30,format=yuv420p,setsar=1[v\(i)]")
+        }
+
+        let layoutSpec: String
+        let outW: Int
+        let outH: Int
+        if count == 2 {
+            filterParts.append("[v0][v1]hstack=inputs=2:shortest=1[outv]")
+            outW = cellW * 2
+            outH = cellH
+            layoutSpec = "2-Up"
+        } else if count == 3 {
+            // 3-up: 2 on top, 1 centered on bottom over dark backdrop
+            filterParts.append("color=c=0x0E1016:s=\(cellW)x\(cellH):r=30[pad]")
+            filterParts.append("[v0][v1][v2][pad]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0:shortest=1[outv]")
+            outW = cellW * 2
+            outH = cellH * 2
+            layoutSpec = "3-Up Grid"
+        } else {
+            filterParts.append("[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0:shortest=1[outv]")
+            outW = cellW * 2
+            outH = cellH * 2
+            layoutSpec = "2×2 Grid Wall"
+        }
+
+        let audioIndices = materialized.enumerated().compactMap { $0.element.hasAudio ? $0.offset : nil }
+        if audioIndices.count >= 2 {
+            let aInputs = audioIndices.map { "[\($0):a]" }.joined()
+            filterParts.append("\(aInputs)amix=inputs=\(audioIndices.count):duration=shortest:normalize=1[outa]")
+        }
+
+        let stem = safeStem(from: clips[0].filename, fallback: "gridwall")
+        let destURL = outputDir.appending(
+            path: "\(stem)_gridwall_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let videoEncoder = ffmpegContext.introspection.videoEncoders.contains("hevc_videotoolbox")
+            ? "hevc_videotoolbox"
+            : (ffmpegContext.introspection.videoEncoders.contains("h264_videotoolbox") ? "h264_videotoolbox" : "libx264")
+        let audioEncoder = ffmpegContext.introspection.audioEncoders.contains("aac_at") ? "aac_at" : "aac"
+
+        var args: [String] = ["-y", "-hide_banner", "-loglevel", "error"]
+        for item in materialized {
+            args += ["-i", item.url.path(percentEncoded: false)]
+        }
+        args += [
+            "-filter_complex", filterParts.joined(separator: ";"),
+            "-map", "[outv]",
+            "-c:v", videoEncoder,
+            "-b:v", "\(estimatedTargetBitrate(width: outW, height: outH, fps: 30) / 1000)k",
+            "-pix_fmt", "yuv420p"
+        ]
+        if videoEncoder == "hevc_videotoolbox" {
+            args += ["-tag:v", "hvc1"]
+        }
+        if audioIndices.count >= 2 {
+            args += ["-map", "[outa]", "-c:a", audioEncoder, "-b:a", "192k"]
+        } else if let firstAud = audioIndices.first {
+            args += ["-map", "\(firstAud):a:0", "-c:a", audioEncoder, "-b:a", "192k"]
+        } else {
+            args += ["-an"]
+        }
+        args += ["-shortest", "-movflags", "+faststart", destURL.path(percentEncoded: false)]
+
+        let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+        guard res.terminationStatus == 0 else {
+            throw ConversionError.ffmpegFailed(res.terminationStatus, "Video grid wall failed: \(res.output)")
+        }
+
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_gridwall.mp4"),
+            usedHardwareVTFrameProcessor: videoEncoder.contains("videotoolbox"),
+            detailLabel: "\(layoutSpec) (\(outW)×\(outH), \(count) videos)"
+        )
+    }
+
+    // MARK: - 25. Anti-Flicker & Banding Video Restoration (FFmpeg deflicker + gradfun + VideoToolbox)
+
+    static func deflickerVideo(
+        _ file: IntentFile,
+        windowSize: Int = 7,
+        deband: Bool = true,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let clampedWindow = max(3, min(windowSize, 25))
+        let vf = deband
+            ? "deflicker=mode=pm:size=\(clampedWindow),gradfun=strength=1.2:radius=16"
+            : "deflicker=mode=pm:size=\(clampedWindow)"
+
+        let req = StudioCustomFFmpegRequest(
+            outputExtension: "mp4",
+            videoFilter: vf,
+            videoCodec: "hevc_videotoolbox",
+            audioCodec: "copy"
+        )
+        let outputs = try await StudioAdvancedEngines.runCustomFFmpegPipeline([file], request: req, onSubProgress: onSubProgress)
+        guard let first = outputs.first else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        let detail = deband
+            ? "Deflicker (\(clampedWindow)-frame) + Deband (HEVC)"
+            : "Deflicker (\(clampedWindow)-frame, HEVC)"
+        return VideoEnhanceOutput(
+            output: first,
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: detail
+        )
+    }
+
+    // MARK: - 26. Broadcast-Grade Video Deinterlacing (FFmpeg bwdif + VideoToolbox)
+
+    static func deinterlaceVideo(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let req = StudioCustomFFmpegRequest(
+            outputExtension: "mp4",
+            videoFilter: "bwdif=mode=send_frame:parity=auto:deint=all",
+            videoCodec: "hevc_videotoolbox",
+            audioCodec: "copy"
+        )
+        let outputs = try await StudioAdvancedEngines.runCustomFFmpegPipeline([file], request: req, onSubProgress: onSubProgress)
+        guard let first = outputs.first else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        return VideoEnhanceOutput(
+            output: first,
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Broadcast BWDIF Progressive Deinterlace (HEVC)"
+        )
+    }
+
+    // MARK: - 27. Audio Reverse Playback (FFmpeg areverse + Apple AudioToolbox AAC)
+
+    static func reverseAudio(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let isVideo = StudioWorkspaceModel.isVideoFile(file)
+        let req = StudioCustomFFmpegRequest(
+            outputExtension: isVideo ? "mp4" : "m4a",
+            audioFilter: "areverse",
+            videoCodec: isVideo ? "copy" : nil,
+            audioCodec: "aac_at",
+            audioBitrateKbps: 192
+        )
+        let outputs = try await StudioAdvancedEngines.runCustomFFmpegPipeline([file], request: req, onSubProgress: onSubProgress)
+        guard let first = outputs.first else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        return VideoEnhanceOutput(
+            output: first,
+            usedHardwareVTFrameProcessor: false,
+            detailLabel: "Reversed Audio Track (AAC)"
+        )
+    }
+
+    // MARK: - 28. Apple Native Offline AVAudioUnitReverb Studio / Hall / Cathedral Reverb
+
+    static func applyAudioReverb(
+        _ file: IntentFile,
+        preset: String = "mediumHall",
+        wetDryMix: Double = 35.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let clampedMix = Float(max(5.0, min(wetDryMix, 100.0)))
+        let normalizedPreset = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let (reverbPreset, presetLabel): (AVAudioUnitReverbPreset, String) = {
+            switch normalizedPreset {
+            case "smallroom", "small": return (.smallRoom, "Small Room")
+            case "mediumroom", "room": return (.mediumRoom, "Medium Room")
+            case "largeroom", "studio": return (.largeRoom, "Large Studio Room")
+            case "largehall", "concert", "concerthall": return (.largeHall, "Large Concert Hall")
+            case "cathedral", "church": return (.cathedral, "Cathedral")
+            case "plate", "vocalplate": return (.plate, "Vocal Plate")
+            default: return (.mediumHall, "Medium Hall")
+            }
+        }()
+
+        let outputDir = try studioOutputDirectory()
+        let isVideo = StudioWorkspaceModel.isVideoFile(file)
+        let src = try materialize(file, fallbackExtension: isVideo ? "mp4" : "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let slug = normalizedPreset.filter { $0.isLetter || $0.isNumber }
+        let wavURL = URL.temporaryDirectory.appending(
+            path: "studio_reverb_in_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        let wetCAFURL = URL.temporaryDirectory.appending(
+            path: "studio_reverb_out_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: wavURL)
+            try? OutputPathUtilities.removeFileIfExists(at: wetCAFURL)
+        }
+
+        let inputForEngineURL: URL = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            if !isVideo, (try? AVAudioFile(forReading: src.url)) != nil {
+                return src.url
+            }
+            let asset = AVURLAsset(url: src.url)
+            guard let audioTrack = try await asset.loadTracks(withMediaType: .audio).first else {
+                throw StudioAdvancedEngineError.noAudioTrackFound
+            }
+            let reader = try AVAssetReader(asset: asset)
+            let pcmSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: 48000,
+                AVNumberOfChannelsKey: 2,
+                AVLinearPCMBitDepthKey: 32,
+                AVLinearPCMIsFloatKey: true,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            let trackOut = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: pcmSettings)
+            guard reader.canAdd(trackOut) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(trackOut)
+            guard reader.startReading() else { throw StudioAdvancedEngineError.exportFailed }
+
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
+            let outFile = try AVAudioFile(forWriting: wavURL, settings: format.settings)
+            while let sb = trackOut.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+                let byteLen = CMBlockBufferGetDataLength(block)
+                let frameCount = AVAudioFrameCount(byteLen / (MemoryLayout<Float>.size * 2))
+                guard frameCount > 0, let pcmBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { continue }
+                pcmBuf.frameLength = frameCount
+                var interleaved = [Float](repeating: 0, count: Int(frameCount) * 2)
+                interleaved.withUnsafeMutableBytes { raw in
+                    if let base = raw.baseAddress {
+                        _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: byteLen, destination: base)
+                    }
+                }
+                if let ch = pcmBuf.floatChannelData {
+                    for i in 0..<Int(frameCount) {
+                        ch[0][i] = interleaved[i * 2]
+                        ch[1][i] = interleaved[i * 2 + 1]
+                    }
+                }
+                try outFile.write(from: pcmBuf)
+            }
+            return wavURL
+        }
+        onSubProgress?(0.25)
+
+        try SecurityScopedResourceAccess.withAccess(to: inputForEngineURL) {
+            let sourceFile = try AVAudioFile(forReading: inputForEngineURL)
+            let format = sourceFile.processingFormat
+            let tailFrames = AVAudioFramePosition(format.sampleRate * 1.5)
+            let totalFrames = sourceFile.length + tailFrames
+            guard sourceFile.length > 0 else { throw StudioAdvancedEngineError.noAudioTrackFound }
+
+            let engine = AVAudioEngine()
+            let player = AVAudioPlayerNode()
+            let reverb = AVAudioUnitReverb()
+            reverb.loadFactoryPreset(reverbPreset)
+            reverb.wetDryMix = clampedMix
+
+            engine.attach(player)
+            engine.attach(reverb)
+            engine.connect(player, to: reverb, format: format)
+            engine.connect(reverb, to: engine.mainMixerNode, format: format)
+
+            let maxFrames: AVAudioFrameCount = 4096
+            try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: maxFrames)
+            try engine.start()
+
+            player.scheduleFile(sourceFile, at: nil)
+            player.play()
+
+            let outputFile = try AVAudioFile(forWriting: wetCAFURL, settings: format.settings)
+            guard let renderBuffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: maxFrames) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            while engine.manualRenderingSampleTime < totalFrames {
+                try Task.checkCancellation()
+                let remaining = totalFrames - engine.manualRenderingSampleTime
+                let framesToRender = min(maxFrames, AVAudioFrameCount(remaining))
+                let status = try engine.renderOffline(framesToRender, to: renderBuffer)
+                switch status {
+                case .success:
+                    try outputFile.write(from: renderBuffer)
+                case .insufficientDataFromInputNode:
+                    break
+                case .cannotDoInCurrentContext:
+                    continue
+                case .error:
+                    throw StudioAdvancedEngineError.exportFailed
+                @unknown default:
+                    break
+                }
+                let frac = Double(engine.manualRenderingSampleTime) / Double(max(1, totalFrames))
+                onSubProgress?(0.25 + 0.55 * min(1.0, frac))
+            }
+            player.stop()
+            engine.stop()
+        }
+
+        let m4aURL = outputDir.appending(
+            path: "\(stem)_reverb_\(slug.isEmpty ? "hall" : slug)_\(UUID().uuidString.prefix(6)).m4a",
+            directoryHint: .notDirectory
+        )
+        let wetAsset = AVURLAsset(url: wetCAFURL)
+        guard let exporter = AVAssetExportSession(asset: wetAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+
+        let label = "AVAudioUnitReverb · \(presetLabel) (\(Int(clampedMix.rounded()))% wet)"
+        if isVideo {
+            let wetIntent = IntentFile(fileURL: m4aURL, filename: "reverb.m4a", type: .mpeg4Audio)
+            let muxed = try await StudioNativeMediaOperations.muxVideo(file, withAudio: wetIntent)
+            try? OutputPathUtilities.removeFileIfExists(at: m4aURL)
+            onSubProgress?(1.0)
+            return VideoEnhanceOutput(
+                output: muxed,
+                usedHardwareVTFrameProcessor: true,
+                detailLabel: label
+            )
+        }
+
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_reverb_\(slug.isEmpty ? "hall" : slug).m4a"),
             usedHardwareVTFrameProcessor: true,
             detailLabel: label
         )
@@ -3557,6 +4194,23 @@ nonisolated enum StudioVideoToolboxAppleEngines {
     private static func safeStem(from filename: String, fallback: String) -> String {
         let stem = URL(filePath: filename).deletingPathExtension().lastPathComponent
         return stem.isEmpty ? fallback : stem
+    }
+
+    private static func makeFilteredVideoComposition(
+        for asset: AVAsset,
+        renderSize: CGSize? = nil,
+        applier: @escaping @Sendable (AVCIImageFilteringParameters) -> CIImage
+    ) async throws -> AVVideoComposition {
+        let base = try await AVVideoComposition(applyingFiltersTo: asset) { params in
+            AVCIImageFilteringResult(resultImage: applier(params))
+        }
+        guard let renderSize else { return base }
+        var config = AVVideoComposition.Configuration()
+        config.customVideoCompositorClass = base.customVideoCompositorClass
+        config.frameDuration = base.frameDuration
+        config.instructions = base.instructions
+        config.renderSize = renderSize
+        return AVVideoComposition(configuration: config)
     }
 
     private static func makeOutputFile(url: URL, filename: String) -> StudioOutputFile {

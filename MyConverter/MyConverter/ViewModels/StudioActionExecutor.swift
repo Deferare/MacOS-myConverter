@@ -5370,6 +5370,252 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .measureLoudnessLUFS:
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            let res = try await StudioVideoToolboxAppleEngines.measureLoudnessLUFS(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            let summaryText: String
+            if let lufs = res.integratedLUFS, let peak = res.truePeakDBTP {
+                summaryText = String(localized: "Measured EBU R128 loudness: \(String(format: "%.1f", lufs)) LUFS (True Peak \(String(format: "%.1f", peak)) dBTP) with YouTube/Spotify/Podcast/Broadcast QC.")
+            } else {
+                summaryText = String(localized: "Measured EBU R128 loudness & True Peak for \(targetFiles.count) file(s).")
+            }
+            return StudioExecutionResult(
+                summary: summaryText,
+                actionLabel: String(localized: "Loudness QC (LUFS)"),
+                systemImage: "waveform.path.ecg",
+                textOutput: res.reportMarkdown,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .createTimelapseVideo(speedMultiplier, blendFrames):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.createTimelapseVideo(
+                    videoFile,
+                    speedMultiplier: speedMultiplier,
+                    blendFrames: blendFrames,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Created \(saved.count) timelapse videos (\(lastDetail)).")
+                    : String(localized: "Created timelapse from \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Timelapse Video"),
+                systemImage: "timelapse",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .crossfadeMergeVideos(transition, durationSeconds):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.count >= 2 ? videoFiles : files
+            let res = try await StudioVideoToolboxAppleEngines.crossfadeMergeVideos(
+                targetFiles,
+                transition: transition,
+                durationSeconds: durationSeconds,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Merged \(targetFiles.count) videos with smooth transitions (\(res.detailLabel))."),
+                actionLabel: String(localized: "Crossfade Montage"),
+                systemImage: "film.stack.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .createVideoGridWall:
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.count >= 2 ? videoFiles : files
+            let res = try await StudioVideoToolboxAppleEngines.createVideoGridWall(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Composed synchronized video wall (\(res.detailLabel))."),
+                actionLabel: String(localized: "Video Grid Wall"),
+                systemImage: "rectangle.grid.2x2.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .deflickerVideo(windowSize, deband):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.deflickerVideo(
+                    videoFile,
+                    windowSize: windowSize,
+                    deband: deband,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Removed flicker across \(saved.count) videos (\(lastDetail)).")
+                    : String(localized: "Removed flicker from \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Video Deflicker"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .deinterlaceVideo:
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.deinterlaceVideo(
+                    videoFile,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Deinterlaced \(saved.count) videos to smooth progressive HEVC.")
+                    : String(localized: "Deinterlaced \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Deinterlace Video"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .reverseAudio:
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            for (index, mediaFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.reverseAudio(
+                    mediaFile,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Reversed audio playback for \(saved.count) files.")
+                    : String(localized: "Reversed audio playback for \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "Reverse Audio"),
+                systemImage: "backward.frame.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyAudioReverb(preset, wetDryMix):
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, mediaFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioReverb(
+                    mediaFile,
+                    preset: preset,
+                    wetDryMix: wetDryMix,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied offline Apple AudioUnit reverb to \(saved.count) files (\(lastDetail)).")
+                    : String(localized: "Processed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Studio Reverb"),
+                systemImage: "hifispeaker.2.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .stitchPanorama:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let res = try await StudioImageIOAppleEngines.stitchPanorama(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Aligned and stitched \(res.stitchedCount) photos into a seamless \(res.dimensions) Display P3 panorama (\(res.output.filename))."),
+                actionLabel: String(localized: "Vision Panorama"),
+                systemImage: "pano.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .mergeFocusStack:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let res = try await StudioImageIOAppleEngines.mergeFocusStack(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Aligned and focus-stacked \(res.stackedCount) photos into an all-in-focus \(res.dimensions) Display P3 PNG (\(res.output.filename))."),
+                actionLabel: String(localized: "Focus Stack HDR"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createSpriteSheetPNG(columns):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let res = try await StudioImageIOAppleEngines.createSpriteSheetPNG(
+                targetFiles,
+                columns: columns,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Packed \(res.frameCount) images into a \(res.columns)×\(res.rows) transparent sprite sheet (\(res.cellSize) cells) + JSON atlas."),
+                actionLabel: String(localized: "Sprite Sheet & Atlas"),
+                systemImage: "square.grid.3x3.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()
@@ -5592,7 +5838,7 @@ private enum StudioNativeError: LocalizedError {
     }
 }
 
-private enum StudioNativeMediaOperations {
+enum StudioNativeMediaOperations {
     nonisolated static func muteVideos(
         _ files: [IntentFile],
         onSubProgress: (@Sendable (Double) -> Void)? = nil

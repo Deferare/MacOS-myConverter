@@ -18541,6 +18541,32 @@
         }
       }
     },
+    "Aligned and focus-stacked %lld photos into an all-in-focus %@ Display P3 PNG (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Aligned and focus-stacked %1$lld photos into an all-in-focus %2$@ Display P3 PNG (%3$@)."
+          }
+        }
+      }
+    },
+    "Aligned and stitched %lld photos into a seamless %@ Display P3 panorama (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Aligned and stitched %1$lld photos into a seamless %2$@ Display P3 panorama (%3$@)."
+          }
+        }
+      }
+    },
+    "Aligning & fusing bracketed HDR exposures with Vision & Metal…" : {
+
+    },
+    "Aligning & stitching seamless panorama with Vision…" : {
+
+    },
     "Aligning frames & blending via Accelerate vDSP…" : {
       "localizations" : {
         "de" : {
@@ -18969,6 +18995,9 @@
           }
         }
       }
+    },
+    "an audio or video file" : {
+
     },
     "An audio or video file containing speech to transcribe." : {
 
@@ -22874,6 +22903,16 @@
     "Applied diagonal repeating proof watermark to %lld image(s)." : {
 
     },
+    "Applied offline Apple AudioUnit reverb to %lld files (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Applied offline Apple AudioUnit reverb to %1$lld files (%2$@)."
+          }
+        }
+      }
+    },
     "Applied portrait bokeh background blur to %lld photo(s)." : {
 
     },
@@ -24029,6 +24068,9 @@
     "Applying media preset" : {
 
     },
+    "Applying offline AVAudioUnitReverb acoustics…" : {
+
+    },
     "Applying optical-flow motion blur with VideoToolbox…" : {
 
     },
@@ -25175,6 +25217,9 @@
         }
       }
     },
+    "at least 2 video files" : {
+
+    },
     "at least one document" : {
       "localizations" : {
         "de" : {
@@ -26283,6 +26328,9 @@
           }
         }
       }
+    },
+    "Audio Denoise" : {
+
     },
     "Audio Encoder" : {
       "localizations" : {
@@ -33228,6 +33276,9 @@
         }
       }
     },
+    "Broadcast Color Scopes" : {
+
+    },
     "Broadcast M4A" : {
 
     },
@@ -35593,6 +35644,9 @@
           }
         }
       }
+    },
+    "Building lossless multi-page TIFF with ImageIO…" : {
+
     },
     "Building or converting Excel (.xlsx) workbook…" : {
       "localizations" : {
@@ -41628,6 +41682,16 @@
         }
       }
     },
+    "Cleaned background noise from %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cleaned background noise from %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Cleaned Image Files" : {
 
     },
@@ -43303,6 +43367,16 @@
     },
     "Combined %lld image(s) into a multi-page PDF." : {
 
+    },
+    "Combined %lld images into lossless multi-page LZW TIFF (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Combined %1$lld images into lossless multi-page LZW TIFF (%2$@)."
+          }
+        }
+      }
     },
     "Combined Light & Dark photos into a macOS Dynamic Appearance Wallpaper (%lld×%lld, .heic)." : {
       "localizations" : {
@@ -45238,6 +45312,9 @@
         }
       }
     },
+    "Composed synchronized video wall (%@)." : {
+
+    },
     "Composing depth-layered magazine cover with Vision AI…" : {
       "localizations" : {
         "de" : {
@@ -45472,6 +45549,9 @@
           }
         }
       }
+    },
+    "Composing synchronized multi-cam video grid wall…" : {
+
     },
     "Composite a %lld-frame stroboscopic action chrono-sequence (.png)" : {
       "extractionState" : "stale",
@@ -67116,6 +67196,16 @@
         }
       }
     },
+    "Created %lld timelapse videos (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Created %1$lld timelapse videos (%2$@)."
+          }
+        }
+      }
+    },
     "Created %lld white-bordered die-cut sticker PNG(s)." : {
 
     },
@@ -67814,6 +67904,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Created printable vector checklist PDF with %1$lld items (%2$@)."
+          }
+        }
+      }
+    },
+    "Created timelapse from %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Created timelapse from %1$@ (%2$@)."
           }
         }
       }
@@ -69519,6 +69619,9 @@
 
     },
     "Crossfade merge these audio tracks smoothly" : {
+
+    },
+    "Crossfade Montage" : {
 
     },
     "Crossfading and merging audio clips…" : {
@@ -71595,6 +71698,25 @@
         }
       }
     },
+    "Deinterlace Video" : {
+
+    },
+    "Deinterlaced %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deinterlaced %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Deinterlaced %lld videos to smooth progressive HEVC." : {
+
+    },
+    "Deinterlacing video to smooth progressive frames…" : {
+
+    },
     "delete" : {
 
     },
@@ -71607,6 +71729,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Denoised %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Denoised audio across %lld files (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Denoised audio across %1$lld files (%2$@)."
           }
         }
       }
@@ -77458,6 +77590,9 @@
           }
         }
       }
+    },
+    "Embedding native video chapter markers…" : {
+
     },
     "Embedding searchable Vision OCR text layer…" : {
       "localizations" : {
@@ -89998,6 +90133,9 @@
         }
       }
     },
+    "Favicon ICO" : {
+
+    },
     "favorite" : {
 
     },
@@ -93206,6 +93344,9 @@
         }
       }
     },
+    "Focus Stack HDR" : {
+
+    },
     "folder" : {
 
     },
@@ -94511,6 +94652,19 @@
           }
         }
       }
+    },
+    "Fused %lld bracketed exposures (%lld Vision-aligned, %@ Display P3) into %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fused %1$lld bracketed exposures (%2$lld Vision-aligned, %3$@ Display P3) into %4$@."
+          }
+        }
+      }
+    },
+    "Fusing all-in-focus macro stack with Vision…" : {
+
     },
     "G-Code Toolpath Lab" : {
 
@@ -96930,6 +97084,9 @@
     "Generated high-resolution trend line chart PNG (%@)." : {
 
     },
+    "Generated multi-resolution Windows/Web favicon.ico (16–256px) from %@." : {
+
+    },
     "Generated multi-size App Icon & Favicon PNG set (1024px down to 16px) in %@." : {
 
     },
@@ -97429,6 +97586,9 @@
           }
         }
       }
+    },
+    "Generating multi-resolution favicon.ico…" : {
+
     },
     "Generating optimization strategy with Apple Intelligence…" : {
 
@@ -98994,6 +99154,9 @@
     "HDR" : {
 
     },
+    "HDR Exposure Fusion" : {
+
+    },
     "HDR Gain Map Convert" : {
 
     },
@@ -99808,6 +99971,9 @@
           }
         }
       }
+    },
+    "HLS Stream Package" : {
+
     },
     "Hold to peek original" : {
       "extractionState" : "manual",
@@ -108811,6 +108977,16 @@
         }
       }
     },
+    "Losslessly embedded %lld native chapter marker(s) into %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Losslessly embedded %1$lld native chapter marker(s) into %2$@."
+          }
+        }
+      }
+    },
     "Losslessly remux video container to MP4 without re-encoding" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -109083,6 +109259,9 @@
       }
     },
     "Loudness & Spectrum" : {
+
+    },
+    "Loudness QC (LUFS)" : {
 
     },
     "Low" : {
@@ -111415,6 +111594,19 @@
     "mb" : {
 
     },
+    "Measured EBU R128 loudness & True Peak for %lld file(s)." : {
+
+    },
+    "Measured EBU R128 loudness: %@ LUFS (True Peak %@ dBTP) with YouTube/Spotify/Podcast/Broadcast QC." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Measured EBU R128 loudness: %1$@ LUFS (True Peak %2$@ dBTP) with YouTube/Spotify/Podcast/Broadcast QC."
+          }
+        }
+      }
+    },
     "Measured objective FFmpeg SSIM and PSNR quality scores between 2 videos." : {
 
     },
@@ -111439,6 +111631,9 @@
           }
         }
       }
+    },
+    "Measuring EBU R128 LUFS loudness & True Peak…" : {
+
     },
     "Measuring SSIM & PSNR video quality…" : {
 
@@ -113329,6 +113524,16 @@
     "Merged %lld video clips into MergedVideo.mp4." : {
 
     },
+    "Merged %lld videos with smooth transitions (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merged %1$lld videos with smooth transitions (%2$@)."
+          }
+        }
+      }
+    },
     "Merged Video File" : {
 
     },
@@ -113563,6 +113768,9 @@
           }
         }
       }
+    },
+    "Merging videos with smooth crossfade transitions…" : {
+
     },
     "mermaid" : {
 
@@ -115221,6 +115429,9 @@
 
     },
     "MTLX" : {
+
+    },
+    "Multi-Page TIFF" : {
 
     },
     "Multi-QR Link Card" : {
@@ -123636,6 +123847,19 @@
         }
       }
     },
+    "Packaged adaptive HLS stream (%@, %lld segments + master.m3u8) into %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Packaged adaptive HLS stream (%1$@, %2$lld segments + master.m3u8) into %3$@."
+          }
+        }
+      }
+    },
+    "Packaging adaptive bitrate HLS stream (.m3u8)…" : {
+
+    },
     "Packaging dynamic Light/Dark HEIC wallpaper…" : {
       "localizations" : {
         "de" : {
@@ -123703,7 +123927,20 @@
     "Packaging files" : {
 
     },
+    "Packed %lld images into a %lld×%lld transparent sprite sheet (%@ cells) + JSON atlas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Packed %1$lld images into a %2$lld×%3$lld transparent sprite sheet (%4$@ cells) + JSON atlas."
+          }
+        }
+      }
+    },
     "packing list" : {
+
+    },
+    "Packing transparent sprite sheet PNG & JSON atlas…" : {
 
     },
     "packshot" : {
@@ -126786,6 +127023,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "照片位置標記"
+          }
+        }
+      }
+    },
+    "Pitch Shift" : {
+
+    },
+    "Pitch-shifted %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pitch-shifted %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Pitch-shifted %lld files (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pitch-shifted %1$lld files (%2$@)."
           }
         }
       }
@@ -136739,6 +136999,26 @@
     "Removed background from %lld image(s) as transparent PNG." : {
 
     },
+    "Removed flicker across %lld videos (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removed flicker across %1$lld videos (%2$@)."
+          }
+        }
+      }
+    },
+    "Removed flicker from %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removed flicker from %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Removed GPS and EXIF metadata from %lld image(s)." : {
 
     },
@@ -136990,6 +137270,9 @@
         }
       }
     },
+    "Removing background noise & hum from audio…" : {
+
+    },
     "Removing background with Vision…" : {
       "localizations" : {
         "de" : {
@@ -137047,6 +137330,9 @@
           }
         }
       }
+    },
+    "Removing flicker & banding from video…" : {
+
     },
     "Removing GPS & EXIF metadata…" : {
       "localizations" : {
@@ -139153,6 +139439,16 @@
     "Rendered animated audiogram quote video '%@'." : {
 
     },
+    "Rendered Broadcast QC Color Scopes for %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rendered Broadcast QC Color Scopes for %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Rendered immersive '%@' HRTF binaural spatial audio (.m4a)." : {
       "localizations" : {
         "de" : {
@@ -140083,6 +140379,9 @@
         }
       }
     },
+    "Rendering broadcast Waveform, RGB Parade & Vectorscope…" : {
+
+    },
     "Rendering data chart PNG…" : {
       "localizations" : {
         "de" : {
@@ -140256,6 +140555,9 @@
           }
         }
       }
+    },
+    "Rendering high-speed timelapse video…" : {
+
     },
     "Rendering Liquid Glass synced lyric video (.mp4)…" : {
       "localizations" : {
@@ -142333,6 +142635,9 @@
     "Reveals the converted files or selected output folder in Finder on desktop, or reports the output folder location on mobile devices." : {
 
     },
+    "Reverse Audio" : {
+
+    },
     "Reverse PDF" : {
       "localizations" : {
         "de" : {
@@ -142579,10 +142884,19 @@
         }
       }
     },
+    "Reversed audio playback for %@." : {
+
+    },
+    "Reversed audio playback for %lld files." : {
+
+    },
     "Reversed the page order of %@." : {
 
     },
     "Reversed video playback for %@." : {
+
+    },
+    "Reversing audio track…" : {
 
     },
     "Reversing video playback…" : {
@@ -161385,6 +161699,9 @@
     "sprint board" : {
 
     },
+    "Sprite Sheet & Atlas" : {
+
+    },
     "sql" : {
 
     },
@@ -164285,6 +164602,9 @@
 
     },
     "Studio Result Snippet" : {
+
+    },
+    "Studio Reverb" : {
 
     },
     "study" : {
@@ -170849,6 +171169,9 @@
     "timelapse" : {
 
     },
+    "Timelapse Video" : {
+
+    },
     "timeline" : {
 
     },
@@ -177133,6 +177456,9 @@
           }
         }
       }
+    },
+    "Transposing audio pitch with AVAudioUnitTimePitch…" : {
+
     },
     "Travel" : {
 
@@ -184622,7 +184948,13 @@
     "video chapters" : {
 
     },
+    "Video Chapters" : {
+
+    },
     "Video Clips" : {
+
+    },
+    "Video Deflicker" : {
 
     },
     "Video Encoder" : {
@@ -184871,6 +185203,9 @@
           }
         }
       }
+    },
+    "Video Grid Wall" : {
+
     },
     "video highlights" : {
 
@@ -185729,6 +186064,9 @@
           }
         }
       }
+    },
+    "Vision Panorama" : {
+
     },
     "Vision Quality Report" : {
       "localizations" : {

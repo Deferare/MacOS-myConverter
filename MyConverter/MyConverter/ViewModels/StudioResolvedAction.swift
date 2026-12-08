@@ -351,6 +351,17 @@ nonisolated enum StudioResolvedAction: Sendable {
     case mergeExposureHDR
     case createMultiPageTIFF
     case createFaviconICO
+    case measureLoudnessLUFS
+    case createTimelapseVideo(speedMultiplier: Double, blendFrames: Bool)
+    case crossfadeMergeVideos(transition: String, durationSeconds: Double)
+    case createVideoGridWall
+    case deflickerVideo(windowSize: Int, deband: Bool)
+    case deinterlaceVideo
+    case reverseAudio
+    case applyAudioReverb(preset: String, wetDryMix: Double)
+    case stitchPanorama
+    case mergeFocusStack
+    case createSpriteSheetPNG(columns: Int)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -798,6 +809,17 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .mergeExposureHDR: String(localized: "Aligning & fusing bracketed HDR exposures with Vision & Metal…")
         case .createMultiPageTIFF: String(localized: "Building lossless multi-page TIFF with ImageIO…")
         case .createFaviconICO: String(localized: "Generating multi-resolution favicon.ico…")
+        case .measureLoudnessLUFS: String(localized: "Measuring EBU R128 LUFS loudness & True Peak…")
+        case .createTimelapseVideo: String(localized: "Rendering high-speed timelapse video…")
+        case .crossfadeMergeVideos: String(localized: "Merging videos with smooth crossfade transitions…")
+        case .createVideoGridWall: String(localized: "Composing synchronized multi-cam video grid wall…")
+        case .deflickerVideo: String(localized: "Removing flicker & banding from video…")
+        case .deinterlaceVideo: String(localized: "Deinterlacing video to smooth progressive frames…")
+        case .reverseAudio: String(localized: "Reversing audio track…")
+        case .applyAudioReverb: String(localized: "Applying offline AVAudioUnitReverb acoustics…")
+        case .stitchPanorama: String(localized: "Aligning & stitching seamless panorama with Vision…")
+        case .mergeFocusStack: String(localized: "Fusing all-in-focus macro stack with Vision…")
+        case .createSpriteSheetPNG: String(localized: "Packing transparent sprite sheet PNG & JSON atlas…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1250,6 +1272,26 @@ nonisolated enum StudioResolvedAction: Sendable {
             "square.stack.3d.down.right.fill"
         case .createFaviconICO:
             "app.badge.checkmark"
+        case .measureLoudnessLUFS:
+            "waveform.path.ecg"
+        case .createTimelapseVideo:
+            "timelapse"
+        case .crossfadeMergeVideos:
+            "film.stack.fill"
+        case .createVideoGridWall:
+            "rectangle.grid.2x2.fill"
+        case .deflickerVideo, .deinterlaceVideo:
+            "wand.and.stars"
+        case .reverseAudio:
+            "backward.frame.fill"
+        case .applyAudioReverb:
+            "hifispeaker.2.fill"
+        case .stitchPanorama:
+            "pano.fill"
+        case .mergeFocusStack:
+            "camera.aperture"
+        case .createSpriteSheetPNG:
+            "square.grid.3x3.fill"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

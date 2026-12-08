@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 338)
+        #expect(actions.count == 349)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -378,6 +378,16 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("denoiseAudio"))
         #expect(vtEngineText.contains("pitchShiftAudio"))
         #expect(vtEngineText.contains("AVAudioUnitTimePitch"))
+        #expect(vtEngineText.contains("measureLoudnessLUFS"))
+        #expect(vtEngineText.contains("ebur128=peak=true"))
+        #expect(vtEngineText.contains("createTimelapseVideo"))
+        #expect(vtEngineText.contains("crossfadeMergeVideos"))
+        #expect(vtEngineText.contains("createVideoGridWall"))
+        #expect(vtEngineText.contains("deflickerVideo"))
+        #expect(vtEngineText.contains("deinterlaceVideo"))
+        #expect(vtEngineText.contains("reverseAudio"))
+        #expect(vtEngineText.contains("applyAudioReverb"))
+        #expect(vtEngineText.contains("AVAudioUnitReverb"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -388,6 +398,9 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("mergeExposureHDR"))
         #expect(imageIOEngineText.contains("createMultiPageTIFF"))
         #expect(imageIOEngineText.contains("createFaviconICO"))
+        #expect(imageIOEngineText.contains("stitchPanorama"))
+        #expect(imageIOEngineText.contains("mergeFocusStack"))
+        #expect(imageIOEngineText.contains("createSpriteSheetPNG"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(
