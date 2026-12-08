@@ -1038,7 +1038,7 @@ actor StudioAgentContext {
                     .suffix(2)
                     .joined(separator: " | ")
                 let reason = clipped.isEmpty ? error.localizedDescription : String(clipped.prefix(220))
-                return "FFmpeg attempt \(customFFmpegFailureCount)/2 failed: \(reason). Adjust videoFilter/audioFilter/filterComplex, codec (use h264_videotoolbox/hevc_videotoolbox/prores_videotoolbox/aac/libmp3lame), pixelFormat, or outputExtension and retry `transcodeMedia`, or activate a native Apple media toolkit."
+                return "FFmpeg attempt \(customFFmpegFailureCount)/2 failed: \(reason). Adjust videoFilter/audioFilter/filterComplex, codec (use h264_videotoolbox/hevc_videotoolbox/prores_videotoolbox/aac_at/alac_at/libmp3lame), pixelFormat, or outputExtension and retry `transcodeMedia`, or activate a native Apple media toolkit."
             }
             throw error
         } catch let error as StudioAdvancedEngineError {

@@ -378,9 +378,19 @@ struct StudioRegressionTests {
         #expect(profileText.contains("prioritizeFront: Bool = false"))
         #expect(profileText.contains("(effectiveKinds != attachedKinds || effectiveFileCount != fileCount)"))
         #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty || effectiveFileCount > 0"))
+        #expect(profileText.contains("private func tier1InstructionsText(mountedTools: [any Tool]) -> String"))
+        #expect(profileText.contains("let canActivateToolkit = mountedTools.contains { $0.name == \"activateMediaToolkit\" }"))
+        #expect(profileText.contains("let mountedTier1Tools = tier1ToolsLive"))
+        #expect(profileText.contains("!expandedTools.isEmpty"))
+        #expect(profileText.contains("!mountedTier1Tools.isEmpty"))
         #expect(registryText.contains("ops.count >= 40"))
         #expect(registryText.contains("registeredLiveToolNames: Set<String>"))
+        #expect(registryText.contains("aac_at/alac_at/libmp3lame"))
+        #expect(agentText.contains("guard StudioOnDeviceModelProvider.isAvailable else { return }"))
+        #expect(agentText.contains("guard StudioOnDeviceModelProvider.isAvailable else { return [] }"))
         #expect(workspaceText.contains("guard lastInitialSuggestionsFingerprint == StudioCapabilityRegistry.capabilityFingerprint else"))
+        #expect(workspaceText.contains("guard liveTypingQueryKey.hasPrefix(\"\\(StudioCapabilityRegistry.capabilityFingerprint)|\") else"))
+        #expect(workspaceText.contains("lastFollowUpFingerprint == StudioCapabilityRegistry.capabilityFingerprint"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [

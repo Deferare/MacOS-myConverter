@@ -212,16 +212,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         return tools
     }
 
-    private var tier1InstructionsText: String {
-        let dynamicMenu: String
-        if liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil {
-            dynamicMenu = StudioCapabilityRegistry.domainCatalogForAgent(
-                attachedKinds: effectiveKinds,
-                fileCount: effectiveFileCount
-            )
-        } else {
-            dynamicMenu = tier1DomainMenu
-        }
+    private func tier1InstructionsText(mountedTools: [any Tool]) -> String {
+        let canActivateToolkit = mountedTools.contains { $0.name == "activateMediaToolkit" }
         let liveFilesNote: String = {
             guard (liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil),
                   effectiveFileCount > 0,
@@ -233,6 +225,18 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
+        guard canActivateToolkit else {
+            return "\(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)"
+        }
+        let dynamicMenu: String
+        if liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil {
+            dynamicMenu = StudioCapabilityRegistry.domainCatalogForAgent(
+                attachedKinds: effectiveKinds,
+                fileCount: effectiveFileCount
+            )
+        } else {
+            dynamicMenu = tier1DomainMenu
+        }
         return """
         \(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)
 
@@ -367,13 +371,18 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause) ready for processing or chaining."
         }()
         let isTranscodeMounted = mountedTools.contains { $0.name == "transcodeMedia" }
+        let canActivateToolkit = mountedTools.contains { $0.name == "activateMediaToolkit" }
         let transcodeHint: String
-        if isTranscodeMounted {
-            transcodeHint = "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
-        } else if liveSupportsTranscode {
-            transcodeHint = "Call `activateMediaToolkit(domains: [], returnToCore: true)` to return to Tier-1 `transcodeMedia`, or `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
+        if isTranscodeMounted && canActivateToolkit {
+            transcodeHint = "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint). "
+        } else if isTranscodeMounted {
+            transcodeHint = "Chain with `transcodeMedia` for format conversion if needed. "
+        } else if canActivateToolkit && liveSupportsTranscode {
+            transcodeHint = "Call `activateMediaToolkit(domains: [], returnToCore: true)` to return to Tier-1 `transcodeMedia`, or `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint). "
+        } else if canActivateToolkit {
+            transcodeHint = "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint). "
         } else {
-            transcodeHint = "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
+            transcodeHint = ""
         }
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
@@ -382,7 +391,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         \(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)
 
         Active toolkits: \(activeNames).
-        Call the mounted tool(s) now. \(transcodeHint) Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
+        Call the mounted tool(s) now. \(transcodeHint)Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
         """
     }
 
@@ -517,7 +526,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((supportsTools && (toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
+            .toolCallingMode((supportsTools && !expandedTools.isEmpty && (toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -532,18 +541,19 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 await handleToolOutput(toolCall)
             }
         } else {
+            let mountedTier1Tools = tier1ToolsLive
             let supportsTools = model.capabilities.contains(.toolCalling)
             let mustExecuteTool = (toolCallCount.wrappedValue == 0 && (requireInitialToolCall || (workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0)))
                 || awaitingMountedToolExecution.wrappedValue
                 || lastToolCallFailed.wrappedValue
             Profile {
-                Instructions(tier1InstructionsText)
-                tier1ToolsLive
+                Instructions(tier1InstructionsText(mountedTools: mountedTier1Tools))
+                mountedTier1Tools
             }
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((supportsTools && mustExecuteTool) ? .required : .allowed)
+            .toolCallingMode((supportsTools && !mountedTier1Tools.isEmpty && mustExecuteTool) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)

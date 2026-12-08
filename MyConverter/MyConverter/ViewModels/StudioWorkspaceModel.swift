@@ -1244,6 +1244,9 @@ final class StudioWorkspaceModel {
     var displayedSuggestions: [StudioSuggestionItem] {
         let query = activePromptQuery
         if !query.isEmpty {
+            guard liveTypingQueryKey.hasPrefix("\(StudioCapabilityRegistry.capabilityFingerprint)|") else {
+                return []
+            }
             return aiLiveTypingSuggestions
         }
         // Result cards render their own adaptive follow-up pills; keep the area above the card uncluttered
@@ -1305,7 +1308,11 @@ final class StudioWorkspaceModel {
     }
 
     func contextualFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
-        result.clarification == nil ? aiFollowUpPrompts : []
+        guard result.clarification == nil,
+              lastFollowUpFingerprint == StudioCapabilityRegistry.capabilityFingerprint else {
+            return []
+        }
+        return aiFollowUpPrompts
     }
 
     func runPrompt() {

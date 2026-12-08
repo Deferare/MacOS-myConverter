@@ -725,7 +725,7 @@ enum StudioAgentRunner {
     /// Studio prompt starts responding with minimal latency.
     nonisolated static func prewarmSession() {
         #if canImport(FoundationModels)
-        guard case .available = StudioOnDeviceModelProvider.primaryModel.availability else { return }
+        guard StudioOnDeviceModelProvider.isAvailable else { return }
         Task {
             await StudioSessionPrewarmer.shared.prewarmIfNeeded()
         }
@@ -1551,8 +1551,7 @@ extension StudioAgentRunner {
         result: StudioExecutionResult,
         attachedExtensions: [String] = []
     ) async -> [String] {
-        let model = StudioOnDeviceModelProvider.primaryModel
-        guard case .available = model.availability else { return [] }
+        guard StudioOnDeviceModelProvider.isAvailable else { return [] }
         if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return [] }
         let targetLangCode = resolvedOutputLanguageCode(forUserText: originalPrompt)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
@@ -1680,8 +1679,7 @@ extension StudioAgentRunner {
         recentPrompts: [String] = [],
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
-        let model = StudioOnDeviceModelProvider.primaryModel
-        guard case .available = model.availability else { return [] }
+        guard StudioOnDeviceModelProvider.isAvailable else { return [] }
         if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return [] }
         let appLanguage = activeAppLanguageDescriptor()
         let nativeDirective = nativeOutputLanguageDirective()
@@ -1801,9 +1799,8 @@ extension StudioAgentRunner {
         recentPrompts: [String] = [],
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
-        let model = StudioOnDeviceModelProvider.primaryModel
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2, case .available = model.availability else { return [] }
+        guard trimmed.count >= 2, StudioOnDeviceModelProvider.isAvailable else { return [] }
         if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return [] }
         let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
@@ -1914,9 +1911,8 @@ extension StudioAgentRunner {
         attachedExtensions: [String] = [],
         richFileContext: String? = nil
     ) async -> String? {
-        let model = StudioOnDeviceModelProvider.primaryModel
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, case .available = model.availability else { return nil }
+        guard !trimmed.isEmpty, StudioOnDeviceModelProvider.isAvailable else { return nil }
         if #available(iOS 27.0, macOS 27.0, *), !StudioOnDeviceModelProvider.supportsGuidedGeneration { return nil }
         let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
