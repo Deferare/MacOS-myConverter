@@ -1208,7 +1208,7 @@ actor StudioAgentContext {
                     let f = asIntent($0)
                     return !StudioWorkspaceModel.isImageFile(f) && !StudioWorkspaceModel.isPDFFile(f)
                 }
-            case .createSlideshowVideo, .createAnimatedGIFFromImages:
+            case .createSlideshowVideo, .createAnimatedGIFFromImages, .createAnimatedWebPOrAPNG:
                 let preserved = currentFiles.filter {
                     !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isVideoFile($0)
                 }

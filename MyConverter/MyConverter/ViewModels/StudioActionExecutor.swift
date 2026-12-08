@@ -5064,6 +5064,163 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .redactTextInVideo(keywords, mosaic):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.redactTextInVideo(
+                    videoFile,
+                    keywords: keywords,
+                    mosaic: mosaic,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Redacted sensitive text across \(saved.count) videos using Apple Vision.")
+                    : String(localized: "Processed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Video Text Redact"),
+                systemImage: "text.viewfinder",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyColorLUTToVideo(preset, intensity):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            let lutFile = files.first { URL(filePath: $0.filename).pathExtension.lowercased() == "cube" }
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyColorLUTToVideo(
+                    videoFile,
+                    lutFile: lutFile,
+                    preset: preset,
+                    intensity: intensity,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied 3D color LUT grading to \(saved.count) videos on Metal GPU.")
+                    : String(localized: "Graded \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Video 3D LUT Grade"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .convertSpatialVideo(mode):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.convertSpatialVideo(
+                    videoFile,
+                    mode: mode,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Converted \(saved.count) Spatial/3D videos (\(lastDetail)).")
+                    : String(localized: "Converted \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Spatial Video Convert"),
+                systemImage: "visionpro",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .editPhotoMetadataLossless(metadataSpec):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioImageIOAppleEngines.editPhotoMetadataLossless(
+                targetFiles,
+                metadataSpec: metadataSpec,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Losslessly updated \(res.updatedFieldsSummary) metadata on \(res.outputs.count) photo(s) with ImageIO."),
+                actionLabel: String(localized: "Lossless EXIF/IPTC Edit"),
+                systemImage: "tag.circle.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .createAnimatedWebPOrAPNG(format, frameDelaySeconds):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioImageIOAppleEngines.createAnimatedWebPOrAPNG(
+                targetFiles,
+                format: format,
+                frameDelaySeconds: frameDelaySeconds,
+                onSubProgress: onSubProgress
+            )
+            let fmtLabel = saved.fileExtension.uppercased() == "PNG" ? "APNG" : "Animated WebP"
+            return StudioExecutionResult(
+                summary: String(localized: "Created a 24-bit \(fmtLabel) from \(targetFiles.count) image(s)."),
+                actionLabel: fmtLabel,
+                systemImage: "sparkles.tv",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .autoDuckBackgroundMusic(duckDepthDB):
+            let primaryFile: IntentFile
+            let bgmFile: IntentFile
+            if let video = files.first(where: { isVideoFile($0) }),
+               let audio = files.first(where: { isAudioFile($0) }) {
+                primaryFile = video
+                bgmFile = audio
+            } else {
+                let audios = files.filter { isAudioFile($0) }
+                guard audios.count >= 2 else {
+                    throw StudioNativeError.missingVideoAndAudioPair
+                }
+                primaryFile = audios[0]
+                bgmFile = audios[1]
+            }
+            let res = try await StudioVideoToolboxAppleEngines.autoDuckBackgroundMusic(
+                primaryFile: primaryFile,
+                bgmFile: bgmFile,
+                duckDepthDB: duckDepthDB,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Auto-ducked \(bgmFile.filename) under \(primaryFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Auto-Duck BGM"),
+                systemImage: "waveform.and.mic",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

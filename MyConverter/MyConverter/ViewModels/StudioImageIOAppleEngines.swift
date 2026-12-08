@@ -228,6 +228,309 @@ nonisolated enum StudioImageIOAppleEngines {
         )
     }
 
+    // MARK: - 3. Apple ImageIO 100% Lossless Photo EXIF / IPTC / GPS Metadata Editor
+
+    struct LosslessMetadataEditResult: Sendable {
+        let outputs: [StudioOutputFile]
+        let updatedFieldsSummary: String
+    }
+
+    static func editPhotoMetadataLossless(
+        _ files: [IntentFile],
+        metadataSpec: String,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> LosslessMetadataEditResult {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "an image file"))
+        }
+        let outputDir = try studioOutputDirectory()
+
+        // Parse semicolon-separated key=value pairs (e.g. "copyright=© 2026 Studio; artist=Kim; caption=Seoul; keywords=travel,night; gps=37.5665,126.9780")
+        var parsed: [String: String] = [:]
+        let rawSpec = metadataSpec.trimmingCharacters(in: .whitespacesAndNewlines)
+        if rawSpec.contains("=") {
+            for segment in rawSpec.split(separator: ";") {
+                let kv = segment.split(separator: "=", maxSplits: 1)
+                if kv.count == 2 {
+                    let k = kv[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    let v = kv[1].trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !k.isEmpty && !v.isEmpty {
+                        parsed[k] = v
+                    }
+                }
+            }
+        } else if !rawSpec.isEmpty {
+            parsed["copyright"] = rawSpec
+        }
+
+        let copyright = parsed["copyright"] ?? parsed["©"]
+        let artist = parsed["artist"] ?? parsed["author"] ?? parsed["creator"]
+        let caption = parsed["caption"] ?? parsed["description"] ?? parsed["comment"]
+        let keywordsRaw = parsed["keywords"] ?? parsed["tags"]
+        let gpsRaw = parsed["gps"] ?? parsed["location"]
+
+        var tiffDict: [CFString: Any] = [:]
+        var iptcDict: [CFString: Any] = [:]
+        var exifDict: [CFString: Any] = [:]
+        var gpsDict: [CFString: Any] = [:]
+        var appliedLabels: [String] = []
+
+        if let copyright, !copyright.isEmpty {
+            tiffDict[kCGImagePropertyTIFFCopyright] = copyright
+            iptcDict[kCGImagePropertyIPTCCopyrightNotice] = copyright
+            appliedLabels.append("Copyright")
+        }
+        if let artist, !artist.isEmpty {
+            tiffDict[kCGImagePropertyTIFFArtist] = artist
+            iptcDict[kCGImagePropertyIPTCByline] = artist
+            appliedLabels.append("Artist")
+        }
+        if let caption, !caption.isEmpty {
+            tiffDict[kCGImagePropertyTIFFImageDescription] = caption
+            iptcDict[kCGImagePropertyIPTCCaptionAbstract] = caption
+            exifDict[kCGImagePropertyExifUserComment] = caption
+            appliedLabels.append("Caption")
+        }
+        if let keywordsRaw, !keywordsRaw.isEmpty {
+            let keywordList = keywordsRaw
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !keywordList.isEmpty {
+                iptcDict[kCGImagePropertyIPTCKeywords] = keywordList
+                appliedLabels.append("Keywords (\(keywordList.count))")
+            }
+        }
+        if let gpsRaw, !gpsRaw.isEmpty {
+            let coords = gpsRaw.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            if coords.count >= 2 {
+                let lat = coords[0]
+                let lon = coords[1]
+                gpsDict[kCGImagePropertyGPSLatitude] = abs(lat)
+                gpsDict[kCGImagePropertyGPSLatitudeRef] = lat >= 0 ? "N" : "S"
+                gpsDict[kCGImagePropertyGPSLongitude] = abs(lon)
+                gpsDict[kCGImagePropertyGPSLongitudeRef] = lon >= 0 ? "E" : "W"
+                appliedLabels.append("GPS")
+            }
+        }
+
+        if appliedLabels.isEmpty {
+            tiffDict[kCGImagePropertyTIFFSoftware] = "MyConverter Studio"
+            appliedLabels.append("Software")
+        }
+
+        var copyOptions: [CFString: Any] = [
+            kCGImageDestinationMergeMetadata: true
+        ]
+        if !tiffDict.isEmpty { copyOptions[kCGImagePropertyTIFFDictionary] = tiffDict }
+        if !iptcDict.isEmpty { copyOptions[kCGImagePropertyIPTCDictionary] = iptcDict }
+        if !exifDict.isEmpty { copyOptions[kCGImagePropertyExifDictionary] = exifDict }
+        if !gpsDict.isEmpty { copyOptions[kCGImagePropertyGPSDictionary] = gpsDict }
+
+        var outputs: [StudioOutputFile] = []
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let fallbackExt = ext.isEmpty ? "jpg" : ext
+            let src = try materialize(file, fallbackExtension: fallbackExt)
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let destURL = outputDir.appending(
+                path: "\(stem)_meta_\(UUID().uuidString.prefix(6)).\(fallbackExt)",
+                directoryHint: .notDirectory
+            )
+
+            try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                      let sourceType = CGImageSourceGetType(imageSource),
+                      let destination = CGImageDestinationCreateWithURL(destURL as CFURL, sourceType, 1, nil) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+
+                var cfError: Unmanaged<CFError>?
+                let ok = CGImageDestinationCopyImageSource(
+                    destination,
+                    imageSource,
+                    copyOptions as CFDictionary,
+                    &cfError
+                )
+                if !ok {
+                    // Fallback to standard ImageIO add-from-source when container doesn't support in-place lossless copy
+                    guard let fallbackDest = CGImageDestinationCreateWithURL(destURL as CFURL, sourceType, 1, nil) else {
+                        throw StudioAdvancedEngineError.exportFailed
+                    }
+                    CGImageDestinationAddImageFromSource(fallbackDest, imageSource, 0, copyOptions as CFDictionary)
+                    guard CGImageDestinationFinalize(fallbackDest) else {
+                        throw StudioAdvancedEngineError.exportFailed
+                    }
+                }
+            }
+            outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_meta.\(fallbackExt)"))
+            onSubProgress?(Double(index + 1) / Double(max(1, files.count)))
+        }
+
+        return LosslessMetadataEditResult(
+            outputs: outputs,
+            updatedFieldsSummary: appliedLabels.joined(separator: ", ")
+        )
+    }
+
+    // MARK: - 4. Apple ImageIO Native Animated WebP & APNG Creator (24-bit Color + Alpha)
+
+    static func createAnimatedWebPOrAPNG(
+        _ files: [IntentFile],
+        format: String = "webp",
+        frameDelaySeconds: Double = 0.25,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> StudioOutputFile {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+        let outputDir = try studioOutputDirectory()
+        let delay = max(0.04, min(frameDelaySeconds, 5.0))
+        let isAPNG = format.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "apng"
+            || format.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "png"
+
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        var loadedFrames: [CGImage] = []
+        var canvasW = 0
+        var canvasH = 0
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgFrame: CGImage? = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 1280
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            if let cgFrame {
+                if canvasW == 0 {
+                    canvasW = cgFrame.width
+                    canvasH = cgFrame.height
+                    loadedFrames.append(cgFrame)
+                } else if cgFrame.width == canvasW && cgFrame.height == canvasH {
+                    loadedFrames.append(cgFrame)
+                } else {
+                    let ci = CIImage(cgImage: cgFrame)
+                    let sx = CGFloat(canvasW) / max(1, ci.extent.width)
+                    let sy = CGFloat(canvasH) / max(1, ci.extent.height)
+                    let scale = min(sx, sy)
+                    let scaled = ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                    let dx = (CGFloat(canvasW) - scaled.extent.width) * 0.5 - scaled.extent.origin.x
+                    let dy = (CGFloat(canvasH) - scaled.extent.height) * 0.5 - scaled.extent.origin.y
+                    let centered = scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy))
+                    let canvasRect = CGRect(x: 0, y: 0, width: canvasW, height: canvasH)
+                    if let normalized = ciContext.createCGImage(centered, from: canvasRect) {
+                        loadedFrames.append(normalized)
+                    }
+                }
+            }
+            onSubProgress?(0.5 * Double(index + 1) / Double(max(1, files.count)))
+        }
+
+        guard loadedFrames.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+
+        let baseStem = safeStem(from: files[0].filename, fallback: "animation")
+        let apngURL = outputDir.appending(
+            path: "\(baseStem)_animated_\(UUID().uuidString.prefix(6)).png",
+            directoryHint: .notDirectory
+        )
+
+        if !isAPNG {
+            let webpURL = outputDir.appending(
+                path: "\(baseStem)_animated_\(UUID().uuidString.prefix(6)).webp",
+                directoryHint: .notDirectory
+            )
+            if let webpDest = CGImageDestinationCreateWithURL(
+                webpURL as CFURL,
+                UTType.webP.identifier as CFString,
+                loadedFrames.count,
+                nil
+            ) {
+                let fileProps: [CFString: Any] = [
+                    kCGImagePropertyWebPDictionary: [
+                        kCGImagePropertyWebPLoopCount: 0
+                    ]
+                ]
+                CGImageDestinationSetProperties(webpDest, fileProps as CFDictionary)
+                let frameProps: [CFString: Any] = [
+                    kCGImagePropertyWebPDictionary: [
+                        kCGImagePropertyWebPDelayTime: delay,
+                        kCGImagePropertyWebPUnclampedDelayTime: delay
+                    ],
+                    kCGImageDestinationLossyCompressionQuality: 0.88
+                ]
+                for (i, frame) in loadedFrames.enumerated() {
+                    CGImageDestinationAddImage(webpDest, frame, frameProps as CFDictionary)
+                    onSubProgress?(0.5 + 0.5 * Double(i + 1) / Double(loadedFrames.count))
+                }
+                if CGImageDestinationFinalize(webpDest) {
+                    return makeOutputFile(url: webpURL, filename: "\(baseStem)_animated.webp")
+                }
+            }
+        }
+
+        // Native Apple ImageIO APNG (24-bit full color + alpha)
+        guard let pngDest = CGImageDestinationCreateWithURL(
+            apngURL as CFURL,
+            UTType.png.identifier as CFString,
+            loadedFrames.count,
+            nil
+        ) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        let pngFileProps: [CFString: Any] = [
+            kCGImagePropertyPNGDictionary: [
+                kCGImagePropertyAPNGLoopCount: 0
+            ]
+        ]
+        CGImageDestinationSetProperties(pngDest, pngFileProps as CFDictionary)
+        let pngFrameProps: [CFString: Any] = [
+            kCGImagePropertyPNGDictionary: [
+                kCGImagePropertyAPNGDelayTime: delay,
+                kCGImagePropertyAPNGUnclampedDelayTime: delay
+            ]
+        ]
+        for (i, frame) in loadedFrames.enumerated() {
+            CGImageDestinationAddImage(pngDest, frame, pngFrameProps as CFDictionary)
+            onSubProgress?(0.5 + 0.4 * Double(i + 1) / Double(loadedFrames.count))
+        }
+        guard CGImageDestinationFinalize(pngDest) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        if isAPNG {
+            onSubProgress?(1.0)
+            return makeOutputFile(url: apngURL, filename: "\(baseStem)_animated.png")
+        }
+
+        // Fallback: transcode lossless APNG to Animated WebP via FFmpeg libwebp
+        let apngIntent = IntentFile(fileURL: apngURL, filename: "\(baseStem)_animated.png", type: .png)
+        let req = StudioCustomFFmpegRequest(
+            outputExtension: "webp",
+            quality: 85,
+            preserveAlpha: true
+        )
+        let converted = try await StudioAdvancedEngines.runCustomFFmpegPipeline([apngIntent], request: req, onSubProgress: onSubProgress)
+        if let first = converted.first {
+            try? OutputPathUtilities.removeFileIfExists(at: apngURL)
+            return first
+        }
+        onSubProgress?(1.0)
+        return makeOutputFile(url: apngURL, filename: "\(baseStem)_animated.png")
+    }
+
     // MARK: - Helpers
 
     private static func makeAuxiliaryCIImage(

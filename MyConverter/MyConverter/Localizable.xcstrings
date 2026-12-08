@@ -18410,6 +18410,9 @@
         }
       }
     },
+    "AI Subject-Track Reframe" : {
+
+    },
     "AI Summary" : {
       "localizations" : {
         "de" : {
@@ -18968,6 +18971,9 @@
       }
     },
     "An audio or video file containing speech to transcribe." : {
+
+    },
+    "an image file" : {
 
     },
     "An image, screenshot, or video file to read text from." : {
@@ -21803,6 +21809,9 @@
         }
       }
     },
+    "Anonymized faces across %lld videos using Apple Vision." : {
+
+    },
     "Anonymizes emails, phone numbers, card numbers, and IDs across text, Markdown, CSV, JSON, or subtitle files on-device." : {
 
     },
@@ -22782,6 +22791,9 @@
         }
       }
     },
+    "Applied 3D color LUT grading to %lld videos on Metal GPU." : {
+
+    },
     "Applied 35mm vintage film look with grain and vignette to %lld photo(s)." : {
 
     },
@@ -22885,6 +22897,9 @@
       }
     },
     "Applied tilt-shift miniature depth-of-field effect to %lld photo(s)." : {
+
+    },
+    "Applied Vision portrait background blur to %lld videos." : {
 
     },
     "Applies a 3D .cube color LUT (or transfers the color look from a second reference photo) onto a photo on Metal GPU." : {
@@ -23653,6 +23668,9 @@
     "Applying %@ filter…" : {
 
     },
+    "Applying 3D color LUT to video on Metal GPU…" : {
+
+    },
     "Applying 3D color LUT via Metal CoreImage…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24310,6 +24328,12 @@
           }
         }
       }
+    },
+    "Applying Vision face blur across video frames…" : {
+
+    },
+    "Applying Vision face mosaic across video frames…" : {
+
     },
     "Applying watermark to images…" : {
       "localizations" : {
@@ -28708,6 +28732,22 @@
     "Auto-Crop Black Bars" : {
 
     },
+    "Auto-Duck BGM" : {
+
+    },
+    "Auto-ducked %@ under %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Auto-ducked %1$@ under %2$@ (%3$@)."
+          }
+        }
+      }
+    },
+    "Auto-ducking background music under voice…" : {
+
+    },
     "Auto-Enhance Video" : {
 
     },
@@ -32559,6 +32599,16 @@
         }
       }
     },
+    "Blurred background on %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Blurred background on %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Blurring photo background with Vision depth cutout…" : {
       "localizations" : {
         "de" : {
@@ -32616,6 +32666,9 @@
           }
         }
       }
+    },
+    "Blurring video background with Vision Person Segmentation…" : {
+
     },
     "boarding" : {
 
@@ -35232,6 +35285,9 @@
           }
         }
       }
+    },
+    "Building 24-bit animated WebP / APNG with ImageIO…" : {
+
     },
     "Building animated GIF from images…" : {
       "localizations" : {
@@ -54066,6 +54122,16 @@
         }
       }
     },
+    "Converted %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converted %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Converted %@ configuration to %@ ('%@')." : {
       "localizations" : {
         "de" : {
@@ -54234,6 +54300,26 @@
     },
     "Converted %lld photo(s) into sketch / coloring-page line art PNG." : {
 
+    },
+    "Converted %lld photos with ImageIO HDR Gain Map pipeline (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converted %1$lld photos with ImageIO HDR Gain Map pipeline (%2$@)."
+          }
+        }
+      }
+    },
+    "Converted %lld Spatial/3D videos (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converted %1$lld Spatial/3D videos (%2$@)."
+          }
+        }
+      }
     },
     "Converted and exported %lld file(s) from MyConverter." : {
 
@@ -54987,6 +55073,9 @@
         }
       }
     },
+    "Converting HDR Gain Map photo with ImageIO…" : {
+
+    },
     "Converting Image" : {
       "localizations" : {
         "de" : {
@@ -55450,6 +55539,9 @@
           }
         }
       }
+    },
+    "Converting Spatial Video (MV-HEVC) on Apple Silicon…" : {
+
     },
     "Converting structured data…" : {
       "extractionState" : "stale",
@@ -67079,6 +67171,16 @@
     },
     "Created a 2-up landscape handout PDF from %@." : {
 
+    },
+    "Created a 24-bit %@ from %lld image(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Created a 24-bit %1$@ from %2$lld image(s)."
+          }
+        }
+      }
     },
     "Created a 1080p audio waveform video from %@." : {
 
@@ -81686,6 +81788,16 @@
         }
       }
     },
+    "Exported %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exported %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Exported %lld bibliographic records to CSV literature table." : {
       "localizations" : {
         "de" : {
@@ -82140,6 +82252,9 @@
         }
       }
     },
+    "Exported %lld transparent-background alpha videos (.mov)." : {
+
+    },
     "Exported %lld-slide PowerPoint deck to widescreen PDF." : {
       "localizations" : {
         "de" : {
@@ -82523,6 +82638,9 @@
           }
         }
       }
+    },
+    "Exporting transparent-background alpha video (.mov)…" : {
+
     },
     "Exports Jupyter Notebooks (.ipynb) to Python scripts, Markdown, or PDF — or generates a tailored Python 3 EDA .ipynb from an attached CSV dataset." : {
       "localizations" : {
@@ -87250,6 +87368,9 @@
         }
       }
     },
+    "Extracted %lld embedded ImageIO auxiliary map(s) as PNG." : {
+
+    },
     "Extracted %lld evenly spaced frames." : {
 
     },
@@ -88394,6 +88515,9 @@
           }
         }
       }
+    },
+    "Extracting ImageIO depth, portrait matte & HDR Gain Map…" : {
+
     },
     "Extracting line items with Apple Vision OCR…" : {
       "localizations" : {
@@ -98340,6 +98464,16 @@
     "Grade ${targetPhoto} using ${lutOrReference}" : {
 
     },
+    "Graded %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Graded %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Graded photo with 3D color LUT '%@' on Metal GPU." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -98858,6 +98992,9 @@
 
     },
     "HDR" : {
+
+    },
+    "HDR Gain Map Convert" : {
 
     },
     "HDR Highlight Recovery" : {
@@ -108549,6 +108686,9 @@
     "Lossless Audio Archive" : {
 
     },
+    "Lossless EXIF/IPTC Edit" : {
+
+    },
     "Lossless or high-bit-depth preferred" : {
 
     },
@@ -108758,6 +108898,16 @@
     },
     "Losslessly splitting every %llds…" : {
 
+    },
+    "Losslessly updated %@ metadata on %lld photo(s) with ImageIO." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Losslessly updated %1$@ metadata on %2$lld photo(s) with ImageIO."
+          }
+        }
+      }
     },
     "Lossy Brickwall Cutoff" : {
       "localizations" : {
@@ -116945,6 +117095,9 @@
           }
         }
       }
+    },
+    "No embedded ImageIO auxiliary maps (Depth, Portrait Matte, or HDR Gain Map) were found." : {
+
     },
     "No errors or warnings found in MyConverter." : {
       "localizations" : {
@@ -125526,6 +125679,9 @@
         }
       }
     },
+    "Photo Depth & HDR Maps" : {
+
+    },
     "Photo EXIF Details" : {
       "localizations" : {
         "de" : {
@@ -130026,6 +130182,16 @@
         }
       }
     },
+    "Processed %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Processed %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Processed %@ with %@." : {
       "localizations" : {
         "en" : {
@@ -133992,6 +134158,9 @@
         }
       }
     },
+    "Redacted sensitive text across %lld videos using Apple Vision." : {
+
+    },
     "Redacting sensitive personal info…" : {
       "localizations" : {
         "de" : {
@@ -134049,6 +134218,9 @@
           }
         }
       }
+    },
+    "Redacting sensitive text & plates in video with Vision…" : {
+
     },
     "Redacting sensitive text with Vision…" : {
       "localizations" : {
@@ -141138,6 +141310,9 @@
         }
       }
     },
+    "Replace Video Background" : {
+
+    },
     "Replaced %lld occurrence(s) across %lld file(s)." : {
       "localizations" : {
         "en" : {
@@ -141158,6 +141333,16 @@
         }
       }
     },
+    "Replaced background on %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replaced background on %1$@ (%2$@)."
+          }
+        }
+      }
+    },
     "Replaced background with %@ on %lld image(s)." : {
       "localizations" : {
         "en" : {
@@ -141167,6 +141352,9 @@
           }
         }
       }
+    },
+    "Replaced video background across %lld videos with Apple Vision." : {
+
     },
     "Replacing background with solid color…" : {
       "localizations" : {
@@ -141283,6 +141471,9 @@
           }
         }
       }
+    },
+    "Replacing video background with Vision & Metal…" : {
+
     },
     "reply" : {
 
@@ -158302,6 +158493,26 @@
     "Smart-renamed %lld file(s) using capture date and on-device Vision AI content." : {
 
     },
+    "Smart-tracked & reframed %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Smart-tracked & reframed %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Smart-tracked & reframed %lld videos to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Smart-tracked & reframed %1$lld videos to %2$@."
+          }
+        }
+      }
+    },
     "Smudge!" : {
       "localizations" : {
         "en" : {
@@ -159527,6 +159738,9 @@
 
     },
     "Spatial preset: orbit8d, concertHall, or studio." : {
+
+    },
+    "Spatial Video Convert" : {
 
     },
     "Spatializes audio offline using Apple AVAudioEngine and AVAudioEnvironmentNode HQ HRTF binaural acoustics (.m4a)." : {
@@ -172306,6 +172520,9 @@
         }
       }
     },
+    "Tracking subject & reframing video to %@ with Vision…" : {
+
+    },
     "trade-off" : {
 
     },
@@ -176440,6 +176657,9 @@
 
     },
     "Transparent" : {
+
+    },
+    "Transparent Alpha Video" : {
 
     },
     "Transparent PNG Files" : {
@@ -182422,6 +182642,9 @@
     "Updates one or more specific video conversion settings (format, encoder, resolution, frame rate, quality, bitrate, GIF speed, or audio track options) in the open MyConverter window. Any omitted parameter remains unchanged." : {
 
     },
+    "Updating EXIF/IPTC/GPS metadata losslessly with ImageIO…" : {
+
+    },
     "Updating PDF pages…" : {
       "localizations" : {
         "de" : {
@@ -184332,6 +184555,9 @@
     "Video %@" : {
 
     },
+    "Video 3D LUT Grade" : {
+
+    },
     "Video Bit Rate" : {
       "localizations" : {
         "de" : {
@@ -184456,6 +184682,12 @@
           }
         }
       }
+    },
+    "Video Face Blur" : {
+
+    },
+    "Video Face Mosaic" : {
+
     },
     "Video Fade" : {
       "localizations" : {
@@ -184709,6 +184941,9 @@
           }
         }
       }
+    },
+    "Video Portrait Bokeh" : {
+
     },
     "Video Quality" : {
       "localizations" : {
@@ -185189,6 +185424,9 @@
           }
         }
       }
+    },
+    "Video Text Redact" : {
+
     },
     "Video Timestamp (Seconds)" : {
 

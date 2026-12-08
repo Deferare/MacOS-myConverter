@@ -337,6 +337,12 @@ nonisolated enum StudioResolvedAction: Sendable {
     case smartSubjectReframeVideo(aspectRatio: String)
     case extractPhotoAuxiliaryMaps
     case convertHDRGainMapPhoto(mode: String, outputFormat: String)
+    case redactTextInVideo(keywords: [String], mosaic: Bool)
+    case applyColorLUTToVideo(preset: String, intensity: Double)
+    case convertSpatialVideo(mode: String)
+    case editPhotoMetadataLossless(metadataSpec: String)
+    case createAnimatedWebPOrAPNG(format: String, frameDelaySeconds: Double)
+    case autoDuckBackgroundMusic(duckDepthDB: Double)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -770,6 +776,12 @@ nonisolated enum StudioResolvedAction: Sendable {
         case let .smartSubjectReframeVideo(ratio): String(localized: "Tracking subject & reframing video to \(ratio) with Vision…")
         case .extractPhotoAuxiliaryMaps: String(localized: "Extracting ImageIO depth, portrait matte & HDR Gain Map…")
         case .convertHDRGainMapPhoto: String(localized: "Converting HDR Gain Map photo with ImageIO…")
+        case .redactTextInVideo: String(localized: "Redacting sensitive text & plates in video with Vision…")
+        case .applyColorLUTToVideo: String(localized: "Applying 3D color LUT to video on Metal GPU…")
+        case .convertSpatialVideo: String(localized: "Converting Spatial Video (MV-HEVC) on Apple Silicon…")
+        case .editPhotoMetadataLossless: String(localized: "Updating EXIF/IPTC/GPS metadata losslessly with ImageIO…")
+        case .createAnimatedWebPOrAPNG: String(localized: "Building 24-bit animated WebP / APNG with ImageIO…")
+        case .autoDuckBackgroundMusic: String(localized: "Auto-ducking background music under voice…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1194,6 +1206,18 @@ nonisolated enum StudioResolvedAction: Sendable {
             "viewfinder"
         case .extractPhotoAuxiliaryMaps, .convertHDRGainMapPhoto:
             "sun.max.trianglebadge.exclamationmark"
+        case .redactTextInVideo:
+            "text.viewfinder"
+        case .applyColorLUTToVideo:
+            "camera.filters"
+        case .convertSpatialVideo:
+            "visionpro"
+        case .editPhotoMetadataLossless:
+            "tag.circle.fill"
+        case .createAnimatedWebPOrAPNG:
+            "sparkles.tv"
+        case .autoDuckBackgroundMusic:
+            "waveform.and.mic"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

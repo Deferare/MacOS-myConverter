@@ -2078,6 +2078,755 @@ nonisolated enum StudioVideoToolboxAppleEngines {
         }
     }
 
+    // MARK: - 12. Apple Vision + CoreImage Metal Per-Frame Video Text / PII / License-Plate Redaction
+
+    static func redactTextInVideo(
+        _ file: IntentFile,
+        keywords: [String] = [],
+        mosaic: Bool = true,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let styleTag = mosaic ? "text_mosaic" : "text_blur"
+        let destURL = outputDir.appending(
+            path: "\(stem)_\(styleTag)_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let cleanKeywords = keywords
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { !$0.isEmpty }
+
+        let stats = try await runVisionVideoTextRedaction(
+            sourceURL: src.url,
+            destURL: destURL,
+            keywords: cleanKeywords,
+            mosaic: mosaic,
+            onSubProgress: onSubProgress
+        )
+        let label = cleanKeywords.isEmpty
+            ? "Apple Vision Video PII/Plate Redact (\(stats.framesWithMatches)/\(stats.totalFrames) frames)"
+            : "Apple Vision Video Text Redact (\(stats.framesWithMatches)/\(stats.totalFrames) frames)"
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_\(styleTag).mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 13. Apple Silicon CoreImage Metal 3D .cube LUT Video Color Grading
+
+    static func applyColorLUTToVideo(
+        _ file: IntentFile,
+        lutFile: IntentFile? = nil,
+        preset: String = "tealOrange",
+        intensity: Double = 1.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let clampedIntensity = max(0.1, min(intensity, 1.0))
+        let resolvedLUT: (dimension: Int, data: Data, label: String)
+        if let lutFile {
+            let lutMat = try materialize(lutFile, fallbackExtension: "cube")
+            defer { if lutMat.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: lutMat.url) } }
+            let text = try SecurityScopedResourceAccess.withAccess(to: lutMat.url) {
+                try String(contentsOf: lutMat.url, encoding: .utf8)
+            }
+            if let parsed = parseCubeLUT(text: text) {
+                let lutName = safeStem(from: lutFile.filename, fallback: "Custom LUT")
+                resolvedLUT = (parsed.dimension, parsed.data, lutName)
+            } else {
+                let built = buildProceduralFilmLUT(preset: preset)
+                resolvedLUT = (built.dimension, built.data, built.label)
+            }
+        } else {
+            let built = buildProceduralFilmLUT(preset: preset)
+            resolvedLUT = (built.dimension, built.data, built.label)
+        }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let slug = resolvedLUT.label
+            .lowercased()
+            .replacingOccurrences(of: " ", with: "_")
+            .filter { $0.isLetter || $0.isNumber || $0 == "_" }
+        let destURL = outputDir.appending(
+            path: "\(stem)_lut_\(slug.isEmpty ? "grade" : slug)_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let cubeDim = resolvedLUT.dimension
+        let cubeData = resolvedLUT.data
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            guard (try await asset.loadTracks(withMediaType: .video).first) != nil else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            onSubProgress?(0.15)
+
+            let videoComp = try await AVMutableVideoComposition.videoComposition(
+                with: asset,
+                applyingCIFiltersWithHandler: { request in
+                    let source = request.sourceImage
+                    let extent = source.extent
+                    guard let cubeFilter = CIFilter(name: "CIColorCubeWithColorSpace") else {
+                        request.finish(with: source, context: nil)
+                        return
+                    }
+                    cubeFilter.setValue(cubeDim, forKey: "inputCubeDimension")
+                    cubeFilter.setValue(cubeData, forKey: "inputCubeData")
+                    cubeFilter.setValue(colorSpace, forKey: "inputColorSpace")
+                    cubeFilter.setValue(source, forKey: kCIInputImageKey)
+                    guard let graded = cubeFilter.outputImage?.cropped(to: extent) else {
+                        request.finish(with: source, context: nil)
+                        return
+                    }
+                    if clampedIntensity >= 0.99 {
+                        request.finish(with: graded, context: nil)
+                    } else if let dissolve = CIFilter(name: "CIDissolveTransition") {
+                        dissolve.setValue(source, forKey: kCIInputImageKey)
+                        dissolve.setValue(graded, forKey: kCIInputTargetImageKey)
+                        dissolve.setValue(clampedIntensity, forKey: kCIInputTimeKey)
+                        request.finish(with: (dissolve.outputImage ?? graded).cropped(to: extent), context: nil)
+                    } else {
+                        request.finish(with: graded, context: nil)
+                    }
+                }
+            )
+
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.videoComposition = videoComp
+            exporter.shouldOptimizeForNetworkUse = true
+            try await exporter.export(to: destURL, as: .mp4)
+            onSubProgress?(1.0)
+        }
+
+        let pct = Int((clampedIntensity * 100).rounded())
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_lut_\(slug.isEmpty ? "grade" : slug).mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "CoreImage Metal 3D LUT (\(resolvedLUT.label), \(pct)%)"
+        )
+    }
+
+    // MARK: - 14. Apple Silicon Spatial Video (MV-HEVC) & Stereoscopic 3D Converter
+
+    static func convertSpatialVideo(
+        _ file: IntentFile,
+        mode: String = "sbs",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mov")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let normalizedMode: String = {
+            switch mode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "topbottom", "tb", "ou", "overunder": return "topBottom"
+            case "left2d", "left", "2d": return "left2d"
+            case "right2d", "right": return "right2d"
+            case "anaglyph", "redcyan", "3d": return "anaglyph"
+            default: return "sbs"
+            }
+        }()
+
+        let stem = safeStem(from: file.filename, fallback: "spatial")
+        let destURL = outputDir.appending(
+            path: "\(stem)_\(normalizedMode)_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let res = try await runSpatialMVHEVCConversion(
+            sourceURL: src.url,
+            destURL: destURL,
+            mode: normalizedMode,
+            onSubProgress: onSubProgress
+        )
+        let sourceTag = res.wasStereoMVHEVC ? "MV-HEVC Spatial" : "Stereo/2D"
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_\(normalizedMode).mp4"),
+            usedHardwareVTFrameProcessor: res.wasStereoMVHEVC,
+            detailLabel: "\(sourceTag) → \(normalizedMode.uppercased()) (\(res.width)×\(res.height), \(res.frames) frames)"
+        )
+    }
+
+    // MARK: - 15. Dynamic Auto-Ducking BGM under Voice (FFmpeg Sidechain Compression)
+
+    static func autoDuckBackgroundMusic(
+        primaryFile: IntentFile,
+        bgmFile: IntentFile,
+        duckDepthDB: Double = -12.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let depth = max(-24.0, min(duckDepthDB, -3.0))
+        let ratio = max(2.0, min(12.0, abs(depth) * 0.5))
+        let ratioStr = String(format: "%.1f", ratio)
+        let primaryIsVideo = StudioWorkspaceModel.isVideoFile(primaryFile)
+
+        let filterGraph = "[1:a]aloop=loop=-1:size=2e+09,volume=0.55[bgm];[0:a]asplit=2[voice][sc];[bgm][sc]sidechaincompress=threshold=0.02:ratio=\(ratioStr):attack=35:release=350[ducked];[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2[outa]"
+
+        let req = StudioCustomFFmpegRequest(
+            outputExtension: primaryIsVideo ? "mp4" : "m4a",
+            filterComplex: filterGraph,
+            mapStreams: primaryIsVideo ? ["0:v:0", "[outa]"] : ["[outa]"],
+            videoCodec: primaryIsVideo ? "copy" : nil,
+            audioCodec: "aac_at",
+            audioBitrateKbps: 192
+        )
+        let outputs = try await StudioAdvancedEngines.runCustomFFmpegPipeline(
+            [primaryFile, bgmFile],
+            request: req,
+            onSubProgress: onSubProgress
+        )
+        guard let first = outputs.first else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        return VideoEnhanceOutput(
+            output: first,
+            usedHardwareVTFrameProcessor: false,
+            detailLabel: "Sidechain Auto-Duck BGM (\(Int(depth.rounded())) dB)"
+        )
+    }
+
+    // MARK: - Vision Video Text Redaction, 3D LUT & Spatial MV-HEVC Implementations
+
+    private static func matchesSensitiveOrKeywordText(_ text: String, keywords: [String]) -> Bool {
+        let lower = text.lowercased()
+        if !keywords.isEmpty {
+            return keywords.contains { lower.contains($0) }
+        }
+        // Built-in PII & license-plate patterns (emails, phone numbers, card/ID numbers, Korean/international plates)
+        let patterns = [
+            #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#,
+            #"\b(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{2,4}\)?[-.\s]?)?\d{3,4}[-.\s]?\d{4}\b"#,
+            #"\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b"#,
+            #"\b\d{6}[-]\d{7}\b"#,
+            #"\d{2,3}[가-힣]\s?\d{4}"#,
+            #"\b[A-Z]{2,3}[-\s]?\d{3,4}\b"#
+        ]
+        for pattern in patterns {
+            if text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func runVisionVideoTextRedaction(
+        sourceURL: URL,
+        destURL: URL,
+        keywords: [String],
+        mosaic: Bool,
+        onSubProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> (totalFrames: Int, framesWithMatches: Int) {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let asset = AVURLAsset(url: sourceURL)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let uprightSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let outW = uprightSize.width
+            let outH = uprightSize.height
+            guard outW >= 64, outH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let reader = try AVAssetReader(asset: asset)
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if reader.canAdd(ao) {
+                    reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+
+            var totalFrames = 0
+            var framesWithMatches = 0
+            var lastBoxes: [CGRect] = []
+            var holdoverCountdown = 0
+
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                totalFrames += 1
+
+                let upright = uprightCIImage(from: pixelBuffer, transform: preferredTransform, targetRect: canvasRect)
+                var detectedBoxes: [CGRect] = []
+                if let detectCG = ciContext.createCGImage(upright, from: canvasRect) {
+                    let req = VNRecognizeTextRequest()
+                    req.recognitionLevel = .accurate
+                    req.usesLanguageCorrection = false
+                    let handler = VNImageRequestHandler(cgImage: detectCG, options: [:])
+                    if (try? handler.perform([req])) != nil, let observations = req.results, !observations.isEmpty {
+                        for obs in observations {
+                            guard let candidate = obs.topCandidates(1).first else { continue }
+                            guard matchesSensitiveOrKeywordText(candidate.string, keywords: keywords) else { continue }
+                            let bb = obs.boundingBox
+                            let rawRect = CGRect(
+                                x: bb.origin.x * CGFloat(outW),
+                                y: bb.origin.y * CGFloat(outH),
+                                width: bb.width * CGFloat(outW),
+                                height: bb.height * CGFloat(outH)
+                            )
+                            let padded = rawRect.insetBy(dx: -max(8, rawRect.width * 0.12), dy: -max(6, rawRect.height * 0.22))
+                                .intersection(canvasRect)
+                            if !padded.isEmpty {
+                                detectedBoxes.append(padded)
+                            }
+                        }
+                    }
+                }
+
+                let activeBoxes: [CGRect]
+                if !detectedBoxes.isEmpty {
+                    lastBoxes = detectedBoxes
+                    holdoverCountdown = 2
+                    activeBoxes = detectedBoxes
+                    framesWithMatches += 1
+                } else if holdoverCountdown > 0 && !lastBoxes.isEmpty {
+                    holdoverCountdown -= 1
+                    activeBoxes = lastBoxes
+                    framesWithMatches += 1
+                } else {
+                    activeBoxes = []
+                }
+
+                var outputCI = upright
+                if !activeBoxes.isEmpty {
+                    let redacted: CIImage
+                    if mosaic, let pix = CIFilter(name: "CIPixellate") {
+                        let scale = max(12.0, Double(min(outW, outH)) / 36.0)
+                        pix.setValue(upright.clampedToExtent(), forKey: kCIInputImageKey)
+                        pix.setValue(scale, forKey: kCIInputScaleKey)
+                        redacted = (pix.outputImage ?? upright).cropped(to: canvasRect)
+                    } else if let blur = CIFilter(name: "CIGaussianBlur") {
+                        let radius = max(14.0, Double(min(outW, outH)) / 44.0)
+                        blur.setValue(upright.clampedToExtent(), forKey: kCIInputImageKey)
+                        blur.setValue(radius, forKey: kCIInputRadiusKey)
+                        redacted = (blur.outputImage ?? upright).cropped(to: canvasRect)
+                    } else {
+                        redacted = upright
+                    }
+                    for box in activeBoxes {
+                        let patch = redacted.cropped(to: box)
+                        outputCI = patch.composited(over: outputCI)
+                    }
+                }
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                ciContext.render(outputCI, to: dstBuffer)
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(min(0.95, max(0, CMTimeGetSeconds(pts) / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return (totalFrames, framesWithMatches)
+        }
+    }
+
+    private static func parseCubeLUT(text: String) -> (dimension: Int, data: Data)? {
+        var size = 0
+        var floats: [Float] = []
+        for rawLine in text.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("TITLE") || line.hasPrefix("DOMAIN_") {
+                continue
+            }
+            if line.hasPrefix("LUT_3D_SIZE") {
+                let parts = line.split(whereSeparator: \.isWhitespace)
+                if parts.count >= 2, let parsed = Int(parts[1]), parsed >= 2, parsed <= 65 {
+                    size = parsed
+                    floats.reserveCapacity(parsed * parsed * parsed * 4)
+                }
+                continue
+            }
+            let comps = line.split(whereSeparator: \.isWhitespace)
+            if comps.count == 3,
+               let r = Float(comps[0]),
+               let g = Float(comps[1]),
+               let b = Float(comps[2]) {
+                floats.append(max(0, min(1, r)))
+                floats.append(max(0, min(1, g)))
+                floats.append(max(0, min(1, b)))
+                floats.append(1.0)
+            }
+        }
+        guard size >= 2, floats.count == size * size * size * 4 else { return nil }
+        let data = floats.withUnsafeBufferPointer { Data(buffer: $0) }
+        return (size, data)
+    }
+
+    private static func buildProceduralFilmLUT(preset: String) -> (dimension: Int, data: Data, label: String) {
+        let size = 17
+        let normalized = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let label: String = {
+            switch normalized {
+            case "kodakportra", "portra": return "Kodak Portra"
+            case "fujivelvia", "velvia": return "Fuji Velvia"
+            case "noircontrast", "noir", "bw": return "Noir Contrast"
+            case "bleachbypass", "bleach": return "Bleach Bypass"
+            case "goldenhour", "golden": return "Golden Hour"
+            default: return "Teal & Orange"
+            }
+        }()
+
+        var floats: [Float] = []
+        floats.reserveCapacity(size * size * size * 4)
+
+        func sCurve(_ x: Float, amount: Float) -> Float {
+            let centered = x - 0.5
+            let curved = 0.5 + centered * (1.0 + amount * (1.0 - 4.0 * centered * centered))
+            return max(0, min(1, curved))
+        }
+
+        for bIdx in 0..<size {
+            let b = Float(bIdx) / Float(size - 1)
+            for gIdx in 0..<size {
+                let g = Float(gIdx) / Float(size - 1)
+                for rIdx in 0..<size {
+                    let r = Float(rIdx) / Float(size - 1)
+                    let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    var outR = r
+                    var outG = g
+                    var outB = b
+
+                    switch normalized {
+                    case "kodakportra", "portra":
+                        outR = sCurve(r * 1.03 + 0.015, amount: 0.16)
+                        outG = sCurve(g * 1.01 + 0.01, amount: 0.14)
+                        outB = sCurve(b * 0.96 + 0.025, amount: 0.12)
+                    case "fujivelvia", "velvia":
+                        outR = sCurve(luma + (r - luma) * 1.32, amount: 0.26)
+                        outG = sCurve(luma + (g - luma) * 1.38, amount: 0.26)
+                        outB = sCurve(luma + (b - luma) * 1.28, amount: 0.26)
+                    case "noircontrast", "noir", "bw":
+                        let mono = sCurve(luma, amount: 0.55)
+                        outR = mono
+                        outG = mono
+                        outB = min(1, mono * 1.03)
+                    case "bleachbypass", "bleach":
+                        let desatR = luma + (r - luma) * 0.52
+                        let desatG = luma + (g - luma) * 0.52
+                        let desatB = luma + (b - luma) * 0.58
+                        outR = sCurve(desatR, amount: 0.48)
+                        outG = sCurve(desatG, amount: 0.48)
+                        outB = sCurve(desatB, amount: 0.48)
+                    case "goldenhour", "golden":
+                        outR = sCurve(min(1, r * 1.12 + 0.03), amount: 0.2)
+                        outG = sCurve(min(1, g * 1.03 + 0.015), amount: 0.18)
+                        outB = sCurve(b * 0.86, amount: 0.16)
+                    default: // tealOrange
+                        let shadowWeight = max(0, 1.0 - luma * 1.6)
+                        let highlightWeight = max(0, (luma - 0.35) * 1.5)
+                        outR = sCurve(r + highlightWeight * 0.10 - shadowWeight * 0.08, amount: 0.28)
+                        outG = sCurve(g + highlightWeight * 0.03 + shadowWeight * 0.03, amount: 0.25)
+                        outB = sCurve(b - highlightWeight * 0.09 + shadowWeight * 0.12, amount: 0.28)
+                    }
+
+                    floats.append(max(0, min(1, outR)))
+                    floats.append(max(0, min(1, outG)))
+                    floats.append(max(0, min(1, outB)))
+                    floats.append(1.0)
+                }
+            }
+        }
+        let data = floats.withUnsafeBufferPointer { Data(buffer: $0) }
+        return (size, data, label)
+    }
+
+    private static func runSpatialMVHEVCConversion(
+        sourceURL: URL,
+        destURL: URL,
+        mode: String,
+        onSubProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> (width: Int, height: Int, frames: Int, wasStereoMVHEVC: Bool) {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let asset = AVURLAsset(url: sourceURL)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let eyeSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let eyeW = eyeSize.width
+            let eyeH = eyeSize.height
+            guard eyeW >= 64, eyeH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let outW: Int
+            let outH: Int
+            switch mode {
+            case "sbs":
+                outW = (eyeW * 2) & ~1
+                outH = eyeH & ~1
+            case "topBottom":
+                outW = eyeW & ~1
+                outH = (eyeH * 2) & ~1
+            default:
+                outW = eyeW & ~1
+                outH = eyeH & ~1
+            }
+
+            let reader = try AVAssetReader(asset: asset)
+            var outputSettings: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ]
+            #if canImport(VideoToolbox)
+            if VTIsStereoMVHEVCDecodeSupported() {
+                outputSettings[AVVideoDecompressionPropertiesKey] = [
+                    kVTDecompressionPropertyKey_RequestedMVHEVCVideoLayerIDs as String: [0, 1]
+                ]
+            }
+            #endif
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: outputSettings)
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if reader.canAdd(ao) {
+                    reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let eyeRect = CGRect(x: 0, y: 0, width: eyeW, height: eyeH)
+            let outRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+
+            var frameCount = 0
+            var detectedStereoMVHEVC = false
+
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+
+                var leftPB: CVPixelBuffer?
+                var rightPB: CVPixelBuffer?
+
+                if let tagged = sample.taggedBuffers, tagged.count >= 2 {
+                    detectedStereoMVHEVC = true
+                    for item in tagged {
+                        if case let .pixelBuffer(pb) = item.buffer {
+                            if item.tags.contains(where: { $0 == .stereoView(.leftEye) }) {
+                                leftPB = pb
+                            } else if item.tags.contains(where: { $0 == .stereoView(.rightEye) }) {
+                                rightPB = pb
+                            }
+                        }
+                    }
+                    if leftPB == nil, case let .pixelBuffer(firstPB) = tagged[0].buffer { leftPB = firstPB }
+                    if rightPB == nil, case let .pixelBuffer(secondPB) = tagged[1].buffer { rightPB = secondPB }
+                } else if let monoPB = CMSampleBufferGetImageBuffer(sample) {
+                    leftPB = monoPB
+                    rightPB = monoPB
+                }
+
+                guard let lPB = leftPB else { continue }
+                let rPB = rightPB ?? lPB
+                frameCount += 1
+
+                let leftCI = uprightCIImage(from: lPB, transform: preferredTransform, targetRect: eyeRect)
+                let rightCI: CIImage
+                if detectedStereoMVHEVC {
+                    rightCI = uprightCIImage(from: rPB, transform: preferredTransform, targetRect: eyeRect)
+                } else {
+                    // Subtle parallax shift when synthesizing stereo preview from 2D source
+                    let shift = max(4.0, CGFloat(eyeW) * 0.008)
+                    rightCI = leftCI.clampedToExtent()
+                        .transformed(by: CGAffineTransform(translationX: -shift, y: 0))
+                        .cropped(to: eyeRect)
+                }
+
+                let composed: CIImage
+                switch mode {
+                case "sbs":
+                    let shiftedRight = rightCI.transformed(by: CGAffineTransform(translationX: CGFloat(eyeW), y: 0))
+                    composed = shiftedRight.composited(over: leftCI).cropped(to: outRect)
+                case "topBottom":
+                    let shiftedTop = leftCI.transformed(by: CGAffineTransform(translationX: 0, y: CGFloat(eyeH)))
+                    composed = shiftedTop.composited(over: rightCI).cropped(to: outRect)
+                case "right2d":
+                    composed = rightCI.cropped(to: outRect)
+                case "anaglyph":
+                    let redLeft = CIFilter(name: "CIColorMatrix", parameters: [
+                        kCIInputImageKey: leftCI,
+                        "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                        "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                        "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+                    ])?.outputImage ?? leftCI
+                    let cyanRight = CIFilter(name: "CIColorMatrix", parameters: [
+                        kCIInputImageKey: rightCI,
+                        "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                        "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                        "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0)
+                    ])?.outputImage ?? rightCI
+                    composed = (CIFilter(name: "CIAdditionCompositing", parameters: [
+                        kCIInputImageKey: redLeft,
+                        kCIInputBackgroundImageKey: cyanRight
+                    ])?.outputImage ?? leftCI).cropped(to: outRect)
+                default: // left2d
+                    composed = leftCI.cropped(to: outRect)
+                }
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                ciContext.render(composed, to: dstBuffer, bounds: outRect, colorSpace: CGColorSpaceCreateDeviceRGB())
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(min(0.95, max(0, CMTimeGetSeconds(pts) / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return (outW, outH, frameCount, detectedStereoMVHEVC)
+        }
+    }
+
     // MARK: - Orientation & Color Helpers
 
     private static func orientedEvenSize(naturalSize: CGSize, transform: CGAffineTransform) -> (width: Int, height: Int) {
