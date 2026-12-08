@@ -324,12 +324,15 @@ enum StudioAgentRunner {
             )
             : []
 
+        let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4
+        let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2
         var coreTools = buildCoreTools(
             context: context,
             fileCount: workingFiles.count,
             attachedKinds: attachedKinds,
             hasTranscodableMedia: hasTranscodableMedia,
-            hasPreviousOutputs: !previousOutputFiles.isEmpty
+            hasPreviousOutputs: !previousOutputFiles.isEmpty,
+            maxActiveDomains: maxActiveDomains
         )
         coreTools = await trimToolsToFitContextBudget(
             tools: coreTools,
@@ -346,8 +349,6 @@ enum StudioAgentRunner {
             fileCount: workingFiles.count,
             promptLength: prompt.count
         )
-        let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4
-        let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
             coreSystemPrompt: coreSystemPrompt,
@@ -409,6 +410,7 @@ enum StudioAgentRunner {
                         throw error
                     }
                     // Retry text-only on a fresh session so preserved failed multimodal transcript entries do not pollute context.
+                    await context.resetTransientFailureState()
                     session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
                     finalResponseText = try await streamFinalText(from: session, promptInput: Prompt(prompt))
                 }
@@ -538,7 +540,7 @@ enum StudioAgentRunner {
             if !workingFiles.isEmpty && hasTranscodableMedia {
                 recoveryCoreTools.append(StudioTranscodeMediaTool(context: context))
             }
-            recoveryCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: recoveryAllowedDomains))
+            recoveryCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: recoveryAllowedDomains, maxActiveDomains: 2))
             if !workingFiles.isEmpty {
                 recoveryCoreTools.append(StudioMediaInspectTool(context: context))
             }
@@ -621,7 +623,8 @@ enum StudioAgentRunner {
         fileCount: Int,
         attachedKinds: Set<StudioMediaKind>,
         hasTranscodableMedia: Bool,
-        hasPreviousOutputs: Bool
+        hasPreviousOutputs: Bool,
+        maxActiveDomains: Int = 2
     ) -> [any Tool] {
         let relevantDomains = StudioCapabilityRegistry.relevantDomains(
             attachedKinds: attachedKinds,
@@ -632,7 +635,7 @@ enum StudioAgentRunner {
 
         if fileCount == 0 {
             return [
-                StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames),
+                StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains),
                 StudioClarificationTool(context: context)
             ]
         }
@@ -641,7 +644,7 @@ enum StudioAgentRunner {
         if hasTranscodableMedia {
             tools.append(StudioTranscodeMediaTool(context: context))
         }
-        tools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames))
+        tools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains))
         tools.append(StudioMediaInspectTool(context: context))
         if fileCount >= 2 || hasPreviousOutputs {
             tools.append(StudioWorkspaceFilesTool(context: context))
@@ -1570,6 +1573,7 @@ extension StudioAgentRunner {
         hasPDFs: Bool,
         hasZIPs: Bool = false,
         hasTextDocuments: Bool,
+        attachedExtensions: [String] = [],
         richFileContext: String? = nil
     ) async -> String? {
         let model = StudioOnDeviceModelProvider.primaryModel
@@ -1578,7 +1582,9 @@ extension StudioAgentRunner {
         let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
-        let hasTranscodable = hasVideos || hasImages || hasAudio
+        let hasTranscodable = hasVideos || hasImages || hasAudio || attachedExtensions.contains {
+            StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
+        }
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: hasVideos,
             hasImages: hasImages,

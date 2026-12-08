@@ -297,15 +297,6 @@ final class StudioWorkspaceModel {
             return
         }
         let normalizedKey = query.lowercased()
-        let cacheKey = "\(StudioCapabilityRegistry.capabilityFingerprint)|\(normalizedKey)"
-        if let cached = aiLiveTypingCache[cacheKey], !cached.isEmpty {
-            liveTypingQueryKey = normalizedKey
-            aiLiveTypingSuggestions = cached
-            return
-        }
-        if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
-            return
-        }
         let outputExtsRaw = latestResult?.outputFiles.map(\.fileExtension) ?? []
         let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)
         let count = max(attachedURLs.count, outputExtsRaw.count)
@@ -321,6 +312,16 @@ final class StudioWorkspaceModel {
                 .filter { !$0.isEmpty }
         )).sorted()
         let richMeta = attachedFileSignals.richContextSummary
+        let workspaceSig = "\(count):\(attachedExts.joined(separator: ",")):\(richMeta.hashValue)"
+        let cacheKey = "\(StudioCapabilityRegistry.capabilityFingerprint)|\(workspaceSig)|\(normalizedKey)"
+        if let cached = aiLiveTypingCache[cacheKey], !cached.isEmpty {
+            liveTypingQueryKey = normalizedKey
+            aiLiveTypingSuggestions = cached
+            return
+        }
+        if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
+            return
+        }
         let recentSnapshot = recentExecutedPrompts
         let latestContext: String? = latestResult.map { res in
             let exts = Array(Set(res.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
@@ -713,6 +714,7 @@ final class StudioWorkspaceModel {
             let currentPaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
             guard currentPaths == snapshotPaths else { return }
             self.attachedFileSignals = probed
+            self.aiLiveTypingCache.removeAll()
 
             guard SmartPresetAssistant.availability == .available else { return }
             self.initialSuggestionTask?.cancel()
@@ -1081,13 +1083,20 @@ final class StudioWorkspaceModel {
             return
         }
         isEnhancingPrompt = true
-        let count = attachedURLs.count
-        let hasVid = hasVideos
-        let hasImg = hasImages
-        let hasAud = hasAudio
-        let hasPDF = hasPDFs
-        let hasZIP = hasZIPs
-        let hasTxt = hasTextDocuments
+        let outputExtsRaw = latestResult?.outputFiles.map(\.fileExtension) ?? []
+        let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)
+        let count = max(attachedURLs.count, outputExtsRaw.count)
+        let hasVid = hasVideos || outputClassified.hasVideos
+        let hasImg = hasImages || outputClassified.hasImages
+        let hasAud = hasAudio || outputClassified.hasAudio
+        let hasPDF = hasPDFs || outputClassified.hasPDFs
+        let hasZIP = hasZIPs || outputClassified.hasZIPs
+        let hasTxt = hasTextDocuments || outputClassified.hasTextDocuments
+        let attachedExts = Array(Set(
+            (attachedURLs.map(\.pathExtension) + outputExtsRaw)
+                .map { $0.lowercased() }
+                .filter { !$0.isEmpty }
+        )).sorted()
         let richMeta = attachedFileSignals.richContextSummary
         Task { [weak self] in
             defer { self?.isEnhancingPrompt = false }
@@ -1100,6 +1109,7 @@ final class StudioWorkspaceModel {
                 hasPDFs: hasPDF,
                 hasZIPs: hasZIP,
                 hasTextDocuments: hasTxt,
+                attachedExtensions: attachedExts,
                 richFileContext: richMeta.isEmpty ? nil : richMeta
             ), let self, !self.isRunning {
                 self.promptText = enhanced

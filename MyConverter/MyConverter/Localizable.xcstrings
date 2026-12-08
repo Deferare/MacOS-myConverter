@@ -11577,6 +11577,7 @@
       }
     },
     "%lld Files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14114,6 +14115,7 @@
       }
     },
     "1 File" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

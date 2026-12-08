@@ -205,7 +205,13 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     }
 
     private var finalizeInstructionsText: String {
-        """
+        if toolCallCount.wrappedValue == 0 && !clarificationAsked.wrappedValue {
+            return """
+            \(coreSystemPrompt)
+            No media processing tool was executed. Do NOT claim the task is complete; briefly explain what was missing or how the user should refine the request in one short sentence in the user's language.
+            """
+        }
+        return """
         \(coreSystemPrompt)
         Tool execution is complete. Reply with one crisp final sentence in the same language as the user's prompt.
         """

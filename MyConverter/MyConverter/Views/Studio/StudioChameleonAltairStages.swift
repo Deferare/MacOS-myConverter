@@ -278,16 +278,30 @@ struct StudioAltairLiquidProgressRail: View {
                 #endif
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { _ in
+                        .onChanged { value in
                             if !isPressed {
                                 withAnimation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.65)) {
                                     isPressed = true
+                                }
+                            }
+                            let frac = min(max(value.location.x / width, 0), 1)
+                            hoverFraction = frac
+                            if milestones.count >= 2 {
+                                let idx = min(max(Int((Double(frac) * Double(milestones.count)).rounded(.down)), 0), milestones.count - 1)
+                                if hoveredMilestoneIndex != idx {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.80)) {
+                                        hoveredMilestoneIndex = idx
+                                    }
                                 }
                             }
                         }
                         .onEnded { _ in
                             withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.62)) {
                                 isPressed = false
+                                if !isHovered {
+                                    hoverFraction = nil
+                                    hoveredMilestoneIndex = nil
+                                }
                             }
                         }
                 )

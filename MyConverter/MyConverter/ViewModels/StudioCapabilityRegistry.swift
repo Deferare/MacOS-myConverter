@@ -318,6 +318,7 @@ enum StudioCapabilityRegistry {
             mix(desc.domain?.rawValue ?? "core")
             mix(String(desc.minFileCount))
             mix(desc.supportedKinds.map(\.rawValue).sorted().joined(separator: ","))
+            mix(desc.agentCatalogSummary)
             mix(desc.suggestionCapabilityLine)
         }
         return String(hash, radix: 16)
@@ -661,6 +662,12 @@ actor StudioAgentContext {
         let value = lastToolStepWasRecoverableFailure
         lastToolStepWasRecoverableFailure = false
         return value
+    }
+
+    func resetTransientFailureState() {
+        lastToolStepWasRecoverableFailure = false
+        recoverableToolFailureCount = 0
+        customFFmpegFailureCount = 0
     }
 
     func markRecoverableToolFailure(_ diagnostic: String) -> String {

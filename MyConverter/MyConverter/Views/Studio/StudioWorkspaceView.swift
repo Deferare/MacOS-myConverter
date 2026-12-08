@@ -455,15 +455,15 @@ struct StudioWorkspaceView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if !model.attachedURLs.isEmpty {
                     mediaStageSection
-                        .padding(.horizontal, isCompact ? 16 : 20)
-                        .padding(.vertical, isCompact ? 12 : 14)
+                        .padding(.horizontal, isCompact ? 14 : 18)
+                        .padding(.vertical, isCompact ? 10 : 12)
 
                     LiquidGlassHairlineDivider()
                 }
 
                 commandComposerSection
-                    .padding(.horizontal, isCompact ? 16 : 20)
-                    .padding(.vertical, isCompact ? 10 : 13)
+                    .padding(.horizontal, isCompact ? 14 : 18)
+                    .padding(.vertical, isCompact ? 9 : 11)
             }
         }
         .overlay {
@@ -494,54 +494,29 @@ struct StudioWorkspaceView: View {
     }
 
     private var mediaStageSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if model.attachedURLs.count >= 2 {
-                Text(batchHeaderSummary)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(model.attachedURLs, id: \.self) { url in
-                        StudioAttachedMediaCard(
-                            url: url,
-                            isCompact: isCompact,
-                            canRemove: !model.isRunning,
-                            activeTint: activeTint,
-                            onPreview: {
-                                previewURL = url
-                            },
-                            onRemove: {
-                                withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
-                                    model.removeFile(url)
-                                }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(model.attachedURLs, id: \.self) { url in
+                    StudioAttachedMediaCard(
+                        url: url,
+                        isCompact: isCompact,
+                        canRemove: !model.isRunning,
+                        activeTint: activeTint,
+                        onPreview: {
+                            previewURL = url
+                        },
+                        onRemove: {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
+                                model.removeFile(url)
                             }
-                        )
-                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                    }
+                        }
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
-                .padding(.vertical, 2)
-                .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.attachedURLs)
             }
+            .padding(.vertical, 2)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80), value: model.attachedURLs)
         }
-    }
-
-    private var batchHeaderSummary: String {
-        let count = model.attachedURLs.count
-        let countLabel = count == 1
-            ? String(localized: "1 File")
-            : String(localized: "\(count) Files")
-        var kinds: [String] = []
-        if model.videoCount > 0 { kinds.append(String(localized: "Video")) }
-        if model.imageCount > 0 { kinds.append(String(localized: "Image")) }
-        if model.audioCount > 0 { kinds.append(String(localized: "Audio")) }
-        if model.pdfCount > 0 { kinds.append(String(localized: "PDF")) }
-        if model.textDocumentCount > 0 { kinds.append(String(localized: "Text")) }
-        if kinds.isEmpty {
-            return countLabel
-        }
-        return "\(countLabel) · \(kinds.joined(separator: " & "))"
     }
 
     private var commandComposerSection: some View {
@@ -785,9 +760,9 @@ struct StudioWorkspaceView: View {
 
                             let hasExpandableDetail = nodes.count >= 2 || (model.livePlanSummary?.isEmpty == false)
                             HStack(spacing: 5) {
-                                Circle()
-                                    .fill(isCompletedBeat ? Color.green : phasePrimary)
-                                    .frame(width: 5.5, height: 5.5)
+                                Image(systemName: "circle.fill")
+                                    .font(.system(size: 5.5))
+                                    .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
                                     .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
                                 Text("\(percentage)%")
                                     .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
@@ -920,9 +895,9 @@ struct StudioWorkspaceView: View {
                 if !model.streamingTextOutput.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            Circle()
-                                .fill(activeTint)
-                                .frame(width: 6, height: 6)
+                            Image(systemName: "circle.fill")
+                                .font(.system(size: 6))
+                                .foregroundStyle(activeTint)
                                 .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
                             Text("Live")
                                 .font(.caption2.weight(.semibold))
@@ -1484,13 +1459,17 @@ struct StudioWorkspaceView: View {
             if case .image = StudioOutputFileCategory.classify(url: $0.url) { return true }
             return false
         }
+        let allOutputsAreVideos = !result.outputFiles.isEmpty && result.outputFiles.allSatisfy {
+            if case .video = StudioOutputFileCategory.classify(url: $0.url) { return true }
+            return false
+        }
+        let allOutputsAreAudio = !result.outputFiles.isEmpty && result.outputFiles.allSatisfy {
+            if case .audio = StudioOutputFileCategory.classify(url: $0.url) { return true }
+            return false
+        }
         let dualStemPair: (vocals: StudioOutputFile, instrumental: StudioOutputFile)? = {
             guard result.outputFiles.count == 2 else { return nil }
-            let bothAudio = result.outputFiles.allSatisfy {
-                if case .audio = StudioOutputFileCategory.classify(url: $0.url) { return true }
-                return false
-            }
-            guard bothAudio else { return nil }
+            guard allOutputsAreAudio else { return nil }
             let vIdx = result.outputFiles.firstIndex { $0.filename.localizedCaseInsensitiveContains("vocal") }
             let iIdx = result.outputFiles.firstIndex { $0.filename.localizedCaseInsensitiveContains("instrumental") || $0.filename.localizedCaseInsensitiveContains("karaoke") }
             if let vIdx, let iIdx, vIdx != iIdx {
@@ -1498,12 +1477,14 @@ struct StudioWorkspaceView: View {
             }
             return nil
         }()
-        // 0: Showcase carousel (for 2...8 images) or Live Dual-Stem Mixer (for Vocal+Instrumental stems), 1: Grid, 2: List
+        // 0: Showcase carousel (2...8 images) or Live Dual-Stem Mixer (Vocal+Instrumental stems), 1: Grid, 2: List/Audio Deck
         let defaultMultiMode: Int = {
             if dualStemPair != nil { return 0 }
             if allOutputsAreImages {
                 return result.outputFiles.count <= 8 ? 0 : 1
             }
+            if allOutputsAreVideos { return 1 }
+            if allOutputsAreAudio { return 2 }
             return result.outputFiles.count >= 4 ? 1 : 2
         }()
         let activeMultiMode = outputDisplayMode ?? defaultMultiMode
@@ -2140,18 +2121,26 @@ struct StudioWorkspaceView: View {
                                         if case .audio = StudioOutputFileCategory.classify(url: $0.url) { return true }
                                         return false
                                     }
-                                    if audioFiles.count >= 2,
-                                       let activeURL = multiRowAudioController.loadedURL,
-                                       let activeIdx = audioFiles.firstIndex(where: { $0.url == activeURL }) {
+                                    if audioFiles.count >= 2 {
+                                        let loadedIdx = multiRowAudioController.loadedURL.flatMap { activeURL in
+                                            audioFiles.firstIndex(where: { $0.url == activeURL })
+                                        }
+                                        let activeIdx = loadedIdx ?? 0
+                                        let isLoadedCurrent = loadedIdx != nil
                                         StudioMultiAudioPlayerBar(
                                             trackTitle: audioFiles[activeIdx].filename,
                                             trackIndex: activeIdx,
                                             totalTracks: audioFiles.count,
-                                            isPlaying: multiRowAudioController.isPlaying,
-                                            currentTime: multiRowAudioController.currentTime,
-                                            duration: multiRowAudioController.duration,
+                                            isPlaying: isLoadedCurrent && multiRowAudioController.isPlaying,
+                                            currentTime: isLoadedCurrent ? multiRowAudioController.currentTime : 0,
+                                            duration: isLoadedCurrent ? multiRowAudioController.duration : 0,
                                             accentColor: cardAccent,
-                                            onTogglePlay: { multiRowAudioController.togglePlayPause() },
+                                            onTogglePlay: {
+                                                if !isLoadedCurrent {
+                                                    multiRowAudioController.load(url: audioFiles[activeIdx].url)
+                                                }
+                                                multiRowAudioController.togglePlayPause()
+                                            },
                                             onPrevious: {
                                                 let prev = (activeIdx - 1 + audioFiles.count) % audioFiles.count
                                                 multiRowAudioController.load(url: audioFiles[prev].url)
@@ -2163,6 +2152,9 @@ struct StudioWorkspaceView: View {
                                                 multiRowAudioController.togglePlayPause()
                                             },
                                             onSeekFraction: { frac in
+                                                if !isLoadedCurrent {
+                                                    multiRowAudioController.load(url: audioFiles[activeIdx].url)
+                                                }
                                                 multiRowAudioController.seek(toFraction: frac)
                                             }
                                         )
@@ -10407,46 +10399,53 @@ private struct StudioAttachedMediaCard: View {
     }
 
     var body: some View {
-        let cardWidth: CGFloat = isCompact ? 116 : 132
-        let thumbHeight: CGFloat = isCompact ? 68 : 76
+        let cardWidth: CGFloat = isCompact ? 104 : 116
+        let thumbHeight: CGFloat = isCompact ? 62 : 68
 
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             ZStack(alignment: .topLeading) {
                 Button(action: onPreview) {
                     StudioMediaThumbnailView(
                         url: url,
                         size: CGSize(width: cardWidth, height: thumbHeight),
-                        cornerRadius: 14,
+                        cornerRadius: 12,
                         accentTint: activeTint,
                         durationBadge: metadata?.durationText
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
                 .help("Quick Look preview")
 
                 HStack(alignment: .top) {
                     Text(formatLabel)
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(.black.opacity(0.55), in: Capsule())
+                        .glassEffect(.regular, in: Capsule())
 
                     Spacer(minLength: 4)
 
                     if canRemove {
+                        #if os(macOS)
+                        let showRemove = isHovered
+                        #else
+                        let showRemove = true
+                        #endif
                         Button(action: onRemove) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(.primary)
                                 .frame(width: 20, height: 20)
-                                .background(.black.opacity(0.55), in: Circle())
+                                .glassEffect(.regular.interactive(), in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.08, pressedScale: 0.90))
+                        .opacity(showRemove ? 1 : 0)
+                        .scaleEffect(showRemove ? 1 : 0.82)
                         .accessibilityLabel(Text("Remove \(url.lastPathComponent)"))
                     }
                 }
-                .padding(6)
+                .padding(5)
             }
 
             VStack(alignment: .leading, spacing: 1) {
@@ -10457,7 +10456,7 @@ private struct StudioAttachedMediaCard: View {
 
                 if let compactSpec {
                     Text(compactSpec)
-                        .font(.caption2)
+                        .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -10465,10 +10464,10 @@ private struct StudioAttachedMediaCard: View {
             .padding(.horizontal, 2)
         }
         .frame(width: cardWidth)
-        .scaleEffect(reduceMotion ? 1.0 : (isHovered ? 1.025 : 1.0))
+        .scaleEffect(reduceMotion ? 1.0 : (isHovered ? 1.02 : 1.0))
         #if os(macOS)
         .onHover { hovering in
-            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.78)) {
                 isHovered = hovering
             }
         }
@@ -10492,7 +10491,7 @@ struct StudioExportFileDocument: FileDocument {
             .plainText, .utf8PlainText,
             .data, .item
         ]
-        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf", "svg", "epub", "cube", "usdz", "gpx", "mid", "midi", "ttf", "otf", "ttc", "ahap", "sqlite", "sqlite3", "db", "lrc", "ase", "gpl", "heics"] {
+        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "vtt", "ass", "md", "m4r", "m4v", "ts", "avi", "flv", "wmv", "mxf", "3gp", "apng", "heif", "aac", "ogg", "caf", "ac3", "json", "yaml", "toml", "xml", "plist", "csv", "html", "ics", "vcf", "svg", "epub", "docx", "xlsx", "pptx", "cube", "usdz", "stl", "obj", "gpx", "mid", "midi", "ttf", "otf", "ttc", "ahap", "sqlite", "sqlite3", "db", "lrc", "ase", "gpl", "heics", "diff", "eml", "ipynb", "har", "dxf", "gcode", "pkpass", "apkg", "opml", "bib", "tex", "mmd", "rss"] {
             if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
                 types.append(ut)
             }
