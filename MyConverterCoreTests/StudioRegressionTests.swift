@@ -210,7 +210,9 @@ struct StudioRegressionTests {
         #expect(registryText.contains("liveToolsByDomain"))
         #expect(registryText.contains("let toolNames: [String]"))
         #expect(registryText.contains("stepDisplayNamesByToolName"))
-        #expect(registryText.contains("mix(desc.agentCatalogSummary)"))
+        #expect(!registryText.contains("agentCatalogSummary"))
+        #expect(!registryText.contains("suggestionCapabilityLine"))
+        #expect(registryText.contains("extractLiveSchemaProperties(from:"))
         #expect(registryText.contains("hasTranscodableMedia: Bool? = nil"))
         #expect(registryText.contains("func markRecoverableToolFailure"))
         #expect(registryText.contains("func resetTransientFailureState()"))
@@ -337,7 +339,8 @@ struct StudioRegressionTests {
         #expect(profileText.contains("returnToCore: true"))
         #expect(agentText.contains("let candidateCaps: [Int?] = [nil, 120, 88, 60, 44]"))
         #expect(agentText.contains("tailored for file-free creation using ONLY the live tools listed below"))
-        #expect(registryText.contains("Array(missingOps.prefix(headCount)) + Array(missingOps.suffix(tailCount))"))
+        #expect(agentText.contains("GenerableFileFreeInitialPrompts"))
+        #expect(registryText.contains("Array(missingTokens.prefix(headCount)) + Array(missingTokens.suffix(tailCount))"))
 
         let modernEnginesText = try Self.readText(Self.viewModelsDir.appending(path: "StudioModernAppleEngines.swift"))
         #expect(modernEnginesText.contains("StudioOnDeviceModelProvider.makePermissiveLocalSession("))
@@ -357,12 +360,20 @@ struct StudioRegressionTests {
             )
         }
 
-        // Verify StudioWorkspaceModel uses StudioAgentRunner.isOnDeviceModelAvailable and clears stale typing cache on fingerprint drift
+        // Verify Studio UI, ViewModel & Siri Intents route 100% through StudioAgentRunner / StudioOnDeviceModelProvider (zero SmartPresetAssistant coupling)
+        let studioViewText = try Self.readText(Self.repoRoot.appending(path: "MyConverter/MyConverter/Views/Studio/StudioWorkspaceView.swift"))
         #expect(workspaceText.contains("StudioAgentRunner.isOnDeviceModelAvailable"))
+        #expect(workspaceText.contains("lastFollowUpFingerprint"))
         #expect(!workspaceText.contains("SmartPresetAssistant.availability"))
+        #expect(!studioViewText.contains("SmartPresetAssistant.availability"))
+        #expect(!intentsText.contains("SmartPresetAssistant.availability"))
+        #expect(studioViewText.contains("StudioAgentRunner.onDeviceModelAvailability"))
+        #expect(agentText.contains("enum StudioOnDeviceModelAvailability"))
+        #expect(agentText.contains("nonisolated static var onDeviceModelAvailability: StudioOnDeviceModelAvailability"))
         #expect(agentText.contains("nonisolated static var isOnDeviceModelAvailable: Bool"))
         #expect(agentText.contains("makeContentTaggingSession("))
         #expect(agentText.contains("using ONLY the live tools listed in the instructions"))
+        #expect(profileText.contains("prioritizeFront: Bool = false"))
         #expect(registryText.contains("ops.count >= 40"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md

@@ -45,6 +45,11 @@ nonisolated enum StudioMediaDomain: String, CaseIterable, Hashable, Sendable {
     case templatesAndUtilities
 }
 
+/// Structural metadata for a Studio domain or core tool group.
+/// Capability descriptions, operations, and parameters are NEVER duplicated here — they are
+/// derived 100% live from each compiled `FoundationModels.Tool` (`name`, `description`, and
+/// `GenerationSchema`) so editing any tool automatically synchronizes the agent menu,
+/// recommended prompts, live autocomplete, follow-ups, and prompt enhancement.
 nonisolated struct StudioToolDescriptor: Sendable {
     let id: String
     let toolNames: [String]
@@ -53,8 +58,6 @@ nonisolated struct StudioToolDescriptor: Sendable {
     let minFileCount: Int
     let stepDisplayName: String
     let stepDisplayNamesByTool: [String: String]
-    let agentCatalogSummary: String
-    let suggestionCapabilityLine: String
 
     var toolName: String {
         toolNames.joined(separator: " / ")
@@ -67,9 +70,7 @@ nonisolated struct StudioToolDescriptor: Sendable {
         supportedKinds: Set<StudioMediaKind>,
         minFileCount: Int,
         stepDisplayName: String,
-        stepDisplayNamesByTool: [String: String] = [:],
-        agentCatalogSummary: String,
-        suggestionCapabilityLine: String
+        stepDisplayNamesByTool: [String: String] = [:]
     ) {
         self.id = id
         self.toolNames = toolNames
@@ -78,8 +79,6 @@ nonisolated struct StudioToolDescriptor: Sendable {
         self.minFileCount = minFileCount
         self.stepDisplayName = stepDisplayName
         self.stepDisplayNamesByTool = stepDisplayNamesByTool
-        self.agentCatalogSummary = agentCatalogSummary
-        self.suggestionCapabilityLine = suggestionCapabilityLine
     }
 }
 
@@ -90,7 +89,7 @@ nonisolated struct StudioToolDescriptor: Sendable {
 /// 4) `suggestFollowUpPrompts`
 /// 5) `enhancePrompt`
 /// 6) `stepDisplayName(forToolName:)` live step badges & `capabilityFingerprint` cache invalidation
-/// Any tool or domain added/changed here automatically stays in sync across agent, UI & suggestions.
+/// Any tool or domain added/changed in `StudioAgentTools.swift` automatically stays in sync across agent, UI & suggestions.
 enum StudioCapabilityRegistry {
     nonisolated static let descriptors: [StudioToolDescriptor] = [
         // --- Tier 1 Core Tools (always mounted) ---
@@ -100,9 +99,7 @@ enum StudioCapabilityRegistry {
             domain: nil,
             supportedKinds: [.video, .audio, .image, .text],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Transcoding media"),
-            agentCatalogSummary: "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter: any video/audio/image container (MP4, MOV, M4V, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality/transparent palette GIF, animated WebP, APNG, MP3, M4A, M4R, AAC, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP, HEIC, HEIF, AVIF, TIFF, BMP), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9/GIF/APNG, VP9, AV1, AudioToolbox AAC/ALAC, lossless video+audio stream copy), targetSizeMB auto-bitrate (video & audio), quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
-            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox/AudioToolbox/ImageIO: convert or losslessly remux any video/audio/image container (MP4, MOV, M4V, MKV, WebM, AVI, TS, high-quality/transparent GIF, animated WebP, APNG, MP3, M4A, M4R, AAC, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1, AudioToolbox AAC/ALAC), compress video or audio under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
+            stepDisplayName: String(localized: "Transcoding media")
         ),
         StudioToolDescriptor(
             id: "core-inspect",
@@ -110,9 +107,7 @@ enum StudioCapabilityRegistry {
             domain: nil,
             supportedKinds: [.video, .audio, .image, .pdf, .zip, .text],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Inspecting media"),
-            agentCatalogSummary: "Inspect codecs/resolution/HDR/duration, exact FFmpeg stream indices (0:v:0, 0:a:0, 0:s:0) & chapters, objective SSIM/PSNR video quality comparison (2 videos), photo EXIF/GPS telemetry, semantic content tags, file comparison, format compatibility, and SHA-256 checksums.",
-            suggestionCapabilityLine: "Inspection & Quality: inspect codecs/resolution/HDR/streams/tracks/chapters, measure SSIM/PSNR quality between 2 videos, inspect photo EXIF/GPS details, check format compatibility, compare files, or compute SHA-256 checksums."
+            stepDisplayName: String(localized: "Inspecting media")
         ),
         // --- Tier 2 Dynamic Domains (loaded autonomously by the model via activateMediaToolkit) ---
         StudioToolDescriptor(
@@ -121,9 +116,7 @@ enum StudioCapabilityRegistry {
             domain: .videoEdit,
             supportedKinds: [.video, .audio, .image, .text],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Editing video"),
-            agentCatalogSummary: "videoEdit (`editVideoTimeline`, `styleAndMixVideo`): AVFoundation/CoreImage/FFmpeg editing — trim, lossless keyframe split, equal clips, jump-cut silence removal, compress under target MB, speed/loop/reverse/boomerang, fade in/out, remux, GIF, merge, mute, auto-crop black bars, GPU filters, text/logo/subtitle burn-in, rotate/flip, 9:16/1:1/4:5/16:9 reframe or crop, split-screen, PiP, mux audio, mix BGM, or 2.5D depth-parallax video.",
-            suggestionCapabilityLine: "Video Editing (AVFoundation/CoreImage): auto-crop black bars, lossless keyframe split, jump-cut silent pauses, compress under target MB, trim, split, speed/loop/reverse/boomerang, GPU filters, fade in/out, text/logo/subtitle burn-in, mute, rotate/flip, reframe/crop 9:16 or 1:1, merge, split-screen, PiP, replace audio or mix BGM, and 2.5D depth-parallax video."
+            stepDisplayName: String(localized: "Editing video")
         ),
         StudioToolDescriptor(
             id: "domain-video-visual",
@@ -131,9 +124,7 @@ enum StudioCapabilityRegistry {
             domain: .videoVisual,
             supportedKinds: [.video],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Analyzing video frames"),
-            agentCatalogSummary: "videoVisual (`extractVideoVisuals`): Vision FeaturePrint scene/slide cut detection, interactive HTML storyboard, AI best thumbnail & smart thumbnail pack, highlight clip extraction, cover title thumbnail, frame capture at timestamp, multi-frame extraction, and storyboard grid.",
-            suggestionCapabilityLine: "Video Visuals (Vision): detect scene/slide cuts, pick AI sharpest thumbnail or thumbnail pack, extract highlight clip, design cover title thumbnail, capture frame at timestamp, or build video storyboard."
+            stepDisplayName: String(localized: "Analyzing video frames")
         ),
         StudioToolDescriptor(
             id: "domain-image-edit",
@@ -141,9 +132,7 @@ enum StudioCapabilityRegistry {
             domain: .imageEdit,
             supportedKinds: [.image],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Processing images"),
-            agentCatalogSummary: "imageEdit (`transformImages`, `styleImages`): ImageIO/CoreImage/Metal editing — resize/convert (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG, extract animated GIF/APNG frames, encode image as Base64 Data URI (toBase64DataURI), text/tiled/logo watermark, App Icon set ZIP, social crop pack, circular avatar, rounded corners, grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or retro film date stamp.",
-            suggestionCapabilityLine: "Image Editing (ImageIO/CoreImage/Metal): resize/convert (WebP, PNG, JPEG, HEIC, AVIF), smart crop or pad (1:1, 16:9, 9:16, 4:5), rotate/flip, auto-enhance/filters, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background, extract transparent signature, encode Base64 Data URI, watermark/logo, App Icon set, extract animated frames, social crop pack, avatar/rounded corners/grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or film date stamp."
+            stepDisplayName: String(localized: "Processing images")
         ),
         StudioToolDescriptor(
             id: "domain-pro-color-raw",
@@ -151,9 +140,7 @@ enum StudioCapabilityRegistry {
             domain: .proColorAndRAW,
             supportedKinds: [.image, .video],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Grading color & RAW"),
-            agentCatalogSummary: "proColorAndRAW (`proColorAndRAW`): Pro imaging & color — Camera RAW development (Display P3/EV/presets), 3D .cube cinematic LUT extraction & GPU color grading, ICC color profile inspect/convert (Display P3/sRGB/CMYK), macOS dynamic Light/Dark HEIC wallpaper, Vision-aligned computational long exposure, cinematic depth bokeh, brightness/contrast/saturation grading, selective color pop, studio portrait backdrop, product studio packshot, dominant color palette PNG/HEX, SVG vectorization, and creative CoreImage styles (duotone/vintage film/tilt-shift/pixel art/comic/line-art).",
-            suggestionCapabilityLine: "Pro Color, RAW & CoreImage Metal: develop Camera RAW (DNG/CR3/NEF/ARW), extract or apply 3D .cube cinematic LUT, inspect/convert ICC color space (Display P3, sRGB, CMYK), create macOS dynamic Light/Dark HEIC wallpaper, blend computational long exposure, apply cinematic depth bokeh, fine-tune brightness/contrast/saturation, selective color pop, studio backdrop, product packshot, extract color palette, vectorize to SVG, or apply duotone/vintage film/tilt-shift styles."
+            stepDisplayName: String(localized: "Grading color & RAW")
         ),
         StudioToolDescriptor(
             id: "domain-vision-media",
@@ -161,9 +148,7 @@ enum StudioCapabilityRegistry {
             domain: .visionMedia,
             supportedKinds: [.image, .video, .pdf, .text],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Running Apple Vision"),
-            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan, QR/barcode/Wi-Fi QR card generation (works even with 0 files), document perspective scan/deskew, image scene classification, and Vision OCR text extraction (images/videos/PDFs).",
-            suggestionCapabilityLine: "Apple Vision AI: 1-click Privacy Shield (blur faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, pick best shots or find similar/duplicate photos, evaluate photo aesthetics/quality, separate individual foreground subjects, scan or generate QR/barcodes/Wi-Fi QR cards, deskew/scan documents, or run Vision OCR."
+            stepDisplayName: String(localized: "Running Apple Vision")
         ),
         StudioToolDescriptor(
             id: "domain-audio-edit",
@@ -171,9 +156,7 @@ enum StudioCapabilityRegistry {
             domain: .audioEdit,
             supportedKinds: [.audio, .video],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Editing audio"),
-            agentCatalogSummary: "audioEdit (`editAudio`): AVFoundation/SoundAnalysis audio editing — extract/convert (MP3/M4A/FLAC/WAV/Opus), iPhone .m4r ringtone, trim, speed, loop, split, normalize loudness, trim silence, merge or DJ crossfade, volume/fade, enhance spoken voice clarity, LUFS/FFT spectrum analysis, SoundAnalysis event classification & highlight clip, waveform PNG/1080p video, and podcast preset.",
-            suggestionCapabilityLine: "Audio Editing (AVFoundation/SoundAnalysis): extract/convert audio (MP3, M4A, FLAC, WAV, Opus), create iPhone ringtone (.m4r), trim, split, speed/loop, normalize loudness, trim silence, merge/crossfade, volume/fade, enhance voice clarity, analyze LUFS/FFT spectrum, classify sound events or extract sound highlight, and render waveform PNG/video."
+            stepDisplayName: String(localized: "Editing audio")
         ),
         StudioToolDescriptor(
             id: "domain-pro-audio-dsp",
@@ -181,9 +164,7 @@ enum StudioCapabilityRegistry {
             domain: .proAudioDSP,
             supportedKinds: [.audio, .video, .text],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Mastering audio DSP"),
-            agentCatalogSummary: "proAudioDSP (`proAudioDSP`): Accelerate vDSP / AVAudioEngine / CoreHaptics — broadcast/streaming LUFS audio mastering, STFT vocal & instrumental stem separation, HRTF binaural 3D spatial audio, forensic frequency spectrogram PNG, 32-band FFT beat-synced visualizer video, audio-to-MIDI transcription & MIDI-to-audio synthesis, CoreHaptics .ahap pattern, synced lyric video, and .lrc lyrics export.",
-            suggestionCapabilityLine: "Pro Audio DSP (Accelerate vDSP / Spatial / CoreHaptics): LUFS streaming/broadcast mastering, separate vocal & instrumental stems, render 3D spatial binaural audio, generate forensic spectrogram PNG, create beat-synced visualizer video, convert audio↔MIDI, generate CoreHaptics .ahap pattern, or create synced lyric video/.lrc."
+            stepDisplayName: String(localized: "Mastering audio DSP")
         ),
         StudioToolDescriptor(
             id: "domain-media-compose",
@@ -191,9 +172,7 @@ enum StudioCapabilityRegistry {
             domain: .mediaCompose,
             supportedKinds: [.image, .pdf, .audio],
             minFileCount: 2,
-            stepDisplayName: String(localized: "Composing media"),
-            agentCatalogSummary: "mediaCompose (`composeImages`): Combine 2+ images into multi-page PDF, 2x2/3x3 contact-sheet PDF, grid collage, before/after side-by-side comparison, vertical or horizontal stitch, animated GIF sequence, or 1080p slideshow MP4 (auto-muxing attached audio).",
-            suggestionCapabilityLine: "Media Composition (2+ files): combine images into PDF, contact-sheet PDF, collage, side-by-side before/after comparison, vertical/horizontal stitch, animated GIF, or 1080p slideshow video."
+            stepDisplayName: String(localized: "Composing media")
         ),
         StudioToolDescriptor(
             id: "domain-pdf-tools",
@@ -201,9 +180,7 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Editing PDF"),
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight keywords across PDF pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage), add header/footer text (addHeaderFooter), prepend a styled cover page (prependCoverPage), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, inspect PDF structure, highlight keywords, stamp a signature image, header/footer, or cover page, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
+            stepDisplayName: String(localized: "Editing PDF")
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
@@ -211,9 +188,7 @@ enum StudioCapabilityRegistry {
             domain: .documentAndText,
             supportedKinds: [.text, .pdf, .image, .video, .audio],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Processing document"),
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, synthesize/summarize long extracted text via on-device Map-Reduce (analyzeLongText), find & replace text (findAndReplace), merge text documents (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), analyze CSV/JSON statistics (analyzeData), document word/entity metrics (textMetrics), or sentiment & tone (sentimentTone), save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract tables to CSV (extractTableToCSV), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
-            suggestionCapabilityLine: "Documents, Office & Data: read/search/find-replace/merge text, summarize long documents on-device, generate unified .diff patch, analyze CSV/JSON stats, document metrics, or sentiment/tone, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract tables or expenses to CSV/JSON, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
+            stepDisplayName: String(localized: "Processing document")
         ),
         StudioToolDescriptor(
             id: "domain-speech-subtitles",
@@ -221,9 +196,7 @@ enum StudioCapabilityRegistry {
             domain: .speechAndSubtitles,
             supportedKinds: [.video, .audio, .text, .pdf, .image],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Speech & subtitles"),
-            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize speech audio (TTS, works even with 0 files), spoken audio briefing, two-host AI podcast audio (twoHostPodcast), audiogram quote video, and media chapters/brief.",
-            suggestionCapabilityLine: "Speech, Subtitles & Translation: transcribe audio/video to text or SRT subtitles, edit/shift/convert subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize voice audio (TTS), create spoken briefing, two-host AI podcast, or audiogram video, or generate media chapters."
+            stepDisplayName: String(localized: "Speech & subtitles")
         ),
         StudioToolDescriptor(
             id: "domain-creative-3d",
@@ -231,9 +204,7 @@ enum StudioCapabilityRegistry {
             domain: .creativeAnd3D,
             supportedKinds: [.image, .video, .audio, .text, .pdf],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Crafting creative output"),
-            agentCatalogSummary: "creativeAnd3D (`creativeStudio`): Apple native creative & spatial engines — Vision body-pose biomechanics HUD, depth cover poster, 3D USDZ / 3D-printable STL sculpture, Adobe .ase color swatch, invisible image watermark seal, MusicXML score, GPS route GPX map from geotagged photos (gpsRouteGPX), gradient poster or animated intro title video (gradientPoster / introTitleVideo, works even with 0 files or BGM), and interactive HTML outputs (briefing, data dashboard, study sheet, travel photo journal, brand color system).",
-            suggestionCapabilityLine: "Creative, 3D & Interactive HTML: generate 3D USDZ or STL relief, Vision body-pose HUD, depth cover/gradient poster or animated intro title video, GPS route GPX map, .ase color swatch, invisible image seal, MusicXML score, or interactive HTML briefing/dashboard/study sheet/photo journal."
+            stepDisplayName: String(localized: "Crafting creative output")
         ),
         StudioToolDescriptor(
             id: "domain-archive-rename",
@@ -241,9 +212,7 @@ enum StudioCapabilityRegistry {
             domain: .archiveAndRename,
             supportedKinds: [.video, .audio, .image, .pdf, .zip, .text],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Packaging files"),
-            agentCatalogSummary: "archiveAndRename (`bundleFilesAsZIP`, `renameFiles`): Create/extract/inspect ZIP archives, and batch-rename files sequentially or automatically by EXIF capture date + Vision AI content.",
-            suggestionCapabilityLine: "Packaging & Batch Rename: create, extract, or inspect ZIP archives, and smart-rename files by EXIF date + Vision AI content or sequential prefix/slug."
+            stepDisplayName: String(localized: "Packaging files")
         ),
         StudioToolDescriptor(
             id: "domain-presets-batch",
@@ -251,9 +220,7 @@ enum StudioCapabilityRegistry {
             domain: .presetsAndBatch,
             supportedKinds: [.video, .audio, .image],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Applying media preset"),
-            agentCatalogSummary: "presetsAndBatch (`convertMedia`): Apply one-shot use-case presets (Discord, YouTube, Apple HEVC, Smooth GIF, WebP, Transparent PNG, Podcast Voice, Lossless Audio) or convert a mixed batch of video/image/audio together.",
-            suggestionCapabilityLine: "Presets & Mixed Batch: apply one-click presets (Discord, YouTube, Apple HEVC, WebP, Podcast, Lossless Audio) or batch-convert mixed videos, images, and audio together."
+            stepDisplayName: String(localized: "Applying media preset")
         ),
         StudioToolDescriptor(
             id: "domain-media-ai-lab",
@@ -261,9 +228,7 @@ enum StudioCapabilityRegistry {
             domain: .mediaAILab,
             supportedKinds: [.video, .audio, .image],
             minFileCount: 1,
-            stepDisplayName: String(localized: "Running Media AI Lab"),
-            agentCatalogSummary: "mediaAILab (`mediaAILab`): Interactive Apple native media AI labs — ShazamKit audio ID (audioID), Speech speaker diarization (speechDiarize), Vision+CoreImage Relight Studio (relightStudio), Photo Composition Coach (photoCoach), Face Cast clustering (faceCast), Best-Shot Curator (bestShotCurator), EXIF Forensics (exifForensics), Privacy Shield Lab (privacyShieldLab), 3D Parallax Card (parallaxCard / spatialParallaxHTML), Video Highlights (videoHighlights), Pace Director (paceDirector), Smart Chapters (smartChapters), Vocal IQ EQ mastering (vocalIQ), Sound Event Radar (soundRadar), 3D Spatial Soundstage (spatialSoundstage), Beat Grid (beatGrid), Ambient Soundscape (soundscape), Podcast Show Notes HTML (podcastShowNotesHTML), or Comic CBZ archive (comicCBZ).",
-            suggestionCapabilityLine: "Media AI Labs (ShazamKit/Vision/Speech/vDSP): identify music with ShazamKit, diarize speakers, relight portraits, coach photo composition, cluster faces, forensics EXIF, curate best shots, analyze video highlights/pacing/chapters, inspect Vocal IQ/Beat Grid/Sound Radar/3D Soundstage, create podcast show notes, or build/inspect Comic CBZ."
+            stepDisplayName: String(localized: "Running Media AI Lab")
         ),
         StudioToolDescriptor(
             id: "domain-design-motion-lab",
@@ -271,9 +236,7 @@ enum StudioCapabilityRegistry {
             domain: .designAndMotionLab,
             supportedKinds: [.image, .text, .pdf],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Running Design & Motion Lab"),
-            agentCatalogSummary: "designAndMotionLab (`designAndMotionLab`): Visual design, motion & 3D/CAD labs — Image Playground artwork (imagePlaygroundArt), UI Design WCAG Audit HTML (uiDesignAuditHTML), Design Tokens (designTokens), WCAG Contrast Lab (contrastLab), Color Harmony Lab (colorHarmony), Mesh Gradient (meshGradient), Kinetic Poster (kineticPoster), Liquid Glass App Icon Kit (appIconKit), CoreText Font Specimen (fontSpecimen), Lottie Motion Studio (lottieAnimation), Metal Shader Studio (metalShader), MaterialX PBR (materialXPBR), CAD DXF Blueprint (dxfBlueprint), G-Code Toolpath Lab (gcodeLab), or ChordPro Lead Sheet (chordProSheet).",
-            suggestionCapabilityLine: "Design, Motion & Shader Labs: generate Image Playground art, audit UI contrast/WCAG, extract Design Tokens or Color Harmony, build Mesh Gradients, Kinetic Posters, Liquid Glass Icon Kits, Font Specimens, Lottie animations, Metal shaders, MaterialX PBR, DXF CAD blueprints, G-Code, or ChordPro sheets."
+            stepDisplayName: String(localized: "Running Design & Motion Lab")
         ),
         StudioToolDescriptor(
             id: "domain-dev-data-lab",
@@ -281,9 +244,7 @@ enum StudioCapabilityRegistry {
             domain: .devAndDataLab,
             supportedKinds: [.text, .pdf, .image, .zip],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Running Dev & Data Lab"),
-            agentCatalogSummary: "devAndDataLab (`devAndDataLab`): Developer, diagram & technical file labs — JavaScriptCore Code Forge (codeForge), TabularData DataScope (dataScope), Vision Table Forge (tableForge), File X-Ray (fileXRay), Code Architecture Blueprint HTML (codeArchitectureHTML), Mermaid Diagram (mermaidDiagram), Excalidraw Sketch (excalidrawDiagram), Regex Pattern Lab (regexLab), Cron Schedule Lab (cronSchedule), SQL ER Schema (sqlSchema), HTTP Playground (httpCollection), GraphQL Schema (graphqlSchema), Protobuf Schema (protobufSchema), OpenAPI/Config Spec (configSpec), HAR Network Audit/Sanitize (harAudit), X.509 Certificate Lab (certificateLab), Jupyter Notebook (.ipynb) (jupyterNotebook), Plist/String Catalog Audit (plistOrCatalog), Email .eml Studio (emailEML), or Math Lab (mathLab).",
-            suggestionCapabilityLine: "Developer & Data Labs: run sandboxed JS Code Forge, profile tables with TabularData/Table Forge, inspect File X-Ray, generate Mermaid/Excalidraw/SQL ER/Code Blueprints, test Regex/Cron/HTTP/GraphQL/Protobuf/OpenAPI, audit HAR/X.509/Plist/xcstrings, process Jupyter/.eml, or open Math Lab."
+            stepDisplayName: String(localized: "Running Dev & Data Lab")
         ),
         StudioToolDescriptor(
             id: "domain-knowledge-research-lab",
@@ -291,9 +252,7 @@ enum StudioCapabilityRegistry {
             domain: .knowledgeAndResearchLab,
             supportedKinds: [.text, .pdf, .image, .audio, .video],
             minFileCount: 0,
-            stepDisplayName: String(localized: "Synthesizing research & notes"),
-            agentCatalogSummary: "knowledgeAndResearchLab (`knowledgeAndResearchLab`): Research, study & workflow synthesis — Multi-Document Cited Research Matrix (researchMatrix), Interactive Knowledge Graph HTML (knowledgeGraphHTML), Semantic Atlas (semanticAtlas), Weighted Decision Matrix (decisionMatrix), Legal Clause Risk X-Ray (clauseXRay), Meeting Action Hub (actionHub), Interactive Kanban Board HTML (kanbanBoardHTML), Interactive Timeline (timelineLab), Writing Style Lab (writingStyleLab), Smart Receipt Splitter (receiptSplitter), Draft Share/Reply Message (draftShareMessage), Anki Flashcard Deck .apkg (ankiDeck), OPML Mind Map (mindMapOPML), Citation/Bibliography (bibliography), LaTeX Paper Studio (latexPaper), RSS Feed Studio (rssFeed), or Extract Calendar Event from content (extractCalendarEvent).",
-            suggestionCapabilityLine: "Research, Study & Workflow Labs: synthesize multi-document Research Matrix, Knowledge Graph, Semantic Atlas, Decision Matrix, Clause Risk X-Ray, Meeting Action Hub, Kanban Board, Timeline, Writing Style Lab, Receipt Splitter, Share Message Draft, Anki .apkg deck, OPML Mind Map, Citations, LaTeX, RSS Feed, or Calendar Event extraction."
+            stepDisplayName: String(localized: "Synthesizing research & notes")
         ),
         StudioToolDescriptor(
             id: "domain-templates-utilities",
@@ -305,9 +264,7 @@ enum StudioCapabilityRegistry {
             stepDisplayNamesByTool: [
                 "chartsAndCards": String(localized: "Generating chart or card"),
                 "pdfTemplates": String(localized: "Building PDF template")
-            ],
-            agentCatalogSummary: "templatesAndUtilities (`chartsAndCards`, `pdfTemplates`): High-res Charts (bar/pie/line PNG), Apple Calendar (.ics), Contact vCard (.vcf), Apple Wallet Pass (.pkpass), Quote Card, Visual Business Card, Multi-QR Link Card, Social Carousel PNGs, Mind Map diagram, plus printable PDF templates (Presentation Slides, Invoice, Checklist, Flashcards, Resume, Award Certificate, Timeline Infographic, Comparison Matrix, Notes Template, Weekly Planner — all work even with 0 files).",
-            suggestionCapabilityLine: "Charts, Cards & PDF Templates: create Bar/Pie/Line charts, Calendar .ics, Contact .vcf, Apple Wallet .pkpass, Quote/Business/Multi-QR cards, Social Carousels, Mind Maps, or printable PDFs (Slides, Invoice, Checklist, Flashcards, Resume, Certificate, Timeline, Comparison Matrix, Notes, Weekly Planner)."
+            ]
         )
     ]
 
@@ -411,11 +368,8 @@ enum StudioCapabilityRegistry {
         return lines.joined(separator: "\n")
         #else
         return relevant.map { desc in
-            let summary = desc.agentCatalogSummary
-            if let cap = perToolDescCap, summary.count > cap * 2 {
-                return "- \(String(summary.prefix(cap * 2)))…"
-            }
-            return "- \(summary)"
+            let domainLabel = desc.domain?.rawValue ?? "core"
+            return "- \(domainLabel) (\(desc.toolName)): \(desc.stepDisplayName)"
         }.joined(separator: "\n")
         #endif
     }
@@ -446,8 +400,6 @@ enum StudioCapabilityRegistry {
                 mix(desc.stepDisplayNamesByTool[key] ?? "")
             }
             mix(desc.supportedKinds.map(\.rawValue).sorted().joined(separator: ","))
-            mix(desc.agentCatalogSummary)
-            mix(desc.suggestionCapabilityLine)
         }
         for domain in StudioMediaDomain.allCases {
             mix(domain.rawValue)
@@ -654,8 +606,7 @@ enum StudioCapabilityRegistry {
         }
         #else
         var lines = matching.map { desc -> String in
-            let line = desc.suggestionCapabilityLine
-            return line.count > perToolCap * 2 ? String(line.prefix(perToolCap * 2)) + "…" : line
+            "\(desc.toolName): \(desc.stepDisplayName)"
         }
         #endif
         if effectiveCount == 0 {
@@ -763,8 +714,21 @@ enum StudioCapabilityRegistry {
         return ops
     }
 
+    /// Extracts top-level parameter property names from a compiled `GenerationSchema` JSON
+    /// signature so parameter-driven tools without `.anyOf` enums (e.g. `transcodeMedia`, `renameFiles`)
+    /// also surface newly added options automatically across agent menus and suggestions.
+    nonisolated static func extractLiveSchemaProperties(from parameterSchemaSignature: String) -> [String] {
+        guard let data = parameterSchemaSignature.data(using: .utf8),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let properties = root["properties"] as? [String: Any] else {
+            return []
+        }
+        return properties.keys.sorted()
+    }
+
     /// Formats a live tool entry combining its description (clipped cleanly at word/punctuation
-    /// boundaries when budgeted) plus any live schema operations omitted by clipping.
+    /// boundaries when budgeted) plus any live schema operations (or non-enum parameter names)
+    /// omitted by clipping or added via schema-only edits.
     private nonisolated static func formatLiveToolLine(
         name: String,
         description: String,
@@ -788,22 +752,31 @@ enum StudioCapabilityRegistry {
             return "\(name): \(clippedDesc)"
         }
         let lowerDesc = clippedDesc.lowercased()
-        let missingOps = extractLiveSchemaOperations(from: parameterSchemaSignature)
-            .filter { !lowerDesc.contains($0.lowercased()) }
-        let extraOps: [String]
-        if missingOps.count <= maxExtraOps {
-            extraOps = missingOps
+        let liveOps = extractLiveSchemaOperations(from: parameterSchemaSignature)
+        let missingTokens: [String]
+        let tagLabel: String
+        if !liveOps.isEmpty {
+            missingTokens = liveOps.filter { !lowerDesc.contains($0.lowercased()) }
+            tagLabel = "ops"
+        } else {
+            missingTokens = extractLiveSchemaProperties(from: parameterSchemaSignature)
+                .filter { !lowerDesc.contains($0.lowercased()) }
+            tagLabel = "params"
+        }
+        let extraTokens: [String]
+        if missingTokens.count <= maxExtraOps {
+            extraTokens = missingTokens
         } else if maxExtraOps >= 4 {
             let headCount = maxExtraOps / 2
             let tailCount = maxExtraOps - headCount
-            extraOps = Array(missingOps.prefix(headCount)) + Array(missingOps.suffix(tailCount))
+            extraTokens = Array(missingTokens.prefix(headCount)) + Array(missingTokens.suffix(tailCount))
         } else {
-            extraOps = Array(missingOps.prefix(maxExtraOps))
+            extraTokens = Array(missingTokens.prefix(maxExtraOps))
         }
-        if extraOps.isEmpty {
+        if extraTokens.isEmpty {
             return "\(name): \(clippedDesc)"
         }
-        return "\(name): \(clippedDesc) [ops: \(extraOps.joined(separator: ", "))]"
+        return "\(name): \(clippedDesc) [\(tagLabel): \(extraTokens.joined(separator: ", "))]"
     }
 
     /// Returns true when a filename is an FFmpeg/VideoToolbox/AudioToolbox/ImageIO transcodable

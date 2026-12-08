@@ -182,7 +182,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         var usedSchemaTokens = tools.reduce(0) { sum, tool in
             sum + StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
         }
-        func mountWithinTier1Budget(_ tool: any Tool) {
+        func mountWithinTier1Budget(_ tool: any Tool, prioritizeFront: Bool = false) {
             guard !seen.contains(tool.name) else { return }
             let cost = StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
             if (tools.count >= maxTier2Tools || usedSchemaTokens + cost > maxTier2ToolSchemaTokens),
@@ -193,11 +193,15 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             }
             guard tools.count < maxTier2Tools, usedSchemaTokens + cost <= maxTier2ToolSchemaTokens else { return }
             seen.insert(tool.name)
-            tools.append(tool)
+            if prioritizeFront {
+                tools.insert(tool, at: 0)
+            } else {
+                tools.append(tool)
+            }
             usedSchemaTokens += cost
         }
         if liveSupportsTranscode {
-            mountWithinTier1Budget(StudioTranscodeMediaTool(context: context))
+            mountWithinTier1Budget(StudioTranscodeMediaTool(context: context), prioritizeFront: true)
         }
         if effectiveFileCount > 0 {
             mountWithinTier1Budget(StudioMediaInspectTool(context: context))
@@ -218,9 +222,12 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         } else {
             dynamicMenu = tier1DomainMenu
         }
-        let liveFilesNote = (fileCount == 0 && effectiveFileCount > 0)
-            ? "\nWorkspace now holds \(effectiveFileCount) active file(s) ready for processing or chaining."
-            : ""
+        let liveFilesNote: String = {
+            guard fileCount == 0 && effectiveFileCount > 0 else { return "" }
+            let kindSummary = effectiveKinds.map(\.rawValue).sorted().joined(separator: ", ")
+            let kindClause = kindSummary.isEmpty ? "" : " (\(kindSummary))"
+            return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause) ready for processing or chaining."
+        }()
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""

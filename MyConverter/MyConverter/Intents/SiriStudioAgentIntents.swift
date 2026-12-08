@@ -192,7 +192,7 @@ struct RunStudioOnActiveWorkspaceIntent: AppIntent {
         guard !studio.isRunning else {
             return .result(dialog: IntentDialog("MyConverter Studio is already running another task. Wait for it to finish or cancel it first."))
         }
-        guard !studio.attachedURLs.isEmpty || SmartPresetAssistant.availability == .available else {
+        guard !studio.attachedURLs.isEmpty || StudioAgentRunner.isOnDeviceModelAvailable else {
             studio.promptText = trimmed
             return .result(dialog: IntentDialog("Studio is ready, but no files are attached yet. Drop or add files to run your request."))
         }

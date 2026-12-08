@@ -167,6 +167,7 @@ final class StudioWorkspaceModel {
     var liveTypingQueryKey: String = ""
     @ObservationIgnored private var aiLiveTypingCache: [String: [StudioSuggestionItem]] = [:]
     var aiFollowUpPrompts: [String] = []
+    @ObservationIgnored private var lastFollowUpFingerprint: String = ""
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
     @ObservationIgnored private var probedFilePaths: [String] = []
     var suggestionRotationSeed: Int = 0
@@ -576,10 +577,16 @@ final class StudioWorkspaceModel {
     }
 
     func ensureInitialSuggestionsIfNeeded() {
-        let fingerprintStale = lastInitialSuggestionsFingerprint != StudioCapabilityRegistry.capabilityFingerprint
+        let currentFingerprint = StudioCapabilityRegistry.capabilityFingerprint
+        let fingerprintStale = lastInitialSuggestionsFingerprint != currentFingerprint
         if fingerprintStale {
             aiLiveTypingCache.removeAll()
+            aiLiveTypingSuggestions.removeAll()
             liveTypingQueryKey = ""
+        }
+        if !aiFollowUpPrompts.isEmpty && lastFollowUpFingerprint != currentFingerprint {
+            aiFollowUpPrompts.removeAll()
+            lastFollowUpFingerprint = ""
         }
         guard !isRunning, (aiInitialSuggestions.isEmpty || fingerprintStale), initialSuggestionTask == nil, signalProbeTask == nil else { return }
         refreshFileSignalsAndSuggestions()
@@ -885,6 +892,7 @@ final class StudioWorkspaceModel {
             guard !Task.isCancelled, let self, self.latestResult?.id == selectedID, !filtered.isEmpty else {
                 return
             }
+            self.lastFollowUpFingerprint = StudioCapabilityRegistry.capabilityFingerprint
             self.aiFollowUpPrompts = filtered
         }
     }
@@ -1141,6 +1149,7 @@ final class StudioWorkspaceModel {
                 guard !Task.isCancelled, let self, self.latestResult?.id == completedID, !filtered.isEmpty else {
                     return
                 }
+                self.lastFollowUpFingerprint = StudioCapabilityRegistry.capabilityFingerprint
                 self.aiFollowUpPrompts = filtered
             }
         }

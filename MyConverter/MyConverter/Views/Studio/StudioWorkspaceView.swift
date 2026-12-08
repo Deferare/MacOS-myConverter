@@ -665,7 +665,7 @@ struct StudioWorkspaceView: View {
 
                     if !model.isRunning
                         && trimmedDraftCount >= 3
-                        && SmartPresetAssistant.availability == .available {
+                        && StudioAgentRunner.isOnDeviceModelAvailable {
                         Button {
                             model.enhanceCurrentPrompt()
                         } label: {
@@ -3185,14 +3185,14 @@ private struct StudioEmptyDropStageCard: View {
     }
 
     private var studioIntelligenceStatusLabel: LocalizedStringKey {
-        switch SmartPresetAssistant.availability {
+        switch StudioAgentRunner.onDeviceModelAvailability {
         case .available:
             "Apple Intelligence & Siri Ready"
-        case .unavailableAppleIntelligenceDisabled:
+        case .appleIntelligenceNotEnabled:
             "Enable Apple Intelligence in Settings · Siri Ready"
-        case .unavailableModelNotReady:
+        case .modelNotReady:
             "Downloading Apple Intelligence Model · Siri Ready"
-        case .unavailableDeviceNotEligible, .unavailableOther:
+        case .deviceNotEligible, .unavailable:
             "On-Device & Siri Ready"
         }
     }
@@ -3273,7 +3273,7 @@ private struct StudioEmptyDropStageCard: View {
                 #endif
 
                 HStack(spacing: 5) {
-                    Image(systemName: SmartPresetAssistant.availability == .unavailableModelNotReady ? "arrow.down.circle" : "sparkles")
+                    Image(systemName: StudioAgentRunner.onDeviceModelAvailability == .modelNotReady ? "arrow.down.circle" : "sparkles")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(StudioWorkspaceView.accessibleTint(for: colorScheme))
 

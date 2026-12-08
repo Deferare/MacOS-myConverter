@@ -44,6 +44,16 @@ nonisolated struct StudioAgentTurnMemory: Sendable {
 
 // MARK: - On-Device LanguageModel Provider (100% Local, Zero Cloud / Zero PCC)
 
+/// On-device Apple Intelligence availability state for Studio UI & App Intents
+/// (100% local `SystemLanguageModel.default`, zero cloud / zero Private Cloud Compute).
+nonisolated enum StudioOnDeviceModelAvailability: Equatable, Sendable {
+    case available
+    case appleIntelligenceNotEnabled
+    case modelNotReady
+    case deviceNotEligible
+    case unavailable
+}
+
 #if canImport(FoundationModels)
 /// Local-only model provider built on Apple's `LanguageModel` protocol.
 /// Defaults to Apple's on-device `SystemLanguageModel.default` with zero network or
@@ -152,12 +162,28 @@ enum StudioOnDeviceModelProvider {
         return makeSession(model: primaryModel, instructions: instructions)
     }
 
+    /// Current local on-device Apple Intelligence availability status for Studio.
+    nonisolated static var availability: StudioOnDeviceModelAvailability {
+        switch primaryModel.availability {
+        case .available:
+            return .available
+        case .unavailable(let reason):
+            switch reason {
+            case .appleIntelligenceNotEnabled:
+                return .appleIntelligenceNotEnabled
+            case .modelNotReady:
+                return .modelNotReady
+            case .deviceNotEligible:
+                return .deviceNotEligible
+            @unknown default:
+                return .unavailable
+            }
+        }
+    }
+
     /// True when the local on-device Apple Intelligence model is ready for Studio inference.
     nonisolated static var isAvailable: Bool {
-        if case .available = primaryModel.availability {
-            return true
-        }
-        return false
+        availability == .available
     }
 
     /// Creates a 100% on-device session routed through `permissiveLocalLanguageModel` (`any LanguageModel`)
@@ -235,13 +261,18 @@ enum StudioAgentError: LocalizedError, Sendable {
 }
 
 enum StudioAgentRunner {
+    /// Current 100% on-device FoundationModels availability for Studio UI, ViewModel & App Intents.
+    nonisolated static var onDeviceModelAvailability: StudioOnDeviceModelAvailability {
+        #if canImport(FoundationModels)
+        StudioOnDeviceModelProvider.availability
+        #else
+        .unavailable
+        #endif
+    }
+
     /// True when the 100% on-device FoundationModels backend is available for Studio.
     nonisolated static var isOnDeviceModelAvailable: Bool {
-        #if canImport(FoundationModels)
-        StudioOnDeviceModelProvider.isAvailable
-        #else
-        false
-        #endif
+        onDeviceModelAvailability == .available
     }
 
     /// Shared KV-cache instruction prefix used by both `StudioSessionPrewarmer` and `StudioAgentRunner.run`
@@ -1613,6 +1644,21 @@ extension StudioAgentRunner {
         var chainedOrPrivacyWorkflow: String
     }
 
+    @Generable(description: "4 diverse file-free Studio prompts using ONLY the live file-free tools listed in the instructions or general media format/codec questions.")
+    fileprivate struct GenerableFileFreeInitialPrompts {
+        @Guide(description: "Category 1 — File-free visual, card, chart, QR/barcode, or creative generation using ONLY the live tools listed in the instructions.")
+        var visualOrCardCreation: String
+
+        @Guide(description: "Category 2 — File-free speech/audio synthesis or structured text/document creation using ONLY the live tools listed in the instructions.")
+        var speechOrDocumentCreation: String
+
+        @Guide(description: "Category 3 — File-free printable PDF template, calendar/contact pass, or developer/study utility using ONLY the live tools listed in the instructions.")
+        var templateOrUtilityCreation: String
+
+        @Guide(description: "Category 4 — Practical media format, codec, FFmpeg, or Apple framework question or 2-step file-free workflow using ONLY the live tools listed in the instructions.")
+        var mediaQuestionOrWorkflow: String
+    }
+
     @Generable(description: "3 complementary live completions while the user is typing a Studio command using ONLY the live tools listed in the instructions.")
     fileprivate struct GenerableLiveCompletions {
         @Guide(description: "Direct, concise, immediately executable completion of the user's partial input using ONLY the live tools listed in the instructions.")
@@ -1694,38 +1740,47 @@ extension StudioAgentRunner {
         }()
         var lastEmittedCount = 0
         var finalItems: [String] = []
+        func processPartialQuad(_ f1: String?, _ f2: String?, _ f3: String?, _ f4: String?) {
+            var completedNow: [String] = []
+            if let s1 = f1?.trimmingCharacters(in: .whitespacesAndNewlines), !s1.isEmpty, f2 != nil {
+                completedNow.append(s1)
+            }
+            if let s2 = f2?.trimmingCharacters(in: .whitespacesAndNewlines), !s2.isEmpty, f3 != nil {
+                completedNow.append(s2)
+            }
+            if let s3 = f3?.trimmingCharacters(in: .whitespacesAndNewlines), !s3.isEmpty, f4 != nil {
+                completedNow.append(s3)
+            }
+            if completedNow.count > lastEmittedCount {
+                lastEmittedCount = completedNow.count
+                onPartial?(completedNow)
+            }
+            var allSeen = Set<String>()
+            finalItems = [f1, f2, f3, f4]
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && allSeen.insert($0.lowercased()).inserted }
+        }
         do {
-            for try await snapshot in session.streamResponse(
-                to: prompt,
-                generating: GenerableCategorizedInitialPrompts.self,
-                options: initialOptions
-            ) {
-                try Task.checkCancellation()
-                let c = snapshot.content
-                var completedNow: [String] = []
-                if let s1 = c.optimizationOrConversion?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !s1.isEmpty,
-                   c.intelligenceOrLanguage != nil {
-                    completedNow.append(s1)
+            if filenames.isEmpty {
+                for try await snapshot in session.streamResponse(
+                    to: prompt,
+                    generating: GenerableFileFreeInitialPrompts.self,
+                    options: initialOptions
+                ) {
+                    try Task.checkCancellation()
+                    let c = snapshot.content
+                    processPartialQuad(c.visualOrCardCreation, c.speechOrDocumentCreation, c.templateOrUtilityCreation, c.mediaQuestionOrWorkflow)
                 }
-                if let s2 = c.intelligenceOrLanguage?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !s2.isEmpty,
-                   c.creativeOrVisual != nil {
-                    completedNow.append(s2)
+            } else {
+                for try await snapshot in session.streamResponse(
+                    to: prompt,
+                    generating: GenerableCategorizedInitialPrompts.self,
+                    options: initialOptions
+                ) {
+                    try Task.checkCancellation()
+                    let c = snapshot.content
+                    processPartialQuad(c.optimizationOrConversion, c.intelligenceOrLanguage, c.creativeOrVisual, c.chainedOrPrivacyWorkflow)
                 }
-                if let s3 = c.creativeOrVisual?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !s3.isEmpty,
-                   c.chainedOrPrivacyWorkflow != nil {
-                    completedNow.append(s3)
-                }
-                if completedNow.count > lastEmittedCount {
-                    lastEmittedCount = completedNow.count
-                    onPartial?(completedNow)
-                }
-                var allSeen = Set<String>()
-                finalItems = [c.optimizationOrConversion, c.intelligenceOrLanguage, c.creativeOrVisual, c.chainedOrPrivacyWorkflow]
-                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty && allSeen.insert($0.lowercased()).inserted }
             }
         } catch {
             if !finalItems.isEmpty { return finalItems }
