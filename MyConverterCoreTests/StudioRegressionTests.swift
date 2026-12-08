@@ -272,6 +272,7 @@ struct StudioRegressionTests {
         #expect(registryText.contains("func formatLiveTool("))
         #expect(registryText.contains("extractLiveSchemaOperations(from:"))
         #expect(registryText.contains(#"let anchorCandidates = ["operation", "preset", "outputExtension"]"#))
+        #expect(registryText.contains("JSONSerialization.jsonObject(with: data)"))
         #expect(registryText.contains("let anchorRanges = anchorCandidates.compactMap"))
         #expect(registryText.contains("formatLiveToolLine("))
         #expect(registryText.contains("humanizedToolName"))
@@ -279,10 +280,19 @@ struct StudioRegressionTests {
         #expect(agentText.contains("private nonisolated static func coreCatalogTools(context: StudioAgentContext)"))
         #expect(agentText.contains("private nonisolated static func fitCapabilitiesSummaryToContextBudget("))
         #expect(agentText.contains("StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions)"))
+        #expect(agentText.contains("encoder.outputFormatting = [.sortedKeys]"))
+        #expect(agentText.contains("precomputedRichFileContext: String? = nil"))
+        #expect(agentText.contains("let agentOptions = GenerationOptions()"))
         #expect(workspaceText.contains("lastInitialSuggestionsFingerprint"))
         #expect(workspaceText.contains("enhancePromptTask"))
+        #expect(workspaceText.contains("probedFilePaths"))
+        #expect(workspaceText.contains("precomputedRichFileContext: cachedRichContext"))
         #expect(workspaceText.contains("initialSuggestionTask == nil, signalProbeTask == nil"))
         #expect(workspaceText.contains("if let self, !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey"))
+
+        let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
+        #expect(toolsText.contains("GenerationSchema(root: root, dependencies: [])"))
+        #expect(!toolsText.contains("GenerationSchema(root: root, dependencies: [domainChoiceSchema])"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [

@@ -210,6 +210,7 @@ enum StudioAgentRunner {
         hasTextDocuments: Bool = false,
         recentTurns: [StudioAgentTurnMemory] = [],
         previousOutputFiles: [IntentFile] = [],
+        precomputedRichFileContext: String? = nil,
         onProgress: @escaping @Sendable (String) -> Void,
         onPhaseChanged: @escaping @Sendable (StudioExecutionPhase) -> Void = { _ in },
         onStepStarted: @escaping @Sendable (String, String) -> Void = { _, _ in },
@@ -240,11 +241,17 @@ enum StudioAgentRunner {
             StudioCapabilityRegistry.isTranscodableMediaFilename($0.filename)
         }
 
-        if !workingFiles.isEmpty {
-            onPhaseChanged(.inspecting)
-            onProgress(String(localized: "Inspecting attached files…"))
+        let trimmedPrecomputed = precomputedRichFileContext?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let richFileContext: String
+        if let trimmedPrecomputed, !trimmedPrecomputed.isEmpty, !workingFiles.isEmpty {
+            richFileContext = trimmedPrecomputed
+        } else {
+            if !workingFiles.isEmpty {
+                onPhaseChanged(.inspecting)
+                onProgress(String(localized: "Inspecting attached files…"))
+            }
+            richFileContext = await StudioFileContextProber.buildRichContext(for: workingFiles)
         }
-        let richFileContext = await StudioFileContextProber.buildRichContext(for: workingFiles)
         try Task.checkCancellation()
 
         let context = StudioAgentContext(
@@ -383,7 +390,9 @@ enum StudioAgentRunner {
             onPlannedSteps: onPlannedSteps
         )
         var session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
-        let agentOptions = GenerationOptions(samplingMode: .greedy)
+        // Leave per-call options empty so StudioCodexDynamicProfile's declarative modifiers
+        // (.samplingMode, .reasoningLevel, .maximumResponseTokens, .toolCallingMode) govern every stage.
+        let agentOptions = GenerationOptions()
 
         func streamFinalText(from activeSession: LanguageModelSession, promptInput: Prompt) async throws -> String {
             var streamed = ""
@@ -738,13 +747,22 @@ enum StudioAgentRunner {
             originalPrompt: "",
             onProgress: { _ in }
         )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        func encodeSchemaSignature(_ schema: GenerationSchema) -> String {
+            if let data = try? encoder.encode(schema),
+               let json = String(data: data, encoding: .utf8) {
+                return json
+            }
+            return String(describing: schema)
+        }
         var snapshot: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)] = []
         for tool in coreCatalogTools(context: probeContext) {
-            snapshot.append((nil, tool.name, tool.description, String(describing: tool.parameters)))
+            snapshot.append((nil, tool.name, tool.description, encodeSchemaSignature(tool.parameters)))
         }
         for domain in StudioMediaDomain.allCases {
             for tool in buildDomainTools(for: domain, context: probeContext) {
-                snapshot.append((domain, tool.name, tool.description, String(describing: tool.parameters)))
+                snapshot.append((domain, tool.name, tool.description, encodeSchemaSignature(tool.parameters)))
             }
         }
         return snapshot

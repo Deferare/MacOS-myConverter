@@ -78,7 +78,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
                 .init(name: "replaceExisting", description: "True to replace mounted domain(s) on stage switch.", schema: replaceSchema, isOptional: true)
             ]
         )
-        if let compiled = try? GenerationSchema(root: root, dependencies: [domainChoiceSchema]) {
+        if let compiled = try? GenerationSchema(root: root, dependencies: []) {
             return compiled
         }
         return FallbackSchemaArguments.generationSchema

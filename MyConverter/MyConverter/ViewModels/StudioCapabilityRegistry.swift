@@ -600,11 +600,46 @@ enum StudioCapabilityRegistry {
     }
 
     /// Extracts live `@Guide(.anyOf([...]))` operation/preset/format identifiers from a compiled
-    /// `GenerationSchema` description across all anchor properties so even schema-only tool edits
+    /// `GenerationSchema` JSON signature across all anchor properties so even schema-only tool edits
     /// automatically surface in agent menus, initial suggestions, live autocomplete, follow-ups,
-    /// and prompt enhancement.
+    /// and prompt enhancement without scraping unrelated property names.
     nonisolated static func extractLiveSchemaOperations(from parameterSchemaSignature: String) -> [String] {
         let anchorCandidates = ["operation", "preset", "outputExtension"]
+
+        // Primary path: exact JSON Schema decoding from `JSONEncoder().encode(tool.parameters)`
+        if let data = parameterSchemaSignature.data(using: .utf8),
+           let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let properties = root["properties"] as? [String: Any] {
+            let defs = (root["$defs"] as? [String: Any]) ?? (root["definitions"] as? [String: Any]) ?? [:]
+            var seen = Set<String>()
+            var ops: [String] = []
+            func appendEnums(from node: [String: Any]) {
+                if let enumValues = node["enum"] as? [String] {
+                    for val in enumValues where seen.insert(val).inserted {
+                        ops.append(val)
+                        if ops.count >= 28 { return }
+                    }
+                }
+                if let items = node["items"] as? [String: Any] {
+                    appendEnums(from: items)
+                }
+                if let ref = node["$ref"] as? String {
+                    let refName = ref.components(separatedBy: "/").last ?? ref
+                    if let target = defs[refName] as? [String: Any] {
+                        appendEnums(from: target)
+                    }
+                }
+            }
+            for anchor in anchorCandidates {
+                if let prop = properties[anchor] as? [String: Any] {
+                    appendEnums(from: prop)
+                    if ops.count >= 28 { return ops }
+                }
+            }
+            return ops
+        }
+
+        // Fallback path for non-JSON debug descriptions
         let anchorRanges = anchorCandidates.compactMap { parameterSchemaSignature.range(of: $0) }
         guard !anchorRanges.isEmpty else {
             return []

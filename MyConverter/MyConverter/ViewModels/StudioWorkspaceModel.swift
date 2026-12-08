@@ -168,6 +168,7 @@ final class StudioWorkspaceModel {
     @ObservationIgnored private var aiLiveTypingCache: [String: [StudioSuggestionItem]] = [:]
     var aiFollowUpPrompts: [String] = []
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
+    @ObservationIgnored private var probedFilePaths: [String] = []
     var suggestionRotationSeed: Int = 0
     var isRefreshingSuggestions: Bool = false
     var isLoadingLiveTypingSuggestions: Bool = false
@@ -563,6 +564,7 @@ final class StudioWorkspaceModel {
         errorMessage = nil
         latestResult = nil
         latestOutputFiles.removeAll()
+        probedFilePaths = []
         aiLiveTypingCache.removeAll()
         aiLiveTypingSuggestions.removeAll()
         liveTypingQueryKey = ""
@@ -587,6 +589,7 @@ final class StudioWorkspaceModel {
         if let scoped = activeSecurityScopedURLs.removeValue(forKey: path) {
             scoped.stopAccessingSecurityScopedResource()
         }
+        probedFilePaths = []
         if attachedURLs.isEmpty {
             hasExecutedInSession = false
             attachedFileSignals = StudioAttachmentSignals()
@@ -621,6 +624,7 @@ final class StudioWorkspaceModel {
         stopProgressPulse()
         attachedURLs.removeAll()
         attachedFileSignals = StudioAttachmentSignals()
+        probedFilePaths = []
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
         }
@@ -700,6 +704,7 @@ final class StudioWorkspaceModel {
         let combinedAvoidPrompts = extraAvoidPrompts + recentExecutedPrompts
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
+            probedFilePaths = []
             guard SmartPresetAssistant.availability == .available else {
                 isRefreshingSuggestions = false
                 return
@@ -773,7 +778,9 @@ final class StudioWorkspaceModel {
             let currentPaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
             guard currentPaths == snapshotPaths else { return }
             self.attachedFileSignals = probed
+            self.probedFilePaths = snapshotPaths
             self.aiLiveTypingCache.removeAll()
+            self.liveTypingQueryKey = ""
 
             guard SmartPresetAssistant.availability == .available else {
                 self.isRefreshingSuggestions = false
@@ -1336,6 +1343,10 @@ final class StudioWorkspaceModel {
                 // 1. Primary path: Autonomous FoundationModels Tool-Calling Agent (multi-step + multi-turn memory)
                 let memorySnapshot = self.recentTurnMemory
                 let previousOutputsSnapshot = self.latestOutputFiles
+                let currentPaths = urls.map { $0.standardizedFileURL.path(percentEncoded: false) }
+                let cachedRichContext: String? = (currentPaths == self.probedFilePaths && !self.attachedFileSignals.richContextSummary.isEmpty)
+                    ? self.attachedFileSignals.richContextSummary
+                    : nil
                 if let agentResult = try await StudioAgentRunner.run(
                     prompt: trimmed,
                     files: initialFiles,
@@ -1346,6 +1357,7 @@ final class StudioWorkspaceModel {
                     hasTextDocuments: hasTextDoc,
                     recentTurns: memorySnapshot,
                     previousOutputFiles: previousOutputsSnapshot,
+                    precomputedRichFileContext: cachedRichContext,
                     onProgress: { [weak self] message in
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
