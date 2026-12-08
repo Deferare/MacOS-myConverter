@@ -5221,6 +5221,155 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .packageHLSStream(maxRenditions):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.packageHLSStream(
+                videoFile,
+                maxRenditions: maxRenditions,
+                onSubProgress: onSubProgress
+            )
+            let rungs = res.renditionLabels.joined(separator: " / ")
+            return StudioExecutionResult(
+                summary: String(localized: "Packaged adaptive HLS stream (\(rungs), \(res.segmentCount) segments + master.m3u8) into \(res.output.filename)."),
+                actionLabel: String(localized: "HLS Stream Package"),
+                systemImage: "dot.radiowaves.left.and.right",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .embedVideoChapters(chaptersSpec):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.embedVideoChapters(
+                videoFile,
+                chaptersSpec: chaptersSpec,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Losslessly embedded \(res.chapterCount) native chapter marker(s) into \(res.output.filename)."),
+                actionLabel: String(localized: "Video Chapters"),
+                systemImage: "list.bullet.rectangle.portrait.fill",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateColorScopes:
+            let targetFile = files.first(where: { isVideoFile($0) || isImageFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.generateColorScopes(
+                targetFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered Broadcast QC Color Scopes for \(targetFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Broadcast Color Scopes"),
+                systemImage: "waveform.path.ecg.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .denoiseAudio(strength):
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, item) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.denoiseAudio(
+                    item,
+                    strength: strength,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Denoised audio across \(saved.count) files (\(lastDetail)).")
+                    : String(localized: "Cleaned background noise from \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Audio Denoise"),
+                systemImage: "waveform.badge.minus",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .pitchShiftAudio(semitones):
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, item) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.pitchShiftAudio(
+                    item,
+                    semitones: semitones,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Pitch-shifted \(saved.count) files (\(lastDetail)).")
+                    : String(localized: "Pitch-shifted \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Pitch Shift"),
+                systemImage: "tuningfork",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .mergeExposureHDR:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let res = try await StudioImageIOAppleEngines.mergeExposureHDR(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Fused \(targetFiles.count) bracketed exposures (\(res.alignedCount) Vision-aligned, \(res.dimensions) Display P3) into \(res.output.filename)."),
+                actionLabel: String(localized: "HDR Exposure Fusion"),
+                systemImage: "sun.max.trianglebadge.exclamationmark",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .createMultiPageTIFF:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioImageIOAppleEngines.createMultiPageTIFF(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Combined \(targetFiles.count) images into lossless multi-page LZW TIFF (\(saved.filename))."),
+                actionLabel: String(localized: "Multi-Page TIFF"),
+                systemImage: "square.stack.3d.down.right.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .createFaviconICO:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let saved = try await StudioImageIOAppleEngines.createFaviconICO(
+                imageFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated multi-resolution Windows/Web favicon.ico (16–256px) from \(imageFile.filename)."),
+                actionLabel: String(localized: "Favicon ICO"),
+                systemImage: "app.badge.checkmark",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

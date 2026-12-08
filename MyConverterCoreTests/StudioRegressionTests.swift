@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 330)
+        #expect(actions.count == 338)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -372,6 +372,12 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("kVTDecompressionPropertyKey_RequestedMVHEVCVideoLayerIDs"))
         #expect(vtEngineText.contains("autoDuckBackgroundMusic"))
         #expect(vtEngineText.contains("sidechaincompress"))
+        #expect(vtEngineText.contains("packageHLSStream"))
+        #expect(vtEngineText.contains("embedVideoChapters"))
+        #expect(vtEngineText.contains("generateColorScopes"))
+        #expect(vtEngineText.contains("denoiseAudio"))
+        #expect(vtEngineText.contains("pitchShiftAudio"))
+        #expect(vtEngineText.contains("AVAudioUnitTimePitch"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -379,6 +385,9 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("CGImageDestinationCopyImageSource"))
         #expect(imageIOEngineText.contains("editPhotoMetadataLossless"))
         #expect(imageIOEngineText.contains("createAnimatedWebPOrAPNG"))
+        #expect(imageIOEngineText.contains("mergeExposureHDR"))
+        #expect(imageIOEngineText.contains("createMultiPageTIFF"))
+        #expect(imageIOEngineText.contains("createFaviconICO"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(

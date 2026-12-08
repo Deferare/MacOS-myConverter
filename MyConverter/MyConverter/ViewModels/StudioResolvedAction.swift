@@ -343,6 +343,14 @@ nonisolated enum StudioResolvedAction: Sendable {
     case editPhotoMetadataLossless(metadataSpec: String)
     case createAnimatedWebPOrAPNG(format: String, frameDelaySeconds: Double)
     case autoDuckBackgroundMusic(duckDepthDB: Double)
+    case packageHLSStream(maxRenditions: Int)
+    case embedVideoChapters(chaptersSpec: String?)
+    case generateColorScopes
+    case denoiseAudio(strength: Double)
+    case pitchShiftAudio(semitones: Double)
+    case mergeExposureHDR
+    case createMultiPageTIFF
+    case createFaviconICO
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -782,6 +790,14 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .editPhotoMetadataLossless: String(localized: "Updating EXIF/IPTC/GPS metadata losslessly with ImageIO…")
         case .createAnimatedWebPOrAPNG: String(localized: "Building 24-bit animated WebP / APNG with ImageIO…")
         case .autoDuckBackgroundMusic: String(localized: "Auto-ducking background music under voice…")
+        case .packageHLSStream: String(localized: "Packaging adaptive bitrate HLS stream (.m3u8)…")
+        case .embedVideoChapters: String(localized: "Embedding native video chapter markers…")
+        case .generateColorScopes: String(localized: "Rendering broadcast Waveform, RGB Parade & Vectorscope…")
+        case .denoiseAudio: String(localized: "Removing background noise & hum from audio…")
+        case .pitchShiftAudio: String(localized: "Transposing audio pitch with AVAudioUnitTimePitch…")
+        case .mergeExposureHDR: String(localized: "Aligning & fusing bracketed HDR exposures with Vision & Metal…")
+        case .createMultiPageTIFF: String(localized: "Building lossless multi-page TIFF with ImageIO…")
+        case .createFaviconICO: String(localized: "Generating multi-resolution favicon.ico…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1218,6 +1234,22 @@ nonisolated enum StudioResolvedAction: Sendable {
             "sparkles.tv"
         case .autoDuckBackgroundMusic:
             "waveform.and.mic"
+        case .packageHLSStream:
+            "dot.radiowaves.left.and.right"
+        case .embedVideoChapters:
+            "list.bullet.rectangle.portrait.fill"
+        case .generateColorScopes:
+            "waveform.path.ecg.rectangle.fill"
+        case .denoiseAudio:
+            "waveform.badge.minus"
+        case .pitchShiftAudio:
+            "tuningfork"
+        case .mergeExposureHDR:
+            "sun.max.trianglebadge.exclamationmark"
+        case .createMultiPageTIFF:
+            "square.stack.3d.down.right.fill"
+        case .createFaviconICO:
+            "app.badge.checkmark"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

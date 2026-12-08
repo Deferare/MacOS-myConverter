@@ -816,7 +816,7 @@ enum StudioCapabilityRegistry {
     ) {
         let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "m2ts", "mpg", "mpeg", "ogv", "gif", "apng"]
         let audioExts: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi", "wma"]
-        let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw", "cbz", "otf", "ttf", "woff", "woff2"]
+        let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "ico", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw", "cbz", "otf", "ttf", "woff", "woff2"]
         let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xcstrings", "xml", "html", "htm", "css", "js", "jsx", "tsx", "swift", "py", "sh", "ini", "log", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "diff", "patch", "mmd", "mermaid", "excalidraw", "tex", "bib", "opml", "har", "eml", "ipynb", "rtf", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql", "sqlite", "sqlite3", "db", "http", "rest", "proto", "graphql", "gql", "dxf", "gcode", "mtlx", "metal", "lottie", "pem", "cer", "crt", "der", "cho", "chordpro", "rss", "atom", "apkg", "pkpass"]
 
         var hasVideos = false
@@ -1192,7 +1192,7 @@ actor StudioAgentContext {
                 return IntentFile(fileURL: out.url, filename: out.filename, type: type)
             }
             switch action {
-            case .createZIPArchive:
+            case .createZIPArchive, .packageHLSStream:
                 currentFiles = nextFiles
                 activeProducedOutputs = result.outputFiles
             case .extractZIPArchive:
