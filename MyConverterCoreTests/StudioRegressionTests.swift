@@ -271,6 +271,7 @@ struct StudioRegressionTests {
         #expect(registryText.contains("maxCharsPerToolOverride: Int? = nil"))
         #expect(registryText.contains("func formatLiveTool("))
         #expect(registryText.contains("extractLiveSchemaOperations(from:"))
+        #expect(registryText.contains(#"let anchorCandidates = ["operation", "preset", "outputExtension"]"#))
         #expect(registryText.contains("formatLiveToolLine("))
         #expect(registryText.contains("humanizedToolName"))
         #expect(agentText.contains("nonisolated static func makeLocalSession("))
@@ -279,6 +280,7 @@ struct StudioRegressionTests {
         #expect(agentText.contains("StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions)"))
         #expect(workspaceText.contains("lastInitialSuggestionsFingerprint"))
         #expect(workspaceText.contains("enhancePromptTask"))
+        #expect(workspaceText.contains("if let self, !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [

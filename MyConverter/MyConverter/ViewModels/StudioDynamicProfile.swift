@@ -171,11 +171,25 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             tools.removeAll { $0.name == "transcodeMedia" }
         }
         var seen = Set(tools.map(\.name))
-        if liveSupportsTranscode, tools.count < maxTier2Tools, seen.insert("transcodeMedia").inserted {
-            tools.append(StudioTranscodeMediaTool(context: context))
+        if liveSupportsTranscode, !seen.contains("transcodeMedia") {
+            if tools.count >= maxTier2Tools,
+               let clarificationIdx = tools.firstIndex(where: { $0.name == "askUserClarification" }) {
+                tools.remove(at: clarificationIdx)
+                seen.remove("askUserClarification")
+            }
+            if tools.count < maxTier2Tools, seen.insert("transcodeMedia").inserted {
+                tools.append(StudioTranscodeMediaTool(context: context))
+            }
         }
-        if effectiveFileCount > 0, tools.count < maxTier2Tools, seen.insert("inspectOrCompareMedia").inserted {
-            tools.append(StudioMediaInspectTool(context: context))
+        if effectiveFileCount > 0, !seen.contains("inspectOrCompareMedia") {
+            if tools.count >= maxTier2Tools,
+               let clarificationIdx = tools.firstIndex(where: { $0.name == "askUserClarification" }) {
+                tools.remove(at: clarificationIdx)
+                seen.remove("askUserClarification")
+            }
+            if tools.count < maxTier2Tools, seen.insert("inspectOrCompareMedia").inserted {
+                tools.append(StudioMediaInspectTool(context: context))
+            }
         }
         if effectiveFileCount >= 2, tools.count < maxTier2Tools, seen.insert("manageWorkspaceFiles").inserted {
             tools.append(StudioWorkspaceFilesTool(context: context))

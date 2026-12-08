@@ -343,7 +343,7 @@ final class StudioWorkspaceModel {
 
         liveSuggestionTask = Task { [weak self] in
             defer {
-                if let self, self.activePromptQuery.lowercased() == normalizedKey || Task.isCancelled {
+                if let self, !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey {
                     self.isLoadingLiveTypingSuggestions = false
                 }
             }
@@ -1163,7 +1163,7 @@ final class StudioWorkspaceModel {
         let richMeta = attachedFileSignals.richContextSummary
         enhancePromptTask = Task { [weak self] in
             defer {
-                if let self {
+                if let self, !Task.isCancelled {
                     self.isEnhancingPrompt = false
                     self.enhancePromptTask = nil
                 }

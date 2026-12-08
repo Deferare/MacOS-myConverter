@@ -44,6 +44,7 @@ struct StudioWorkspaceView: View {
     @State private var selectedStepIndex: Int? = nil
     @State private var isLiveStreamExpanded = false
     @State private var isTextOutputExpanded = false
+    @State private var highlightedSuggestionIndex: Int? = nil
     @State private var outputDisplayMode: Int? = nil // 0: showcase carousel, 1: grid, 2: list
     @State private var chameleonResultAccent: Color? = nil
     @State private var chameleonResultSecondary: Color? = nil
@@ -332,6 +333,7 @@ struct StudioWorkspaceView: View {
             multiRowAudioController.stop()
         }
         .onChange(of: model.promptText) { _, _ in
+            highlightedSuggestionIndex = nil
             model.scheduleLiveTypingSuggestions()
         }
         #if os(macOS)
@@ -434,6 +436,7 @@ struct StudioWorkspaceView: View {
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.latestResult?.id)
         .onChange(of: model.isRunning) { _, running in
             dismissKeyboard()
+            highlightedSuggestionIndex = nil
             if running {
                 selectedStepIndex = nil
                 isStepTraceExpanded = false
@@ -482,31 +485,39 @@ struct StudioWorkspaceView: View {
             }
         }
         .overlay {
-            if isPromptFocused && !model.isRunning {
+            if (isPromptFocused || model.isEnhancingPrompt) && !model.isRunning {
                 RoundedRectangle(cornerRadius: isCompact ? 24 : 28, style: .continuous)
                     .strokeBorder(
                         LinearGradient(
-                            colors: [
-                                Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.55 : 0.42),
-                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.65),
-                                Self.studioSecondaryTint.opacity(colorScheme == .dark ? 0.48 : 0.34)
-                            ],
+                            colors: model.isEnhancingPrompt
+                                ? [
+                                    Self.studioSecondaryTint.opacity(colorScheme == .dark ? 0.72 : 0.56),
+                                    Color.white.opacity(colorScheme == .dark ? 0.36 : 0.78),
+                                    Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.72 : 0.56)
+                                ]
+                                : [
+                                    Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.55 : 0.42),
+                                    Color.white.opacity(colorScheme == .dark ? 0.22 : 0.65),
+                                    Self.studioSecondaryTint.opacity(colorScheme == .dark ? 0.48 : 0.34)
+                                ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: 1.2
+                        lineWidth: model.isEnhancingPrompt ? 1.5 : 1.2
                     )
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
         }
         .shadow(
-            color: (isPromptFocused && !model.isRunning)
-                ? Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.22 : 0.12)
+            color: ((isPromptFocused || model.isEnhancingPrompt) && !model.isRunning)
+                ? (model.isEnhancingPrompt ? Self.studioSecondaryTint : Self.studioPrimaryTint)
+                    .opacity(colorScheme == .dark ? 0.24 : 0.13)
                 : .clear,
-            radius: 18,
+            radius: model.isEnhancingPrompt ? 22 : 18,
             y: 6
         )
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.isEnhancingPrompt)
         .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.01 : (isPromptFocused && !model.isRunning ? 1.004 : 1.0)))
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isDropTargeted)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80), value: isPromptFocused)
@@ -558,19 +569,70 @@ struct StudioWorkspaceView: View {
             .lineLimit(1...4)
             .focused($isPromptFocused)
             .onSubmit {
-                triggerRunIfPossible()
+                let suggestions = (!model.isRunning && model.errorMessage == nil) ? model.displayedSuggestions : []
+                if let idx = highlightedSuggestionIndex, suggestions.indices.contains(idx) {
+                    highlightedSuggestionIndex = nil
+                    isPromptFocused = false
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                        model.runSuggestion(suggestions[idx])
+                    }
+                } else {
+                    triggerRunIfPossible()
+                }
             }
             #if os(macOS)
+            .onKeyPress(.downArrow) {
+                let suggestions = (!model.isRunning && model.errorMessage == nil) ? model.displayedSuggestions : []
+                guard !suggestions.isEmpty else { return .ignored }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82)) {
+                    if let current = highlightedSuggestionIndex {
+                        highlightedSuggestionIndex = (current + 1) % suggestions.count
+                    } else {
+                        highlightedSuggestionIndex = 0
+                    }
+                }
+                return .handled
+            }
+            .onKeyPress(.upArrow) {
+                let suggestions = (!model.isRunning && model.errorMessage == nil) ? model.displayedSuggestions : []
+                guard !suggestions.isEmpty else { return .ignored }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82)) {
+                    if let current = highlightedSuggestionIndex {
+                        highlightedSuggestionIndex = (current - 1 + suggestions.count) % suggestions.count
+                    } else {
+                        highlightedSuggestionIndex = suggestions.count - 1
+                    }
+                }
+                return .handled
+            }
             .onKeyPress(.tab) {
-                guard !model.isRunning,
-                      model.isFilteringSuggestionsWhileTyping,
-                      let topSuggestion = model.displayedSuggestions.first else {
+                let suggestions = (!model.isRunning && model.errorMessage == nil) ? model.displayedSuggestions : []
+                guard !suggestions.isEmpty else { return .ignored }
+                let targetIndex = highlightedSuggestionIndex ?? (model.isFilteringSuggestionsWhileTyping ? 0 : nil)
+                guard let idx = targetIndex, suggestions.indices.contains(idx) else {
                     return .ignored
                 }
                 withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
-                    model.promptText = topSuggestion.prompt
+                    model.promptText = suggestions[idx].prompt
+                    highlightedSuggestionIndex = nil
                 }
                 return .handled
+            }
+            .onKeyPress(.escape) {
+                if highlightedSuggestionIndex != nil {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                        highlightedSuggestionIndex = nil
+                    }
+                    return .handled
+                }
+                if !model.promptText.isEmpty && !model.isRunning {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82)) {
+                        model.promptText = ""
+                        model.scheduleLiveTypingSuggestions()
+                    }
+                    return .handled
+                }
+                return .ignored
             }
             #endif
             .disabled(model.isRunning)
@@ -805,7 +867,9 @@ struct StudioWorkspaceView: View {
                                         }()
                                         let stepMeta = model.estimatedTotalSteps > 1
                                             ? String(localized: "Step \(currentStepNumber) of \(model.estimatedTotalSteps) · \(String(format: "%.1fs", elapsed))") + etaSuffix
-                                            : String(format: "%.1fs", elapsed) + etaSuffix
+                                            : (headlineText == model.executionPhase.displayTitle
+                                                ? String(format: "%.1fs", elapsed) + etaSuffix
+                                                : "\(model.executionPhase.displayTitle) · \(String(format: "%.1fs", elapsed))" + etaSuffix)
                                         Text(stepMeta)
                                             .font(.caption.monospacedDigit())
                                             .foregroundStyle(.secondary)
@@ -1404,7 +1468,8 @@ struct StudioWorkspaceView: View {
                     siriHint: item.siriHint,
                     highlightTokens: highlightTokens,
                     isPinned: model.isPromptPinned(item.prompt),
-                    isTabAcceptable: index == 0 && model.isFilteringSuggestionsWhileTyping,
+                    isTabAcceptable: (highlightedSuggestionIndex == index) || (highlightedSuggestionIndex == nil && index == 0 && model.isFilteringSuggestionsWhileTyping),
+                    isKeyboardSelected: highlightedSuggestionIndex == index,
                     accentTint: activeTint,
                     action: {
                         #if os(iOS)
@@ -1887,10 +1952,28 @@ struct StudioWorkspaceView: View {
                             .writingToolsBehavior(.complete)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: isTextOutputExpanded ? 380 : 196)
+                        .frame(maxHeight: isTextOutputExpanded ? 380 : (result.outputFiles.isEmpty ? 196 : 124))
                         .padding(14)
                         .background {
                             LiquidGlassControlSurface(cornerRadius: 16)
+                        }
+                        .overlay(alignment: .bottomTrailing) {
+                            if !result.outputFiles.isEmpty && textOutput.count > 180 {
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                        isTextOutputExpanded.toggle()
+                                    }
+                                } label: {
+                                    Text(isTextOutputExpanded ? "Less" : "Expand")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(cardAccent)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .glassEffect(.regular.interactive(), in: Capsule())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .padding(8)
+                            }
                         }
                         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84), value: isTextOutputExpanded)
 
@@ -2629,6 +2712,7 @@ struct StudioWorkspaceView: View {
                             }
                         }
                     }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
             .id(result.id)
@@ -3223,6 +3307,7 @@ private struct StudioPromptSuggestionRow: View {
     let highlightTokens: [String]
     let isPinned: Bool
     var isTabAcceptable: Bool = false
+    var isKeyboardSelected: Bool = false
     let accentTint: Color
     let action: () -> Void
     let onInsert: () -> Void
@@ -3295,16 +3380,17 @@ private struct StudioPromptSuggestionRow: View {
     }
 
     var body: some View {
+        let isActive = isHovered || isKeyboardSelected
         HStack(spacing: 6) {
             Button(action: action) {
                 Text(highlightedPrompt)
                     .font(.subheadline)
-                    .foregroundStyle(isHovered ? .primary : .secondary)
+                    .foregroundStyle(isActive ? .primary : .secondary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
-                    .offset(x: (!reduceMotion && isHovered) ? 4 : 0)
+                    .offset(x: (!reduceMotion && isActive) ? 4 : 0)
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.0, pressedScale: 0.985))
@@ -3323,6 +3409,16 @@ private struct StudioPromptSuggestionRow: View {
                 .help("Insert into Prompt")
                 .accessibilityLabel(Text("Insert into Prompt"))
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            } else if isKeyboardSelected {
+                Text("↵")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(accentTint)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .glassEffect(.regular.tint(accentTint.opacity(colorScheme == .dark ? 0.24 : 0.14)), in: Capsule())
+                    .padding(.trailing, 8)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .scale(scale: 0.88)))
             } else if isTabAcceptable {
                 Text("⇥")
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
@@ -3339,8 +3435,8 @@ private struct StudioPromptSuggestionRow: View {
         .background {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(
-                    isHovered
-                        ? accentTint.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                    isActive
+                        ? accentTint.opacity(colorScheme == .dark ? (isKeyboardSelected ? 0.18 : 0.14) : (isKeyboardSelected ? 0.11 : 0.08))
                         : Color.clear
                 )
         }
@@ -5671,8 +5767,18 @@ private struct StudioSingleOutputHeroCard: View {
                 if imageHasAlpha { return "Alpha" }
             case .audio(let isRingtone):
                 if isRingtone { return "Ringtone" }
+                let ext = file.fileExtension.lowercased()
+                if ["flac", "wav", "aiff", "aif", "caf"].contains(ext) { return "Lossless" }
             case .pdf:
                 if pdfHasSelectableText { return "Searchable" }
+            case .model3D:
+                return file.fileExtension.lowercased() == "usdz" ? "AR · 3D" : "3D"
+            case .vectorSVG:
+                return "Vector"
+            case .webpage:
+                return "Interactive"
+            case .archive:
+                return "Archive"
             default:
                 break
             }

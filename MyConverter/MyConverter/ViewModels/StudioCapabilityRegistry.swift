@@ -599,19 +599,22 @@ enum StudioCapabilityRegistry {
         return lines.joined(separator: "\n")
     }
 
-    /// Extracts live `@Guide(.anyOf([...]))` operation identifiers from a compiled `GenerationSchema`
-    /// description so even schema-only tool edits automatically surface in agent menus, initial
-    /// suggestions, live autocomplete, follow-ups, and prompt enhancement.
+    /// Extracts live `@Guide(.anyOf([...]))` operation/preset/format identifiers from a compiled
+    /// `GenerationSchema` description so even schema-only tool edits automatically surface in agent
+    /// menus, initial suggestions, live autocomplete, follow-ups, and prompt enhancement.
     nonisolated static func extractLiveSchemaOperations(from parameterSchemaSignature: String) -> [String] {
-        guard let opAnchor = parameterSchemaSignature.range(of: "operation") else { return [] }
-        let tail = String(parameterSchemaSignature[opAnchor.lowerBound...].prefix(1_800))
-        guard let regex = try? NSRegularExpression(pattern: #"\"([a-z][A-Za-z0-9_]{2,36})\""#) else {
+        let anchorCandidates = ["operation", "preset", "outputExtension"]
+        guard let anchorRange = anchorCandidates.lazy.compactMap({ parameterSchemaSignature.range(of: $0) }).first else {
+            return []
+        }
+        let tail = String(parameterSchemaSignature[anchorRange.lowerBound...].prefix(1_800))
+        guard let regex = try? NSRegularExpression(pattern: #"\"([a-z][A-Za-z0-9_]{1,36})\""#) else {
             return []
         }
         let nsTail = tail as NSString
         let matches = regex.matches(in: tail, range: NSRange(location: 0, length: nsTail.length))
         let ignoredKeys: Set<String> = [
-            "operation", "string", "object", "array", "enum", "anyOf", "type",
+            "operation", "preset", "outputExtension", "string", "object", "array", "enum", "anyOf", "type",
             "description", "properties", "required", "additionalProperties", "items",
             "title", "format", "nullable", "integer", "number", "boolean"
         ]
