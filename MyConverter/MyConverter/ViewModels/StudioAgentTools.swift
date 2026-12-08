@@ -1046,6 +1046,66 @@ nonisolated struct StudioVideoVisualTool: Tool {
     }
 }
 
+// 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration Tool (`videoEnhance`)
+nonisolated struct StudioVideoEnhanceTool: Tool {
+    let name = "enhanceVideo"
+    let description = "Apple Silicon VideoToolbox VTFrameProcessor, Vision & CoreImage video restoration: superResolution (2x/4x hardware upscale), frameInterpolation (60/120fps optical-flow or smooth slow-motion), temporalDenoise (hardware temporal noise reduction), motionBlur (cinematic optical-flow shutter blur), stabilize (Vision 2-pass shake stabilization), or autoEnhance (global Metal color/clarity enhancement)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Video restoration/enhancement operation.", .anyOf([
+            "superResolution", "frameInterpolation", "temporalDenoise",
+            "motionBlur", "stabilize", "autoEnhance"
+        ]))
+        var operation: String
+
+        @Guide(description: "For superResolution: scale factor (2 or 4, default 2).")
+        var scaleFactor: Int?
+
+        @Guide(description: "For frameInterpolation: frame rate or slow-motion multiplier (2 or 4, default 2).")
+        var frameMultiplier: Int?
+
+        @Guide(description: "For frameInterpolation: true for smooth optical-flow slow-motion instead of higher FPS playback.")
+        var slowMotion: Bool?
+
+        @Guide(description: "For temporalDenoise (0.1–1.0, default 0.55), stabilize smoothness (0.2–1.0, default 0.65), or motionBlur (1–100, default 50).")
+        var strength: Double?
+
+        @Guide(description: "For autoEnhance: true to also apply subtle Metal unsharp-mask clarity (default true).")
+        var sharpen: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "superResolution":
+            let scale = Double(arguments.scaleFactor ?? 2)
+            action = .upscaleVideoSuperResolution(scaleFactor: scale >= 3.0 ? 4.0 : 2.0)
+        case "frameInterpolation":
+            let mult = (arguments.frameMultiplier ?? 2) >= 4 ? 4 : 2
+            action = .interpolateVideoFrameRate(multiplier: mult, slowMotion: arguments.slowMotion ?? false)
+        case "temporalDenoise":
+            let raw = arguments.strength ?? 0.55
+            let normalized = raw > 1.0 ? (raw / 100.0) : raw
+            action = .denoiseVideoTemporally(strength: max(0.1, min(normalized, 1.0)))
+        case "motionBlur":
+            let raw = arguments.strength ?? 50.0
+            let scaled = raw <= 1.0 ? Int((raw * 100.0).rounded()) : Int(raw.rounded())
+            action = .applyVideoMotionBlur(strength: max(1, min(scaled, 100)))
+        case "stabilize":
+            let raw = arguments.strength ?? 0.65
+            let normalized = raw > 1.0 ? (raw / 100.0) : raw
+            action = .stabilizeVideoWithVision(smoothness: max(0.2, min(normalized, 1.0)))
+        case "autoEnhance":
+            action = .autoEnhanceVideo(sharpen: arguments.sharpen ?? true)
+        default:
+            action = .autoEnhanceVideo(sharpen: arguments.sharpen ?? true)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
 // 7. Audio Editing Tool (`audioEdit`)
 nonisolated struct StudioAudioEditTool: Tool {
     let name = "editAudio"

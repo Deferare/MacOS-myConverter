@@ -4689,6 +4689,185 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .upscaleVideoSuperResolution(scaleFactor):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.upscaleVideoSuperResolution(
+                    videoFile,
+                    scaleFactor: scaleFactor,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            let scaleLabel = scaleFactor >= 3.0 ? "4×" : "2×"
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Upscaled \(saved.count) videos by \(scaleLabel) using Apple Silicon Super-Resolution.")
+                    : String(localized: "Upscaled \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Super-Resolution \(scaleLabel)"),
+                systemImage: "sparkles.tv.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .interpolateVideoFrameRate(multiplier, slowMotion):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.interpolateVideoFrameRate(
+                    videoFile,
+                    multiplier: multiplier,
+                    slowMotion: slowMotion,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            let title = slowMotion
+                ? String(localized: "Optical-Flow Slow-Motion")
+                : String(localized: "Frame Interpolation")
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Processed \(saved.count) videos with \(lastDetail).")
+                    : String(localized: "Processed \(targetFiles[0].filename) with \(lastDetail)."),
+                actionLabel: title,
+                systemImage: "timelapse",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .denoiseVideoTemporally(strength):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.denoiseVideoTemporally(
+                    videoFile,
+                    strength: strength,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Temporally denoised \(saved.count) videos (\(lastDetail)).")
+                    : String(localized: "Denoised \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Temporal Video Denoise"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyVideoMotionBlur(strength):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyVideoMotionBlur(
+                    videoFile,
+                    strength: strength,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied cinematic motion blur to \(saved.count) videos (\(lastDetail)).")
+                    : String(localized: "Applied \(lastDetail) to \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "Optical-Flow Motion Blur"),
+                systemImage: "wind",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .stabilizeVideoWithVision(smoothness):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.stabilizeVideoWithVision(
+                    videoFile,
+                    smoothness: smoothness,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Stabilized \(saved.count) videos with Apple Vision & Metal.")
+                    : String(localized: "Stabilized \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Vision Video Stabilize"),
+                systemImage: "gyroscope",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .autoEnhanceVideo(sharpen):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.autoEnhanceVideoColorAndClarity(
+                    videoFile,
+                    sharpen: sharpen,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Auto-enhanced color & clarity for \(saved.count) videos on Metal GPU.")
+                    : String(localized: "Auto-enhanced \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Auto-Enhance Video"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

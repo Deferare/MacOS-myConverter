@@ -785,6 +785,8 @@ enum StudioAgentRunner {
             return [StudioVideoTimelineTool(context: context), StudioVideoFrameAndMixTool(context: context)]
         case .videoVisual:
             return [StudioVideoVisualTool(context: context)]
+        case .videoEnhance:
+            return [StudioVideoEnhanceTool(context: context)]
         case .imageEdit:
             return [StudioImageTransformTool(context: context), StudioImageDesignTool(context: context)]
         case .proColorAndRAW:

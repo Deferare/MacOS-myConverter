@@ -62,8 +62,9 @@ struct StudioRegressionTests {
         let regex = try Regex(#"case\s+([A-Za-z0-9_]+)"#)
         let domains = domainBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(domains.count == 19)
+        #expect(domains.count == 20)
         for requiredNewDomain in [
+            "videoEnhance",
             "mediaAILab",
             "designAndMotionLab",
             "devAndDataLab",
@@ -101,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 311)
+        #expect(actions.count == 317)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -121,17 +122,17 @@ struct StudioRegressionTests {
     }
 
     @Test
-    func studioAgentToolsDefinesAll28ToolsWithLeanDescriptionsAndParity() throws {
+    func studioAgentToolsDefinesAll29ToolsWithLeanDescriptionsAndParity() throws {
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
         let structRegex = try Regex(#"(?m)^nonisolated struct (Studio[A-Za-z0-9_]+Tool): Tool"#)
         let toolStructs = toolsText.matches(of: structRegex).map { String($0.output[1].substring ?? "") }
-        #expect(toolStructs.count == 28)
+        #expect(toolStructs.count == 29)
 
         // Verify every Tool.name in StudioAgentTools.swift is registered in StudioCapabilityRegistry.swift
         let registrySyncText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
         let nameRegex = try Regex(#"let name = "([A-Za-z0-9_]+)""#)
         let declaredToolNames = toolsText.matches(of: nameRegex).map { String($0.output[1].substring ?? "") }
-        #expect(declaredToolNames.count == 28)
+        #expect(declaredToolNames.count == 29)
         for toolName in declaredToolNames {
             #expect(
                 registrySyncText.contains("\"\(toolName)\""),
@@ -248,6 +249,7 @@ struct StudioRegressionTests {
         let skillText = try Self.readText(Self.skillMarkdownURL)
         #expect(skillText.contains("DynamicProfile"))
         for domain in [
+            "videoEnhance",
             "mediaAILab",
             "designAndMotionLab",
             "devAndDataLab",
@@ -351,7 +353,14 @@ struct StudioRegressionTests {
         let fm = FileManager.default
         let engineFiles = try fm.contentsOfDirectory(at: Self.viewModelsDir, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("Studio") && $0.lastPathComponent.hasSuffix("AppleEngines.swift") }
-        #expect(engineFiles.count >= 18)
+        #expect(engineFiles.count >= 19)
+        let vtEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioVideoToolboxAppleEngines.swift"))
+        #expect(vtEngineText.contains("VTFrameProcessor"))
+        #expect(vtEngineText.contains("VTLowLatencySuperResolutionScalerConfiguration"))
+        #expect(vtEngineText.contains("VTLowLatencyFrameInterpolationConfiguration"))
+        #expect(vtEngineText.contains("VTTemporalNoiseFilterConfiguration"))
+        #expect(vtEngineText.contains("VTMotionBlurConfiguration"))
+        #expect(vtEngineText.contains("VNTranslationalImageRegistrationRequest"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(

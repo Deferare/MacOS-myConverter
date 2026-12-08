@@ -324,6 +324,12 @@ nonisolated enum StudioResolvedAction: Sendable {
     case analyzeDocumentSentiment
     case inspectBatch
     case convertMixedBatch(videoFormat: VideoOutputFormatChoice, imageFormat: ImageOutputFormatChoice, audioFormat: AudioOutputFormatChoice)
+    case upscaleVideoSuperResolution(scaleFactor: Double)
+    case interpolateVideoFrameRate(multiplier: Int, slowMotion: Bool)
+    case denoiseVideoTemporally(strength: Double)
+    case applyVideoMotionBlur(strength: Int)
+    case stabilizeVideoWithVision(smoothness: Double)
+    case autoEnhanceVideo(sharpen: Bool)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -738,6 +744,15 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .analyzeDocumentSentiment: String(localized: "Analyzing document sentiment & tone…")
         case .inspectBatch: String(localized: "Inspecting media files…")
         case .convertMixedBatch: String(localized: "Converting mixed media batch…")
+        case .upscaleVideoSuperResolution: String(localized: "Upscaling video with VideoToolbox Super-Resolution…")
+        case let .interpolateVideoFrameRate(_, slowMotion):
+            slowMotion
+                ? String(localized: "Rendering smooth optical-flow slow-motion with VideoToolbox…")
+                : String(localized: "Interpolating video frame rate with VideoToolbox…")
+        case .denoiseVideoTemporally: String(localized: "Denoising video temporally with VideoToolbox…")
+        case .applyVideoMotionBlur: String(localized: "Applying optical-flow motion blur with VideoToolbox…")
+        case .stabilizeVideoWithVision: String(localized: "Stabilizing video motion with Vision & Metal…")
+        case .autoEnhanceVideo: String(localized: "Auto-enhancing video color & clarity on GPU…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1142,6 +1157,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "rosette"
         case .createMindMapDiagram:
             "point.3.connected.trianglepath.dotted"
+        case .upscaleVideoSuperResolution:
+            "sparkles.tv.fill"
+        case .interpolateVideoFrameRate:
+            "timelapse"
+        case .denoiseVideoTemporally, .autoEnhanceVideo:
+            "wand.and.stars"
+        case .applyVideoMotionBlur:
+            "wind"
+        case .stabilizeVideoWithVision:
+            "gyroscope"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

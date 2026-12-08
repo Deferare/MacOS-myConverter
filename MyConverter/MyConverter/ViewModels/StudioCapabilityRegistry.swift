@@ -26,6 +26,7 @@ nonisolated enum StudioMediaKind: String, Hashable, Sendable {
 nonisolated enum StudioMediaDomain: String, CaseIterable, Hashable, Sendable {
     case videoEdit
     case videoVisual
+    case videoEnhance
     case imageEdit
     case proColorAndRAW
     case visionMedia
@@ -125,6 +126,14 @@ enum StudioCapabilityRegistry {
             supportedKinds: [.video],
             minFileCount: 1,
             stepDisplayName: String(localized: "Analyzing video frames")
+        ),
+        StudioToolDescriptor(
+            id: "domain-video-enhance",
+            toolNames: ["enhanceVideo"],
+            domain: .videoEnhance,
+            supportedKinds: [.video],
+            minFileCount: 1,
+            stepDisplayName: String(localized: "Enhancing video on Apple Silicon")
         ),
         StudioToolDescriptor(
             id: "domain-image-edit",
