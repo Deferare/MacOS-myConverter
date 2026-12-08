@@ -223,7 +223,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             dynamicMenu = tier1DomainMenu
         }
         let liveFilesNote: String = {
-            guard fileCount == 0 && effectiveFileCount > 0 else { return "" }
+            guard (liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil),
+                  effectiveFileCount > 0,
+                  (effectiveKinds != attachedKinds || effectiveFileCount != fileCount) else { return "" }
             let kindSummary = effectiveKinds.map(\.rawValue).sorted().joined(separator: ", ")
             let kindClause = kindSummary.isEmpty ? "" : " (\(kindSummary))"
             return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause) ready for processing or chaining."
@@ -356,9 +358,14 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         let swapHint = swappable.isEmpty
             ? ""
             : " (other domains: \(swappable))"
-        let liveFilesNote = (fileCount == 0 && effectiveFileCount > 0)
-            ? "\nWorkspace now holds \(effectiveFileCount) active file(s) ready for processing or chaining."
-            : ""
+        let liveFilesNote: String = {
+            guard (liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil),
+                  effectiveFileCount > 0,
+                  (effectiveKinds != attachedKinds || effectiveFileCount != fileCount) else { return "" }
+            let kindSummary = effectiveKinds.map(\.rawValue).sorted().joined(separator: ", ")
+            let kindClause = kindSummary.isEmpty ? "" : " (\(kindSummary))"
+            return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause) ready for processing or chaining."
+        }()
         let isTranscodeMounted = mountedTools.contains { $0.name == "transcodeMedia" }
         let transcodeHint: String
         if isTranscodeMounted {
@@ -428,7 +435,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             let wasInvalidDomain = await context.consumeRecoverableFailureFlag()
             let hadPriorRecoverableFailure = lastToolCallFailed.wrappedValue
             if lastToolkitSwapApplied.wrappedValue {
-                awaitingMountedToolExecution.wrappedValue = true
+                awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty || effectiveFileCount > 0
                 lastToolCallFailed.wrappedValue = false
             } else if wasInvalidDomain {
                 lastToolCallFailed.wrappedValue = true

@@ -742,6 +742,7 @@ final class StudioWorkspaceModel {
                             guard let self, self.attachedURLs.isEmpty else { return }
                             let filteredPartial = self.sanitizeAISuggestions(partialRaw)
                             guard !filteredPartial.isEmpty else { return }
+                            self.lastInitialSuggestionsFingerprint = StudioCapabilityRegistry.capabilityFingerprint
                             self.aiInitialSuggestions = filteredPartial.enumerated().map { idx, text in
                                 StudioSuggestionItem(
                                     id: "ai-init-empty-\(idx)-\(text.hashValue)",
@@ -825,6 +826,7 @@ final class StudioWorkspaceModel {
                             guard livePaths == snapshotPaths else { return }
                             let filteredPartial = self.sanitizeAISuggestions(partialRaw)
                             guard !filteredPartial.isEmpty else { return }
+                            self.lastInitialSuggestionsFingerprint = StudioCapabilityRegistry.capabilityFingerprint
                             self.aiInitialSuggestions = filteredPartial.enumerated().map { idx, text in
                                 StudioSuggestionItem(
                                     id: "ai-init-\(idx)-\(text.hashValue)",
@@ -1247,6 +1249,9 @@ final class StudioWorkspaceModel {
         // Result cards render their own adaptive follow-up pills; keep the area above the card uncluttered
         // until the user dismisses the result or begins typing a new command.
         if latestResult != nil {
+            return []
+        }
+        guard lastInitialSuggestionsFingerprint == StudioCapabilityRegistry.capabilityFingerprint else {
             return []
         }
 

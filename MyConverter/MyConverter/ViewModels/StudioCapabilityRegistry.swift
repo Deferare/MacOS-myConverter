@@ -275,6 +275,9 @@ enum StudioCapabilityRegistry {
     nonisolated static let liveToolCatalogSnapshot: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)] = {
         StudioAgentRunner.registeredToolCatalogSnapshot()
     }()
+
+    /// Live set of every compiled `FoundationModels.Tool` name currently registered in Studio.
+    nonisolated static let registeredLiveToolNames: Set<String> = Set(liveToolCatalogSnapshot.map(\.name))
     #endif
 
     /// Returns the ordered list of Tier-2 domains relevant to the currently attached files
@@ -352,7 +355,7 @@ enum StudioCapabilityRegistry {
                     description: tool.description,
                     parameterSchemaSignature: tool.parameterSchemaSignature,
                     maxDescChars: perToolDescCap,
-                    maxExtraOps: perToolDescCap == nil ? 6 : 3
+                    maxExtraOps: perToolDescCap == nil ? 12 : 6
                 )
             }.joined(separator: " | ")
             return "- \(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
@@ -568,7 +571,7 @@ enum StudioCapabilityRegistry {
         let liveToolsByName = Dictionary(uniqueKeysWithValues: liveSnapshot.map { ($0.name, $0) })
         var lines: [String] = []
         var coveredToolNames = Set<String>()
-        let extraOpsCap = perToolCap >= 220 ? 8 : (perToolCap >= 120 ? 4 : 2)
+        let extraOpsCap = perToolCap >= 220 ? 16 : (perToolCap >= 120 ? 10 : 6)
         func formatLiveTool(_ tool: (domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)) -> String {
             formatLiveToolLine(
                 name: tool.name,

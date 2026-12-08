@@ -372,9 +372,15 @@ struct StudioRegressionTests {
         #expect(agentText.contains("nonisolated static var onDeviceModelAvailability: StudioOnDeviceModelAvailability"))
         #expect(agentText.contains("nonisolated static var isOnDeviceModelAvailable: Bool"))
         #expect(agentText.contains("makeContentTaggingSession("))
+        #expect(agentText.contains("nonisolated static func tokenCount(for instructions: Instructions)"))
+        #expect(!agentText.contains("tools: [any Tool],\n        instructions: String"))
         #expect(agentText.contains("using ONLY the live tools listed in the instructions"))
         #expect(profileText.contains("prioritizeFront: Bool = false"))
+        #expect(profileText.contains("(effectiveKinds != attachedKinds || effectiveFileCount != fileCount)"))
+        #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty || effectiveFileCount > 0"))
         #expect(registryText.contains("ops.count >= 40"))
+        #expect(registryText.contains("registeredLiveToolNames: Set<String>"))
+        #expect(workspaceText.contains("guard lastInitialSuggestionsFingerprint == StudioCapabilityRegistry.capabilityFingerprint else"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [

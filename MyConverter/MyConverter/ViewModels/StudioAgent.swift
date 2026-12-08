@@ -214,12 +214,19 @@ enum StudioOnDeviceModelProvider {
         return makePermissiveLocalSession(instructions: instructions)
     }
 
-    nonisolated static func makeSession(
-        model: SystemLanguageModel = .default,
-        tools: [any Tool],
-        instructions: String
-    ) -> LanguageModelSession {
-        LanguageModelSession(model: model, tools: tools, instructions: instructions)
+    @available(iOS 26.4, macOS 26.4, *)
+    nonisolated static func tokenCount(for instructions: Instructions) async -> Int? {
+        try? await primaryModel.tokenCount(for: instructions)
+    }
+
+    @available(iOS 26.4, macOS 26.4, *)
+    nonisolated static func tokenCount(for prompt: String) async -> Int? {
+        try? await primaryModel.tokenCount(for: prompt)
+    }
+
+    @available(iOS 26.4, macOS 26.4, *)
+    nonisolated static func tokenCount(for tools: [any Tool]) async -> Int? {
+        try? await primaryModel.tokenCount(for: tools)
     }
 
     @available(iOS 27.0, macOS 27.0, *)
@@ -1063,14 +1070,13 @@ enum StudioAgentRunner {
         visionAttachmentCount: Int = 0
     ) async -> [any Tool] {
         guard tools.count > 2 else { return tools }
-        let model = StudioOnDeviceModelProvider.primaryModel
         let maxInputBudget = max(1_800, Int(Double(contextSize) * 0.66))
-        let baseInstructions = (try? await model.tokenCount(for: Instructions(instructions))) ?? 420
-        let promptTokens = (try? await model.tokenCount(for: prompt)) ?? 120
+        let baseInstructions = await StudioOnDeviceModelProvider.tokenCount(for: Instructions(instructions)) ?? 420
+        let promptTokens = await StudioOnDeviceModelProvider.tokenCount(for: prompt) ?? 120
         let visionTokens = max(0, visionAttachmentCount) * 380
         var candidate = tools
         while candidate.count > 2 {
-            let toolTokens = (try? await model.tokenCount(for: candidate)) ?? (candidate.count * 240)
+            let toolTokens = await StudioOnDeviceModelProvider.tokenCount(for: candidate) ?? (candidate.count * 240)
             if baseInstructions + promptTokens + visionTokens + toolTokens <= maxInputBudget {
                 break
             }
@@ -1175,24 +1181,15 @@ private actor StudioSessionPrewarmer {
     private var lastPrewarmAt: Date?
 
     func prewarmIfNeeded() {
-        guard case .available = StudioOnDeviceModelProvider.primaryModel.availability else { return }
+        guard StudioOnDeviceModelProvider.isAvailable else { return }
         let now = Date()
         if let lastPrewarmAt, now.timeIntervalSince(lastPrewarmAt) < 60, warmSession != nil {
             return
         }
         if warmSession == nil {
-            let corePrefix = StudioAgentRunner.sharedAgentSystemHeader
-            if #available(iOS 27.0, macOS 27.0, *) {
-                warmSession = StudioOnDeviceModelProvider.makeSession(
-                    model: StudioOnDeviceModelProvider.localLanguageModel,
-                    instructions: corePrefix
-                )
-            } else {
-                warmSession = StudioOnDeviceModelProvider.makeSession(
-                    model: StudioOnDeviceModelProvider.primaryModel,
-                    instructions: corePrefix
-                )
-            }
+            warmSession = StudioOnDeviceModelProvider.makeLocalSession(
+                instructions: StudioAgentRunner.sharedAgentSystemHeader
+            )
         }
         warmSession?.prewarm()
         lastPrewarmAt = now
@@ -1522,9 +1519,8 @@ extension StudioAgentRunner {
         guard #available(iOS 26.4, macOS 26.4, *) else {
             return buildInstructions(defaultSummary)
         }
-        let model = StudioOnDeviceModelProvider.primaryModel
         let maxInputTokens = max(1_600, Int(Double(contextSize) * 0.68))
-        let promptTokens = (try? await model.tokenCount(for: promptText)) ?? 140
+        let promptTokens = await StudioOnDeviceModelProvider.tokenCount(for: promptText) ?? 140
         let candidateCaps: [Int?] = [nil, 120, 88, 60, 44]
         var lastBuilt = buildInstructions(defaultSummary)
         for cap in candidateCaps {
@@ -1541,7 +1537,7 @@ extension StudioAgentRunner {
             )
             let built = buildInstructions(summary)
             lastBuilt = built
-            let instTokens = (try? await model.tokenCount(for: Instructions(built))) ?? (built.count / 4)
+            let instTokens = await StudioOnDeviceModelProvider.tokenCount(for: Instructions(built)) ?? (built.count / 4)
             if instTokens + promptTokens <= maxInputTokens {
                 return built
             }
