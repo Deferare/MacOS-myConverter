@@ -328,6 +328,7 @@ enum StudioCapabilityRegistry {
 
     /// Compact domain menu injected into the agent's Tier-1 instructions so the on-device
     /// model knows every capability it can activate on demand for the currently attached files.
+    /// Automatically appends any newly compiled `FoundationModels.Tool` in a relevant domain.
     nonisolated static func domainCatalogForAgent(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
@@ -344,8 +345,21 @@ enum StudioCapabilityRegistry {
             #endif
             return relevant.count >= 10 ? 220 : nil
         }()
+        #if canImport(FoundationModels)
+        let liveByDomain = Dictionary(grouping: StudioAgentRunner.registeredToolCatalogSnapshot()) { $0.domain }
+        #endif
         return relevant.map { desc in
-            let summary = desc.agentCatalogSummary
+            var summary = desc.agentCatalogSummary
+            #if canImport(FoundationModels)
+            if let domain = desc.domain, let liveTools = liveByDomain[domain] {
+                let declaredSet = Set(desc.toolNames)
+                let extraTools = liveTools.filter { !declaredSet.contains($0.name) }
+                if !extraTools.isEmpty {
+                    let extras = extraTools.map { "\($0.name): \($0.description)" }.joined(separator: "; ")
+                    summary += " | \(extras)"
+                }
+            }
+            #endif
             if let cap = maxSummaryChars, summary.count > cap {
                 return "- \(String(summary.prefix(cap)))…"
             }
@@ -354,8 +368,9 @@ enum StudioCapabilityRegistry {
     }
 
     /// Deterministic fingerprint derived from all registered `descriptors` AND live compiled
-    /// `FoundationModels.Tool` metadata so suggestion and live-autocomplete caches automatically
-    /// invalidate whenever any tool, domain, or tool description changes.
+    /// `FoundationModels.Tool` metadata (name, description, and compiled `GenerationSchema`)
+    /// so suggestion and live-autocomplete caches automatically invalidate whenever any tool,
+    /// domain, description, or `@Guide`/parameter schema changes.
     nonisolated static let capabilityFingerprint: String = {
         var hash: UInt64 = 0xcbf29ce484222325
         let prime: UInt64 = 0x100000001b3
@@ -386,6 +401,7 @@ enum StudioCapabilityRegistry {
             mix(liveTool.domain?.rawValue ?? "core")
             mix(liveTool.name)
             mix(liveTool.description)
+            mix(liveTool.parameterSchemaSignature)
         }
         #endif
         return String(hash, radix: 16)
@@ -424,8 +440,9 @@ enum StudioCapabilityRegistry {
     }
 
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
-    /// autocomplete, follow-up, and prompt-enhancement sessions directly from `descriptors`
-    /// and live compiled `FoundationModels.Tool` metadata.
+    /// autocomplete, follow-up, and prompt-enhancement sessions directly from live compiled
+    /// `FoundationModels.Tool` metadata and `descriptors`, ensuring any tool addition, removal,
+    /// or description update stays synchronized automatically.
     nonisolated static func capabilitiesSummary(
         hasVideos: Bool,
         hasImages: Bool,
@@ -460,21 +477,46 @@ enum StudioCapabilityRegistry {
             #endif
             return matching.count >= 8 ? 220 : 340
         }()
-        var lines = matching.map { desc -> String in
-            let line = desc.suggestionCapabilityLine
-            return line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line
-        }
         #if canImport(FoundationModels)
-        let declaredNames = Set(descriptors.flatMap(\.toolNames))
+        let liveSnapshot = StudioAgentRunner.registeredToolCatalogSnapshot()
+        let liveToolsByDomain = Dictionary(grouping: liveSnapshot) { $0.domain }
+        let liveToolsByName = Dictionary(uniqueKeysWithValues: liveSnapshot.map { ($0.name, $0) })
+        var lines: [String] = []
+        var coveredToolNames = Set<String>()
+        for desc in matching {
+            let liveForDescriptor: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)]
+            if let domain = desc.domain {
+                liveForDescriptor = liveToolsByDomain[domain] ?? []
+            } else {
+                liveForDescriptor = desc.toolNames.compactMap { liveToolsByName[$0] }
+            }
+            for tool in liveForDescriptor {
+                coveredToolNames.insert(tool.name)
+            }
+            // Prefer live compiled tool descriptions so editing any Tool.description immediately
+            // reflects in recommended prompts, autocomplete, and follow-ups without manual duplication.
+            let line: String
+            if !liveForDescriptor.isEmpty {
+                line = liveForDescriptor.map { "\($0.name): \($0.description)" }.joined(separator: " | ")
+            } else {
+                line = desc.suggestionCapabilityLine
+            }
+            lines.append(line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line)
+        }
         let relevantDomainSet = Set(matching.compactMap(\.domain))
-        for liveTool in StudioAgentRunner.registeredToolCatalogSnapshot() {
-            guard !declaredNames.contains(liveTool.name) else { continue }
+        for liveTool in liveSnapshot {
+            guard !coveredToolNames.contains(liveTool.name) else { continue }
             guard liveTool.name != "manageWorkspaceFiles" else { continue }
             if let domain = liveTool.domain, !relevantDomainSet.contains(domain) { continue }
             let clipped = liveTool.description.count > maxLineChars
                 ? String(liveTool.description.prefix(maxLineChars)) + "…"
                 : liveTool.description
             lines.append("\(liveTool.name): \(clipped)")
+        }
+        #else
+        var lines = matching.map { desc -> String in
+            let line = desc.suggestionCapabilityLine
+            return line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line
         }
         #endif
         if effectiveCount == 0 {

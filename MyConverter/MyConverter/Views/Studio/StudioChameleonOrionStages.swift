@@ -164,10 +164,10 @@ struct StudioInteractiveProgressOrb: View {
         }
         .frame(width: 38, height: 38)
         .scaleEffect(
-            x: reduceMotion ? 1.0 : (isPressed ? 0.94 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0))),
-            y: reduceMotion ? 1.0 : (isPressed ? 0.89 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0)))
+            x: reduceMotion ? 1.0 : (isPressed ? 1.07 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0))),
+            y: reduceMotion ? 1.0 : (isPressed ? 0.88 : (isCompleted ? 1.06 : (isHovered ? 1.06 : 1.0)))
         )
-        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.60), value: isPressed)
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.56), value: isPressed)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.65), value: isCompleted)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.42), value: primaryTint)

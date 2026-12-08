@@ -5573,10 +5573,11 @@ private struct StudioSingleOutputHeroCard: View {
     private var fileIdentityLine: some View {
         let metaParts: [String] = {
             var parts: [String] = []
-            if let dims = metadata?.dimensionsText, !dims.isEmpty {
-                parts.append(dims)
-            }
-            if category == .video {
+            switch category {
+            case .video:
+                if let dims = metadata?.dimensionsText, !dims.isEmpty {
+                    parts.append(dims)
+                }
                 if let codec = metadata?.videoCodec, !codec.isEmpty {
                     parts.append(codec.uppercased())
                 }
@@ -5586,6 +5587,38 @@ private struct StudioSingleOutputHeroCard: View {
                 if let dur = metadata?.durationText, !dur.isEmpty {
                     parts.append(dur)
                 }
+            case .image:
+                if let dims = metadata?.dimensionsText, !dims.isEmpty {
+                    parts.append(dims)
+                }
+                if imageFrameCount > 1 {
+                    parts.append(String(localized: "\(imageFrameCount) frames"))
+                }
+            case .audio:
+                if let spec = audioController.audioSpecBadge, !spec.isEmpty {
+                    parts.append(spec)
+                }
+                if audioController.duration > 0 {
+                    parts.append(StudioInlineAudioPlayerController.formatClock(audioController.duration))
+                } else if let dur = metadata?.durationText, !dur.isEmpty {
+                    parts.append(dur)
+                }
+            case .pdf:
+                if let count = pdfPageCount, count > 0 {
+                    parts.append(count == 1 ? String(localized: "1 page") : String(localized: "\(count) pages"))
+                }
+            case .archive:
+                if let countLabel = structuredPreview.subtitle, !countLabel.isEmpty {
+                    parts.append(countLabel)
+                }
+            case .textData, .subtitle:
+                if let detail = structuredPreview.badgeDetail, !detail.isEmpty {
+                    parts.append(detail)
+                }
+            default:
+                if let dims = metadata?.dimensionsText, !dims.isEmpty {
+                    parts.append(dims)
+                }
             }
             if let sizeText = compactSizeSummary {
                 parts.append(sizeText)
@@ -5593,11 +5626,20 @@ private struct StudioSingleOutputHeroCard: View {
             return parts
         }()
         let adaptiveTraitTag: String? = {
-            if category == .video {
+            switch category {
+            case .video:
                 if metadata?.videoIsHDR == true { return "HDR" }
                 if metadata?.videoHasAlpha == true { return "Alpha" }
-            } else if case .image = category, imageHasAlpha {
-                return "Alpha"
+            case .image:
+                if dynamicHEICInfo != nil { return "Dynamic" }
+                if imageFrameCount > 1 { return "Animated" }
+                if imageHasAlpha { return "Alpha" }
+            case .audio(let isRingtone):
+                if isRingtone { return "Ringtone" }
+            case .pdf:
+                if pdfHasSelectableText { return "Searchable" }
+            default:
+                break
             }
             return nil
         }()

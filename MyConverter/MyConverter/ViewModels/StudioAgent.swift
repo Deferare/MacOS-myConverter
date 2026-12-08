@@ -707,27 +707,28 @@ enum StudioAgentRunner {
         }
     }
 
-    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 19 Tier-2 domains)
-    /// so `StudioCapabilityRegistry` automatically reflects any tool addition, rename, or description edit
-    /// across recommended prompts, live autocomplete, and cache fingerprints.
-    nonisolated static func registeredToolCatalogSnapshot() -> [(domain: StudioMediaDomain?, name: String, description: String)] {
+    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 19 Tier-2 domains),
+    /// including each tool's compiled `GenerationSchema` signature, so `StudioCapabilityRegistry`
+    /// automatically reflects any tool addition, rename, description edit, or `@Guide`/parameter change
+    /// across Tier-1 agent menus, recommended prompts, live autocomplete, and cache fingerprints.
+    nonisolated static func registeredToolCatalogSnapshot() -> [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)] {
         let probeContext = StudioAgentContext(
             initialFiles: [],
             originalPrompt: "",
             onProgress: { _ in }
         )
-        var snapshot: [(domain: StudioMediaDomain?, name: String, description: String)] = []
+        var snapshot: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)] = []
         let coreTools: [any Tool] = [
             StudioTranscodeMediaTool(context: probeContext),
             StudioMediaInspectTool(context: probeContext),
             StudioWorkspaceFilesTool(context: probeContext)
         ]
         for tool in coreTools {
-            snapshot.append((nil, tool.name, tool.description))
+            snapshot.append((nil, tool.name, tool.description, String(describing: tool.parameters)))
         }
         for domain in StudioMediaDomain.allCases {
             for tool in buildDomainTools(for: domain, context: probeContext) {
-                snapshot.append((domain, tool.name, tool.description))
+                snapshot.append((domain, tool.name, tool.description, String(describing: tool.parameters)))
             }
         }
         return snapshot

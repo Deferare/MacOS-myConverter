@@ -76,6 +76,9 @@ struct StudioAltairLiquidProgressRail: View {
     @State private var shimmerPhase: CGFloat = -0.35
     @State private var milestoneWavePhase: CGFloat = -0.25
     @State private var milestoneWaveOpacity: Double = 0
+    @State private var tapRippleFraction: CGFloat = 0.5
+    @State private var tapRippleSpread: CGFloat = 0.04
+    @State private var tapRippleOpacity: Double = 0
     @State private var meniscusBreath = false
     @State private var railWidth: CGFloat = 0
 
@@ -141,6 +144,24 @@ struct StudioAltairLiquidProgressRail: View {
                                             endPoint: UnitPoint(x: min(1, frac + 0.16), y: 0.5)
                                         )
                                     )
+                                    .allowsHitTesting(false)
+                            }
+                            if !reduceMotion && tapRippleOpacity > 0.01 {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                .clear,
+                                                activeTint.opacity(0.55 * tapRippleOpacity),
+                                                Color.white.opacity((colorScheme == .dark ? 0.65 : 0.88) * tapRippleOpacity),
+                                                activeTint.opacity(0.55 * tapRippleOpacity),
+                                                .clear
+                                            ],
+                                            startPoint: UnitPoint(x: max(0, tapRippleFraction - tapRippleSpread), y: 0.5),
+                                            endPoint: UnitPoint(x: min(1, tapRippleFraction + tapRippleSpread), y: 0.5)
+                                        )
+                                    )
+                                    .blendMode(.plusLighter)
                                     .allowsHitTesting(false)
                             }
                         }
@@ -257,8 +278,8 @@ struct StudioAltairLiquidProgressRail: View {
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.40), value: secondaryTint)
 
                 }
-                .scaleEffect(x: 1.0, y: (!reduceMotion && isPressed) ? 0.88 : (isHovered ? 1.04 : 1.0), anchor: .center)
-                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.68), value: isPressed)
+                .scaleEffect(x: (!reduceMotion && isPressed) ? 1.008 : 1.0, y: (!reduceMotion && isPressed) ? 0.86 : (isHovered ? 1.05 : 1.0), anchor: .center)
+                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.62), value: isPressed)
                 .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76), value: isHovered)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
                     if abs(newWidth - railWidth) > 1 { railWidth = newWidth }
@@ -298,12 +319,13 @@ struct StudioAltairLiquidProgressRail: View {
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
+                            let frac = min(max(value.location.x / width, 0), 1)
                             if !isPressed {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.65)) {
+                                triggerTapRipple(at: frac)
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.62)) {
                                     isPressed = true
                                 }
                             }
-                            let frac = min(max(value.location.x / width, 0), 1)
                             hoverFraction = frac
                             if milestones.count >= 2 {
                                 let idx = min(max(Int((Double(frac) * Double(milestones.count)).rounded(.down)), 0), milestones.count - 1)
@@ -350,6 +372,23 @@ struct StudioAltairLiquidProgressRail: View {
                     .offset(x: targetX, y: -26)
                     .allowsHitTesting(false)
                     .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.80), value: idx)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
+                } else if let frac = hoverFraction, milestones.count < 2, !isCompleted {
+                    let targetX = railWidth > 0 ? min(max(railWidth * frac - 62, 0), max(0, railWidth - 140)) : 0
+                    HStack(spacing: 5) {
+                        Image(systemName: phase.symbolName)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(activeTint)
+                        Text("\(phase.displayTitle) · \(Int((clampedProgress * 100).rounded()))%")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 3.5)
+                    .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.22 : 0.13)), in: Capsule())
+                    .offset(x: targetX, y: -26)
+                    .allowsHitTesting(false)
                     .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
                 }
             }
@@ -440,6 +479,17 @@ struct StudioAltairLiquidProgressRail: View {
             withAnimation(.easeOut(duration: 0.28)) {
                 milestoneWaveOpacity = 0
             }
+        }
+    }
+
+    private func triggerTapRipple(at fraction: CGFloat) {
+        guard !reduceMotion else { return }
+        tapRippleFraction = min(max(fraction, 0.04), 0.96)
+        tapRippleSpread = 0.04
+        tapRippleOpacity = 0.92
+        withAnimation(.easeOut(duration: 0.52)) {
+            tapRippleSpread = 0.42
+            tapRippleOpacity = 0
         }
     }
 }
