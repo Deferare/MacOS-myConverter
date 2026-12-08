@@ -549,6 +549,8 @@ final class StudioWorkspaceModel {
             attachedURLs.append(url)
             existingPaths.insert(path)
         }
+        followUpTask?.cancel()
+        aiFollowUpPrompts.removeAll()
         errorMessage = nil
         latestResult = nil
         latestOutputFiles.removeAll()
@@ -580,6 +582,8 @@ final class StudioWorkspaceModel {
             attachedFileSignals = StudioAttachmentSignals()
             aiInitialSuggestions.removeAll()
         }
+        followUpTask?.cancel()
+        aiFollowUpPrompts.removeAll()
         latestResult = nil
         latestOutputFiles.removeAll()
         aiLiveTypingCache.removeAll()
@@ -609,6 +613,7 @@ final class StudioWorkspaceModel {
         if !preserveHistory {
             recentTurnMemory.removeAll()
             resultHistory.removeAll()
+            lastExecutedPrompt = nil
         }
         aiInitialSuggestions.removeAll()
         isRefreshingSuggestions = false
@@ -1250,6 +1255,11 @@ final class StudioWorkspaceModel {
         let hasPDF = hasPDFs
         let hasTextDoc = hasTextDocuments
 
+        liveSuggestionTask?.cancel()
+        initialSuggestionTask?.cancel()
+        followUpTask?.cancel()
+        isLoadingLiveTypingSuggestions = false
+        isRefreshingSuggestions = false
         hasExecutedInSession = true
         showsSuggestions = false
         errorMessage = nil

@@ -817,7 +817,7 @@ struct StudioWorkspaceView: View {
                             .glassEffect(
                                 .regular
                                     .tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12))
-                                    .interactive(),
+                                    .interactive(hasExpandableDetail),
                                 in: Capsule()
                             )
                             .overlay {
@@ -848,15 +848,16 @@ struct StudioWorkspaceView: View {
                     reasoningWhisper: model.liveReasoningWhisper,
                     primaryTint: phasePrimary,
                     secondaryTint: phaseSecondary,
-                    isCompleted: isCompletedBeat
-                ) {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                        isStepTraceExpanded.toggle()
-                        if isStepTraceExpanded {
-                            selectedStepIndex = nil
+                    isCompleted: isCompletedBeat,
+                    onTapRail: hasExpandableDetail ? {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                            isStepTraceExpanded.toggle()
+                            if isStepTraceExpanded {
+                                selectedStepIndex = nil
+                            }
                         }
-                    }
-                }
+                    } : nil
+                )
 
                 if !isStepTraceExpanded && nodes.count >= 2 {
                     ScrollViewReader { scrollProxy in
@@ -5575,13 +5576,30 @@ private struct StudioSingleOutputHeroCard: View {
             if let dims = metadata?.dimensionsText, !dims.isEmpty {
                 parts.append(dims)
             }
-            if category == .video, let dur = metadata?.durationText, !dur.isEmpty {
-                parts.append(dur)
+            if category == .video {
+                if let codec = metadata?.videoCodec, !codec.isEmpty {
+                    parts.append(codec.uppercased())
+                }
+                if let fps = metadata?.nominalFrameRate, fps > 0 {
+                    parts.append("\(Int(fps.rounded()))fps")
+                }
+                if let dur = metadata?.durationText, !dur.isEmpty {
+                    parts.append(dur)
+                }
             }
             if let sizeText = compactSizeSummary {
                 parts.append(sizeText)
             }
             return parts
+        }()
+        let adaptiveTraitTag: String? = {
+            if category == .video {
+                if metadata?.videoIsHDR == true { return "HDR" }
+                if metadata?.videoHasAlpha == true { return "Alpha" }
+            } else if case .image = category, imageHasAlpha {
+                return "Alpha"
+            }
+            return nil
         }()
 
         return HStack(spacing: 8) {
@@ -5595,6 +5613,14 @@ private struct StudioSingleOutputHeroCard: View {
             Spacer(minLength: 6)
 
             HStack(spacing: 6) {
+                if let adaptiveTraitTag {
+                    Text(adaptiveTraitTag)
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(activeAccentColor)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2)
+                        .glassEffect(.regular.tint(activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.12)), in: Capsule())
+                }
                 if !metaParts.isEmpty {
                     Text(metaParts.joined(separator: " · "))
                         .font(.caption2.monospacedDigit())

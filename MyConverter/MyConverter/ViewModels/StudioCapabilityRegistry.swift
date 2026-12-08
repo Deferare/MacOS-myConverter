@@ -353,8 +353,9 @@ enum StudioCapabilityRegistry {
         }.joined(separator: "\n")
     }
 
-    /// Deterministic fingerprint derived from all registered `descriptors` so suggestion
-    /// and live-autocomplete caches automatically invalidate whenever any tool or domain changes.
+    /// Deterministic fingerprint derived from all registered `descriptors` AND live compiled
+    /// `FoundationModels.Tool` metadata so suggestion and live-autocomplete caches automatically
+    /// invalidate whenever any tool, domain, or tool description changes.
     nonisolated static let capabilityFingerprint: String = {
         var hash: UInt64 = 0xcbf29ce484222325
         let prime: UInt64 = 0x100000001b3
@@ -380,6 +381,13 @@ enum StudioCapabilityRegistry {
             mix(desc.agentCatalogSummary)
             mix(desc.suggestionCapabilityLine)
         }
+        #if canImport(FoundationModels)
+        for liveTool in StudioAgentRunner.registeredToolCatalogSnapshot() {
+            mix(liveTool.domain?.rawValue ?? "core")
+            mix(liveTool.name)
+            mix(liveTool.description)
+        }
+        #endif
         return String(hash, radix: 16)
     }()
 
@@ -416,7 +424,8 @@ enum StudioCapabilityRegistry {
     }
 
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
-    /// autocomplete, follow-up, and prompt-enhancement sessions directly from `descriptors`.
+    /// autocomplete, follow-up, and prompt-enhancement sessions directly from `descriptors`
+    /// and live compiled `FoundationModels.Tool` metadata.
     nonisolated static func capabilitiesSummary(
         hasVideos: Bool,
         hasImages: Bool,
@@ -455,6 +464,19 @@ enum StudioCapabilityRegistry {
             let line = desc.suggestionCapabilityLine
             return line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line
         }
+        #if canImport(FoundationModels)
+        let declaredNames = Set(descriptors.flatMap(\.toolNames))
+        let relevantDomainSet = Set(matching.compactMap(\.domain))
+        for liveTool in StudioAgentRunner.registeredToolCatalogSnapshot() {
+            guard !declaredNames.contains(liveTool.name) else { continue }
+            guard liveTool.name != "manageWorkspaceFiles" else { continue }
+            if let domain = liveTool.domain, !relevantDomainSet.contains(domain) { continue }
+            let clipped = liveTool.description.count > maxLineChars
+                ? String(liveTool.description.prefix(maxLineChars)) + "…"
+                : liveTool.description
+            lines.append("\(liveTool.name): \(clipped)")
+        }
+        #endif
         if effectiveCount == 0 {
             lines.append("Note: No files are attached — suggest file-free creation (QR code, voice TTS, intro video, charts, slides/invoice/planner PDF, diagrams, dev labs, or docs) or media format/codec questions.")
         } else if effectiveCount < 2 {

@@ -321,6 +321,7 @@ enum StudioAgentRunner {
                 from: workingFiles,
                 hasImages: hasImages,
                 hasVideos: hasVideos,
+                hasPDFs: hasPDFs,
                 maxImageAttachments: hasExpandedOnDeviceBudget ? 2 : 1
             )
             : []
@@ -706,14 +707,41 @@ enum StudioAgentRunner {
         }
     }
 
+    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 19 Tier-2 domains)
+    /// so `StudioCapabilityRegistry` automatically reflects any tool addition, rename, or description edit
+    /// across recommended prompts, live autocomplete, and cache fingerprints.
+    nonisolated static func registeredToolCatalogSnapshot() -> [(domain: StudioMediaDomain?, name: String, description: String)] {
+        let probeContext = StudioAgentContext(
+            initialFiles: [],
+            originalPrompt: "",
+            onProgress: { _ in }
+        )
+        var snapshot: [(domain: StudioMediaDomain?, name: String, description: String)] = []
+        let coreTools: [any Tool] = [
+            StudioTranscodeMediaTool(context: probeContext),
+            StudioMediaInspectTool(context: probeContext),
+            StudioWorkspaceFilesTool(context: probeContext)
+        ]
+        for tool in coreTools {
+            snapshot.append((nil, tool.name, tool.description))
+        }
+        for domain in StudioMediaDomain.allCases {
+            for tool in buildDomainTools(for: domain, context: probeContext) {
+                snapshot.append((domain, tool.name, tool.description))
+            }
+        }
+        return snapshot
+    }
+
     /// Loads up to `maxImageAttachments` compact downscaled `CGImage` attachments from attached images
     /// (512px when constrained or multiple images are attached, 768px for a single image on 8K+ devices),
-    /// OR extracts 1 representative video keyframe via `AVAssetImageGenerator` when a video is attached
-    /// without images so visual instructions on videos are also multimodally grounded on-device.
+    /// OR extracts 1 representative video keyframe via `AVAssetImageGenerator`, OR rasterizes page 1 of
+    /// an attached PDF via CoreGraphics `CGPDFDocument` so visual instructions are multimodally grounded on-device.
     private nonisolated static func loadDownscaledVisionAttachments(
         from files: [IntentFile],
         hasImages: Bool,
         hasVideos: Bool,
+        hasPDFs: Bool = false,
         maxImageAttachments: Int = 2
     ) async -> [(image: CGImage, filename: String)] {
         if hasImages {
@@ -757,6 +785,42 @@ enum StudioAgentRunner {
             let time = CMTime(seconds: sampleSec, preferredTimescale: 600)
             if let cgImage = try? await generator.image(at: time).image {
                 return [(cgImage, "\(videoFile.filename) (frame)")]
+            }
+        }
+
+        if hasPDFs,
+           let pdfFile = files.first(where: { StudioWorkspaceModel.isPDFFile($0) }),
+           let url = pdfFile.fileURL {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let cgDoc = CGPDFDocument(url as CFURL),
+               !cgDoc.isEncrypted || cgDoc.isUnlocked,
+               let page = cgDoc.page(at: 1) {
+                let pageRect = page.getBoxRect(.mediaBox)
+                if pageRect.width > 0 && pageRect.height > 0 {
+                    let maxDim: CGFloat = 512
+                    let scale = min(maxDim / pageRect.width, maxDim / pageRect.height, 2.0)
+                    let width = max(1, Int((pageRect.width * scale).rounded()))
+                    let height = max(1, Int((pageRect.height * scale).rounded()))
+                    if let ctx = CGContext(
+                        data: nil,
+                        width: width,
+                        height: height,
+                        bitsPerComponent: 8,
+                        bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(),
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                    ) {
+                        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+                        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+                        ctx.scaleBy(x: scale, y: scale)
+                        ctx.translateBy(x: -pageRect.origin.x, y: -pageRect.origin.y)
+                        ctx.drawPDFPage(page)
+                        if let cgImage = ctx.makeImage() {
+                            return [(cgImage, "\(pdfFile.filename) (page 1)")]
+                        }
+                    }
+                }
             }
         }
 

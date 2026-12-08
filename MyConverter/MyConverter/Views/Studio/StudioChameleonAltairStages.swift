@@ -245,14 +245,16 @@ struct StudioAltairLiquidProgressRail: View {
                                     Circle()
                                         .fill(Color.white.opacity(colorScheme == .dark ? 0.92 : 0.98))
                                         .frame(width: max(4.5, railHeight * 0.58), height: max(4.5, railHeight * 0.58))
-                                        .scaleEffect((!reduceMotion && meniscusBreath) ? 1.14 : 0.94)
-                                        .shadow(color: activeTint.opacity(0.70), radius: isInteracting ? 5.0 : 3.2)
+                                        .scaleEffect((!reduceMotion && (isPressed || meniscusBreath)) ? (isPressed ? 1.26 : 1.14) : 0.94)
+                                        .shadow(color: activeTint.opacity(isPressed ? 0.90 : 0.70), radius: isPressed ? 7.0 : (isInteracting ? 5.0 : 3.2))
                                         .padding(.trailing, 1.5)
                                 }
                                 .allowsHitTesting(false)
                             }
                         }
                         .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 9 : 5, y: 1)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.40), value: primaryTint)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.40), value: secondaryTint)
 
                 }
                 .scaleEffect(x: 1.0, y: (!reduceMotion && isPressed) ? 0.88 : (isHovered ? 1.04 : 1.0), anchor: .center)

@@ -358,6 +358,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             // so a confused model can never spin indefinitely before hitting maxToolkitSwaps.
             toolkitSwapCount.wrappedValue += 1
             let wasInvalidDomain = await context.consumeRecoverableFailureFlag()
+            let hadPriorRecoverableFailure = lastToolCallFailed.wrappedValue
             if lastToolkitSwapApplied.wrappedValue {
                 awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
                 lastToolCallFailed.wrappedValue = false
@@ -366,9 +367,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 awaitingMountedToolExecution.wrappedValue = false
             } else {
                 // Duplicate activation of an already-mounted domain: keep .required active if
-                // a mounted tool is still awaiting execution so the model executes it next.
+                // a mounted tool is still awaiting execution or recovering from a failed step.
                 lastToolCallFailed.wrappedValue = false
-                if !activeDomainQueue.wrappedValue.isEmpty && toolCallCount.wrappedValue == 0 {
+                if !activeDomainQueue.wrappedValue.isEmpty && (toolCallCount.wrappedValue == 0 || hadPriorRecoverableFailure) {
                     awaitingMountedToolExecution.wrappedValue = true
                 }
             }
@@ -417,7 +418,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveFinalizeReasoningLevel)
-            .maximumResponseTokens(clarificationAsked.wrappedValue ? 96 : (toolCallCount.wrappedValue > 0 ? 256 : nil))
+            .maximumResponseTokens(clarificationAsked.wrappedValue ? 96 : (toolCallCount.wrappedValue > 0 ? 384 : nil))
             .toolCallingMode(.disallowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
