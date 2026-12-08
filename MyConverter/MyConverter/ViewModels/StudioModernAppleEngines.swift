@@ -1064,13 +1064,7 @@ nonisolated enum StudioModernAppleEngines {
         _ files: [IntentFile]
     ) async throws -> (report: String, tags: [String], topics: [String]) {
         #if canImport(FoundationModels)
-        let taggingModel = SystemLanguageModel(useCase: .contentTagging)
-        let resolvedModel: SystemLanguageModel
-        if case .available = taggingModel.availability {
-            resolvedModel = taggingModel
-        } else if case .available = SystemLanguageModel.default.availability {
-            resolvedModel = .default
-        } else {
+        guard StudioOnDeviceModelProvider.makeContentTaggingSession(instructions: "", allowGeneralFallback: true) != nil else {
             throw StudioModernAppleEngineError.contentTaggingUnavailable
         }
 
@@ -1115,7 +1109,9 @@ nonisolated enum StudioModernAppleEngines {
         Extract clean semantic category, topic tags, and search keywords for the provided content.
         Write values in language '\(appLang)'. Keep tags concise (1-3 words each).
         """
-        let session = LanguageModelSession(model: resolvedModel, instructions: instructions)
+        guard let session = StudioOnDeviceModelProvider.makeContentTaggingSession(instructions: instructions, allowGeneralFallback: true) else {
+            throw StudioModernAppleEngineError.contentTaggingUnavailable
+        }
         let response = try await session.respond(
             to: String(corpus.prefix(3_000)),
             generating: GenerableContentTaxonomy.self,
@@ -1156,12 +1152,10 @@ nonisolated enum StudioModernAppleEngines {
         #if canImport(FoundationModels)
         let trimmed = sampleText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 40 else { return [] }
-        let taggingModel = SystemLanguageModel(useCase: .contentTagging)
-        guard case .available = taggingModel.availability else { return [] }
-        let session = LanguageModelSession(
-            model: taggingModel,
-            instructions: "Classify the text into 1 to 3 broad English domain tags (e.g., contract, invoice, receipt, meeting, lecture, study, resume, code, data, article, event, finance, legal, marketing)."
-        )
+        guard let session = StudioOnDeviceModelProvider.makeContentTaggingSession(
+            instructions: "Classify the text into 1 to 3 broad English domain tags (e.g., contract, invoice, receipt, meeting, lecture, study, resume, code, data, article, event, finance, legal, marketing).",
+            allowGeneralFallback: false
+        ) else { return [] }
         guard let resp = try? await session.respond(
             to: String(trimmed.prefix(900)),
             generating: GenerableLightweightTopicTags.self,

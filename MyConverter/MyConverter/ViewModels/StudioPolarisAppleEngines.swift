@@ -709,7 +709,7 @@ nonisolated enum StudioPolarisAppleEngines {
             Table sample:
             \(String(sampleLines.prefix(900)))
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: PolarisTableForgeBrief.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: PolarisTableForgeBrief.self) {
                 if !resp.content.title.trimmingCharacters(in: .whitespaces).isEmpty {
                     title = resp.content.title
                 }
@@ -1114,7 +1114,7 @@ nonisolated enum StudioPolarisAppleEngines {
             Transcript:
             \(String(transcriptSample.prefix(1000)))
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: PolarisDiarizeBrief.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: PolarisDiarizeBrief.self) {
                 if !resp.content.title.trimmingCharacters(in: .whitespaces).isEmpty { title = resp.content.title }
                 if !resp.content.subtitle.trimmingCharacters(in: .whitespaces).isEmpty { subtitle = resp.content.subtitle }
                 if !resp.content.keyTakeaways.isEmpty { keyTakeaways = resp.content.keyTakeaways }
@@ -1377,7 +1377,7 @@ nonisolated enum StudioPolarisAppleEngines {
             Give a short studio lighting title and 1-sentence lighting tip for photo '\(firstURL.lastPathComponent)' (subject mask detected: \(maskBase64 != nil)).
             Respond in \(ko ? "Korean" : "English").
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: PolarisRelightBrief.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: PolarisRelightBrief.self) {
                 if !resp.content.title.trimmingCharacters(in: .whitespaces).isEmpty { title = resp.content.title }
                 if !resp.content.directorNote.trimmingCharacters(in: .whitespaces).isEmpty { directorNote = resp.content.directorNote }
             }
@@ -1617,7 +1617,7 @@ nonisolated enum StudioPolarisAppleEngines {
             Assess media forensics for '\(firstURL.lastPathComponent)': camera=\(cameraModel ?? "none"), software=\(softwareTrail ?? "none"), gps=\(gpsLat != nil), hdr=\(hasHDRGainMap), privacyRisk=\(privacyRisk)%.
             Respond in \(ko ? "Korean" : "English").
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: PolarisExifBrief.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: PolarisExifBrief.self) {
                 if !resp.content.authenticityVerdict.trimmingCharacters(in: .whitespaces).isEmpty { verdict = resp.content.authenticityVerdict }
                 if !resp.content.subtitle.trimmingCharacters(in: .whitespaces).isEmpty { subtitle = resp.content.subtitle }
             }
@@ -1839,7 +1839,7 @@ nonisolated enum StudioPolarisAppleEngines {
             Create a short 3D spatial audio soundstage title and 1-sentence acoustic staging tip for: \(names).
             Respond in \(ko ? "Korean" : "English").
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: PolarisSpatialBrief.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: PolarisSpatialBrief.self) {
                 if !resp.content.title.trimmingCharacters(in: .whitespaces).isEmpty { title = resp.content.title }
                 if !resp.content.acousticSummary.trimmingCharacters(in: .whitespaces).isEmpty { acousticSummary = resp.content.acousticSummary }
             }

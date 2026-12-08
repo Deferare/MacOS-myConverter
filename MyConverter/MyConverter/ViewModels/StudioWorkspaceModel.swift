@@ -298,7 +298,7 @@ final class StudioWorkspaceModel {
             isEnhancingPrompt = false
         }
         let query = activePromptQuery
-        guard !isRunning, query.count >= 2, SmartPresetAssistant.availability == .available else {
+        guard !isRunning, query.count >= 2, StudioAgentRunner.isOnDeviceModelAvailable else {
             isLoadingLiveTypingSuggestions = false
             if query.count < 2 {
                 aiLiveTypingSuggestions = []
@@ -504,7 +504,7 @@ final class StudioWorkspaceModel {
     var canRun: Bool {
         !isRunning
             && !promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (!attachedURLs.isEmpty || SmartPresetAssistant.availability == .available)
+            && (!attachedURLs.isEmpty || StudioAgentRunner.isOnDeviceModelAvailable)
     }
 
     /// Non-empty query when the user is actively typing a prompt different from the last completed run.
@@ -570,7 +570,6 @@ final class StudioWorkspaceModel {
         liveTypingQueryKey = ""
         suggestionRotationSeed &+= 1
         showsSuggestions = !hasExecutedInSession
-        SmartPresetAssistant.prewarmIfAvailable()
         StudioAgentRunner.prewarmSession()
         refreshFileSignalsAndSuggestions()
         syncSpotlightStudioFiles()
@@ -578,6 +577,10 @@ final class StudioWorkspaceModel {
 
     func ensureInitialSuggestionsIfNeeded() {
         let fingerprintStale = lastInitialSuggestionsFingerprint != StudioCapabilityRegistry.capabilityFingerprint
+        if fingerprintStale {
+            aiLiveTypingCache.removeAll()
+            liveTypingQueryKey = ""
+        }
         guard !isRunning, (aiInitialSuggestions.isEmpty || fingerprintStale), initialSuggestionTask == nil, signalProbeTask == nil else { return }
         refreshFileSignalsAndSuggestions()
     }
@@ -705,7 +708,7 @@ final class StudioWorkspaceModel {
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
             probedFilePaths = []
-            guard SmartPresetAssistant.availability == .available else {
+            guard StudioAgentRunner.isOnDeviceModelAvailable else {
                 isRefreshingSuggestions = false
                 return
             }
@@ -785,7 +788,7 @@ final class StudioWorkspaceModel {
                 self.scheduleLiveTypingSuggestions()
             }
 
-            guard SmartPresetAssistant.availability == .available else {
+            guard StudioAgentRunner.isOnDeviceModelAvailable else {
                 self.isRefreshingSuggestions = false
                 return
             }
@@ -865,7 +868,7 @@ final class StudioWorkspaceModel {
         aiLiveTypingSuggestions = []
         liveTypingQueryKey = ""
 
-        guard result.clarification == nil, SmartPresetAssistant.availability == .available else {
+        guard result.clarification == nil, StudioAgentRunner.isOnDeviceModelAvailable else {
             return
         }
         let selectedID = result.id
@@ -1125,7 +1128,7 @@ final class StudioWorkspaceModel {
         followUpTask?.cancel()
         let completedID = enriched.id
         let completedResult = enriched
-        if enriched.clarification == nil, SmartPresetAssistant.availability == .available {
+        if enriched.clarification == nil, StudioAgentRunner.isOnDeviceModelAvailable {
             let expectedFollowUpLang = Self.resolvedTypingNLLanguage(for: prompt)
             let attachedExtsSnapshot = attachedURLs.map(\.pathExtension).filter { !$0.isEmpty }
             followUpTask = Task { [weak self] in
@@ -1157,7 +1160,7 @@ final class StudioWorkspaceModel {
     /// command bar into a crisp, concrete multi-step Studio workflow tailored to attached files.
     func enhanceCurrentPrompt() {
         let draft = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !draft.isEmpty, !isRunning, !isEnhancingPrompt, SmartPresetAssistant.availability == .available else {
+        guard !draft.isEmpty, !isRunning, !isEnhancingPrompt, StudioAgentRunner.isOnDeviceModelAvailable else {
             return
         }
         enhancePromptTask?.cancel()
@@ -1294,7 +1297,7 @@ final class StudioWorkspaceModel {
     func runPrompt() {
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isRunning else { return }
-        guard !attachedURLs.isEmpty || SmartPresetAssistant.availability == .available else { return }
+        guard !attachedURLs.isEmpty || StudioAgentRunner.isOnDeviceModelAvailable else { return }
 
         let urls = attachedURLs
         let hasVid = hasVideos

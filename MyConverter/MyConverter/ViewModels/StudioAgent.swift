@@ -152,15 +152,40 @@ enum StudioOnDeviceModelProvider {
         return makeSession(model: primaryModel, instructions: instructions)
     }
 
+    /// True when the local on-device Apple Intelligence model is ready for Studio inference.
+    nonisolated static var isAvailable: Bool {
+        if case .available = primaryModel.availability {
+            return true
+        }
+        return false
+    }
+
     /// Creates a 100% on-device session routed through `permissiveLocalLanguageModel` (`any LanguageModel`)
     /// on OS 27+ for summarizing, translating, or transforming user-supplied transcripts and documents.
     nonisolated static func makePermissiveLocalSession(
-        instructions: String
+        instructions: String = ""
     ) -> LanguageModelSession {
         if #available(iOS 27.0, macOS 27.0, *) {
             return makeSession(model: permissiveLocalLanguageModel, instructions: instructions)
         }
         return makeSession(model: permissiveContentModel, instructions: instructions)
+    }
+
+    /// Creates a 100% on-device session using Apple's specialized `.contentTagging` adapter
+    /// when available (falling back to `permissiveLocalLanguageModel` when `allowGeneralFallback` is true).
+    nonisolated static func makeContentTaggingSession(
+        instructions: String,
+        allowGeneralFallback: Bool = true
+    ) -> LanguageModelSession? {
+        let taggingModel = SystemLanguageModel(useCase: .contentTagging)
+        if case .available = taggingModel.availability {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                return makeSession(model: taggingModel, instructions: instructions)
+            }
+            return makeSession(model: taggingModel, instructions: instructions)
+        }
+        guard allowGeneralFallback, isAvailable else { return nil }
+        return makePermissiveLocalSession(instructions: instructions)
     }
 
     nonisolated static func makeSession(
@@ -210,6 +235,15 @@ enum StudioAgentError: LocalizedError, Sendable {
 }
 
 enum StudioAgentRunner {
+    /// True when the 100% on-device FoundationModels backend is available for Studio.
+    nonisolated static var isOnDeviceModelAvailable: Bool {
+        #if canImport(FoundationModels)
+        StudioOnDeviceModelProvider.isAvailable
+        #else
+        false
+        #endif
+    }
+
     /// Shared KV-cache instruction prefix used by both `StudioSessionPrewarmer` and `StudioAgentRunner.run`
     /// so on-device Apple Silicon prewarming reuses cached prefix tokens on the first prompt.
     fileprivate nonisolated static let sharedAgentSystemHeader = "You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio."
@@ -1311,15 +1345,15 @@ enum StudioAgentParsing {
 // MARK: - Registry-Synchronized On-Device Prompt Suggestions & Live Autocomplete
 
 extension StudioAgentRunner {
-    @Generable(description: "3 distinct, format-aware follow-up Studio commands spanning 3 different directions.")
+    @Generable(description: "3 distinct, format-aware follow-up Studio commands spanning 3 different directions using ONLY the live tools listed in the instructions.")
     fileprivate struct GenerableCategorizedFollowUps {
-        @Guide(description: "Direction 1 — Convert format/codec (FFmpeg/VideoToolbox/ImageIO), compress smaller, extract audio/subtitles, or export to PDF/DOCX/Markdown/HTML.")
+        @Guide(description: "Direction 1 — Format/codec conversion, optimization, or extraction using ONLY the live tools listed in the instructions.")
         var optimizeOrConvert: String
 
-        @Guide(description: "Direction 2 — Apple native enhancement or analysis (CoreImage/RAW/LUT/ICC, Vision privacy/OCR/best-shot, vDSP mastering/stems, PDF edit, Speech/Translation, or stream/EXIF inspection).")
+        @Guide(description: "Direction 2 — Native enhancement, editing, or inspection/analysis using ONLY the live tools listed in the instructions.")
         var enhanceOrTransform: String
 
-        @Guide(description: "Direction 3 — Strip metadata/GPS, watermark, encrypt, compose/package as ZIP, or smart-rename for sharing.")
+        @Guide(description: "Direction 3 — Privacy cleanup, styling, packaging, or delivery preparation using ONLY the live tools listed in the instructions.")
         var shareOrPackage: String
     }
 
@@ -1564,30 +1598,30 @@ extension StudioAgentRunner {
             }
     }
 
-    @Generable(description: "4 diverse all-purpose Studio workflow suggestions spanning 4 distinct categories tailored to the attached files.")
+    @Generable(description: "4 diverse Studio workflow suggestions spanning 4 distinct categories using ONLY the live tools listed in the instructions.")
     fileprivate struct GenerableCategorizedInitialPrompts {
-        @Guide(description: "Category 1 — Format/codec conversion, compression, HDR/VideoToolbox transcode, PDF/Office/data conversion, or audio extraction.")
+        @Guide(description: "Category 1 — Format/codec conversion, compression, or export using ONLY the live tools listed in the instructions.")
         var optimizationOrConversion: String
 
-        @Guide(description: "Category 2 — Inspection, stream/EXIF/SSIM analysis, speech-to-text/SRT subtitles, OCR, translation, or document audit.")
+        @Guide(description: "Category 2 — Inspection, extraction, transcription, translation, or analysis using ONLY the live tools listed in the instructions.")
         var intelligenceOrLanguage: String
 
-        @Guide(description: "Category 3 — Native Apple framework transform (RAW/LUT/ICC, Vision privacy/pose/best-shot, audio mastering/stems/spatial, 9:16 reframe, PDF edit, 3D USDZ/STL, or interactive HTML).")
+        @Guide(description: "Category 3 — Specialized Apple native editing, visual, audio, document, or creative transform using ONLY the live tools listed in the instructions.")
         var creativeOrVisual: String
 
-        @Guide(description: "Category 4 — Practical 2-step chained workflow combining processing + conversion, translation, or ZIP packaging.")
+        @Guide(description: "Category 4 — Practical 2-step chained workflow combining two live tools listed in the instructions.")
         var chainedOrPrivacyWorkflow: String
     }
 
-    @Generable(description: "3 complementary live completions while the user is typing a Studio command.")
+    @Generable(description: "3 complementary live completions while the user is typing a Studio command using ONLY the live tools listed in the instructions.")
     fileprivate struct GenerableLiveCompletions {
-        @Guide(description: "Direct, concise, immediately executable completion of the user's partial input.")
+        @Guide(description: "Direct, concise, immediately executable completion of the user's partial input using ONLY the live tools listed in the instructions.")
         var directCompletion: String
 
-        @Guide(description: "Richer 2-step chained Studio workflow combining FFmpeg or Apple native frameworks.")
+        @Guide(description: "Richer 2-step chained Studio workflow combining live tools listed in the instructions.")
         var chainedWorkflowExpansion: String
 
-        @Guide(description: "Practical alternative or format/quality/privacy-optimized angle related to the user's partial input.")
+        @Guide(description: "Practical alternative angle related to the user's partial input using ONLY the live tools listed in the instructions.")
         var creativeAlternative: String
     }
 

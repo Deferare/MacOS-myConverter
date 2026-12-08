@@ -703,7 +703,7 @@ nonisolated enum StudioNovaAppleEngines {
         #if canImport(FoundationModels)
         if !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Extract or design a crisp chronological timeline of 4 to 6 key milestones from the user input.
                     Match the user's language. Return ONLY lines in this exact format:
@@ -895,7 +895,7 @@ nonisolated enum StudioNovaAppleEngines {
         #if canImport(FoundationModels)
         if !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Perform an informational clause-by-clause review of the contract or policy text.
                     Match the user's language. Return ONLY lines in this exact format:
@@ -1085,7 +1085,7 @@ nonisolated enum StudioNovaAppleEngines {
         #if canImport(FoundationModels)
         if !topic.isEmpty, case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Create 3 punchy, poetic, short display typography lines (2 to 5 words each) for a modern kinetic motion poster based on the prompt. Match the prompt's language. Return ONLY the 3 lines, one per line, with no numbering or punctuation clutter."
                 )
                 let reply = try await session.respond(to: String(topic.prefix(400)))

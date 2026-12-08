@@ -401,7 +401,7 @@ nonisolated enum StudioNextGenAppleEngines {
             Camera detail: \(exifSubtitle ?? "Studio Capture").
             Write strictly in \(langName).
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableSpatialPlaque.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: GenerableSpatialPlaque.self) {
                 let t = resp.content.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 let s = resp.content.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !t.isEmpty { plaqueTitle = t }
@@ -621,7 +621,7 @@ nonisolated enum StudioNextGenAppleEngines {
             Source content:
             \(String(sourceText.prefix(4600)))
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableTwoHostPodcast.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: GenerableTwoHostPodcast.self) {
                 let g = resp.content
                 if !g.episodeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     episodeTitle = g.episodeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1095,7 +1095,7 @@ nonisolated enum StudioNextGenAppleEngines {
             Stops:
             \(stopLines)
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableGeoRouteNarrative.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: GenerableGeoRouteNarrative.self) {
                 let g = resp.content
                 if !g.routeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { routeTitle = g.routeTitle }
                 if !g.routeSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { routeSummary = g.routeSummary }
@@ -1264,7 +1264,7 @@ nonisolated enum StudioNextGenAppleEngines {
             Code excerpt:
             \(String(trimmed.prefix(3800)))
             """
-            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableCodeArchitectureInsight.self) {
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession().respond(to: prompt, generating: GenerableCodeArchitectureInsight.self) {
                 let g = resp.content
                 if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { archTitle = g.title }
                 if !g.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { overview = g.overview }

@@ -2258,7 +2258,7 @@ nonisolated enum StudioNebulaAppleEngines {
         #if canImport(FoundationModels)
         if SystemLanguageModel.default.isAvailable {
             let langName = activeLocalizedLanguageName()
-            let session = LanguageModelSession(
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "Extract or synthesize a clean, practical spreadsheet table in \(langName). Return concise headers and pipe-separated data rows."
             )
             let prompt = "Topic: \(topicHint ?? "Structured Table")\n\nSource content:\n\(String(context.prefix(2800)))"
@@ -2372,7 +2372,7 @@ nonisolated enum StudioNebulaAppleEngines {
             #if canImport(FoundationModels)
             if SystemLanguageModel.default.isAvailable {
                 let langName = activeLocalizedLanguageName()
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Draft a crisp, publication-grade structured document in \(langName). Return clear sections as 'HEADING::BODY'."
                 )
                 if let resp = try? await session.respond(to: topic, generating: GenerableWordDocument.self) {
@@ -3220,7 +3220,7 @@ nonisolated enum StudioNebulaAppleEngines {
                 #if canImport(FoundationModels)
                 if SystemLanguageModel.default.isAvailable {
                     let langName = activeLocalizedLanguageName()
-                    let session = LanguageModelSession(
+                    let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                         instructions: "Summarize this email concisely, list action items, and draft a helpful reply in \(langName)."
                     )
                     let prompt = "Subject: \(email.subject)\nFrom: \(email.fromName) <\(email.fromAddress)>\n\n\(String(email.plainBody.prefix(3000)))"
@@ -3821,7 +3821,7 @@ nonisolated enum StudioNebulaAppleEngines {
         #if canImport(FoundationModels)
         if SystemLanguageModel.default.isAvailable {
             let langName = activeLocalizedLanguageName()
-            let session = LanguageModelSession(
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "Create a clean, well-structured Mermaid diagram starting with '\(headerHint)'. Use human-readable labels in \(langName), ASCII node IDs (A, B, C...), and no markdown fences."
             )
             let userPrompt = "Goal: \(topic.isEmpty ? "Visualize architecture/workflow" : topic)\n\nSource:\n\(String(sourceText.prefix(2800)))"

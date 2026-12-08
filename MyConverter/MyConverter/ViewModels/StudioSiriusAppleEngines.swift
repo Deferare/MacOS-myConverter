@@ -1402,7 +1402,7 @@ nonisolated enum StudioSiriusAppleEngines {
             Attached files (\(inputs.count)):
             \(filePreview.isEmpty ? "(No files attached — compute or generate data directly)" : filePreview)
             """
-            let session = LanguageModelSession(instructions: fmInstructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: fmInstructions)
             if let plan = try? await session.respond(
                 to: fmPrompt,
                 generating: SiriusCodeForgePlan.self,
@@ -1437,7 +1437,7 @@ nonisolated enum StudioSiriusAppleEngines {
         if !runResult.succeeded,
            case .available = SystemLanguageModel.default.availability,
            let err = runResult.errorMessage {
-            let repairSession = LanguageModelSession(instructions: "Fix the ES6 JavaScript `transform(files)` function so it runs cleanly in JavaScriptCore with no runtime errors. Do not use import/require/fetch/eval/async.")
+            let repairSession = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "Fix the ES6 JavaScript `transform(files)` function so it runs cleanly in JavaScriptCore with no runtime errors. Do not use import/require/fetch/eval/async.")
             for attempt in 1...2 {
                 let repairQuery = """
                 User goal: \(prompt)
@@ -2054,7 +2054,7 @@ nonisolated enum StudioSiriusAppleEngines {
             Top anomaly: \(anomalies.first.map { "row \($0.rowIndex) \($0.columnName)=\($0.rawValue) (z=\($0.zScore))" } ?? "none")
             Focus: \(promptTopic ?? "general statistical profiling")
             """
-            let session = LanguageModelSession(instructions: "You are a crisp quantitative data analyst. Write insightful, accurate observations based strictly on the provided TabularData profile.")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You are a crisp quantitative data analyst. Write insightful, accurate observations based strictly on the provided TabularData profile.")
             if let narrative = try? await session.respond(
                 to: fmPrompt,
                 generating: SiriusDataScopeNarrative.self,
@@ -2527,7 +2527,7 @@ nonisolated enum StudioSiriusAppleEngines {
         #if canImport(FoundationModels)
         if !people.isEmpty, case .available = SystemLanguageModel.default.availability {
             let castSummary = people.prefix(6).map { "\($0.defaultName): \($0.appearanceCount) shots, avgQ \($0.averageQuality)" }.joined(separator: "; ")
-            let session = LanguageModelSession(instructions: "You are a concise photo editor summarizing on-device face grouping results. Respond in \(korean ? "Korean" : "English").")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You are a concise photo editor summarizing on-device face grouping results. Respond in \(korean ? "Korean" : "English").")
             if let narrative = try? await session.respond(
                 to: "Engine: \(engineLabel), Frames: \(frames.count), Faces: \(rawDetections.count), Unique people: \(people.count), Group shots: \(groupShotCount). Cast: \(castSummary).",
                 generating: SiriusFaceCastNarrative.self,
@@ -2908,7 +2908,7 @@ nonisolated enum StudioSiriusAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             let clipDesc = clips.map { "#\($0.rank) \(formatTimecode($0.startSeconds))-\(formatTimecode($0.endSeconds)) (score \($0.score))" }.joined(separator: ", ")
-            let session = LanguageModelSession(instructions: "You are an energetic short-form video director naming neural highlight clips. Respond in \(korean ? "Korean" : "English").")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You are an energetic short-form video director naming neural highlight clips. Respond in \(korean ? "Korean" : "English").")
             if let narrative = try? await session.respond(
                 to: "Video: \(videoURL.lastPathComponent), duration \(formatTimecode(duration)), \(width)x\(height) @ \(Int(fps.rounded()))fps, hero keyframe \(formatTimecode(finalHeroSec)), focus: \(promptTopic ?? "best reel"). Clips: \(clipDesc). Provide exactly \(clips.count) clipLabels and \(clips.count) clipHooks.",
                 generating: SiriusHighlightsNarrative.self,
@@ -3425,7 +3425,7 @@ nonisolated enum StudioSiriusAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             let tSummary = tracks.prefix(5).map { "\($0.filename)(rms:\($0.rmsDBFS)dB, crest:\($0.crestFactorDB)dB, warmth:\($0.warmthPercent)%)" }.joined(separator: "; ")
-            let session = LanguageModelSession(instructions: "You are an audio mastering & forensic analyst. Respond concisely in \(korean ? "Korean" : "English").")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You are an audio mastering & forensic analyst. Respond concisely in \(korean ? "Korean" : "English").")
             if let narrative = try? await session.respond(
                 to: "Tracks(\(tracks.count)): \(tSummary). Shazam matches: \(shazamMatchCount). Total flags: \(matches.count). Status: \(riskLabel).",
                 generating: SiriusAudioIDNarrative.self,

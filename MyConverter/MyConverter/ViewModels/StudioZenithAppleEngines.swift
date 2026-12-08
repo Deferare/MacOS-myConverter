@@ -842,7 +842,7 @@ nonisolated enum StudioZenithAppleEngines {
             let context = ([promptTopic ?? ""] + labels).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             if !context.isEmpty {
                 do {
-                    let session = LanguageModelSession(
+                    let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                         instructions: """
                         Design a clean 2D CAD floor plan or mechanical layout with 4 to 6 rectangular zones in millimeters (total bounds roughly 0..10000 x 0..7000).
                         Output ONLY lines in format: ZONE|Name|x|y|width|height
@@ -1061,7 +1061,7 @@ nonisolated enum StudioZenithAppleEngines {
                 context = String(raw.prefix(1600))
             }
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Generate a clean, valid GraphQL SDL schema with 3 to 5 types (including Query, Mutation, and at least one enum). Return raw GraphQL SDL only without markdown fences."
                 )
                 let reply = try await session.respond(to: context)

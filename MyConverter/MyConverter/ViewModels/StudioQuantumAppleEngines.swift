@@ -2102,7 +2102,7 @@ nonisolated enum StudioQuantumAppleEngines {
             let prompt = """
             Create an inspiring typography specimen editorial note strictly in \(langName) for the typeface "\(spec.displayName)" (Family: \(spec.familyName), Style: \(spec.styleName), Glyphs: \(spec.glyphCount), Monospace: \(spec.isMonospace), Scripts: \(spec.supportedScripts.joined(separator: ", "))).
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are an Apple typography director writing concise specimen notes strictly in \(langName)."
             ).respond(to: prompt, generating: GenerableFontSpecimenEditorial.self, options: GenerationOptions(samplingMode: .greedy)) {
                 let c = resp.content
@@ -2301,7 +2301,7 @@ nonisolated enum StudioQuantumAppleEngines {
 
             \(corpusPromptBlock)
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are an objective research analyst synthesizing multiple documents with explicit source citations strictly in \(langName)."
             ).respond(to: prompt, generating: GenerableResearchMatrix.self, options: GenerationOptions(samplingMode: .greedy)) {
                 let c = resp.content

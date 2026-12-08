@@ -450,7 +450,7 @@ nonisolated enum StudioSolsticeAppleEngines {
             let batch = Array(cues[startIdx..<endIdx])
             let numbered = batch.enumerated().map { "\($0.offset + 1)| \($0.element.lines.joined(separator: " "))" }.joined(separator: "\n")
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are a concise subtitle translator. Translate each numbered line into \(targetLanguage). Return ONLY the exact same numbered format 'N| <translation>' with one line per item, no extra commentary."
                 )
                 let response = try await session.respond(to: numbered)
@@ -593,7 +593,7 @@ nonisolated enum StudioSolsticeAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability, !context.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Design a clean architecture or flow diagram with 4 to 8 nodes and directional edges.
                     Output STRICTLY lines in this format:
@@ -997,7 +997,7 @@ nonisolated enum StudioSolsticeAppleEngines {
                 context = String(raw.prefix(1600))
             }
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Generate a concise, valid OpenAPI 3.1.0 YAML specification with openapi, info, servers, and 3 to 6 realistic paths with HTTP methods, summaries, and 200 responses. Return raw YAML only with no markdown code fences."
                 )
                 let reply = try await session.respond(to: context)
@@ -1571,7 +1571,7 @@ nonisolated enum StudioSolsticeAppleEngines {
         if case .available = SystemLanguageModel.default.availability,
            let topic, !topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Return exactly 6 harmonious hex colors (#RRGGBB) separated by commas for a UI design system: primary, secondary, accent, surface, canvas, ink. Output ONLY the 6 hex codes."
                 )
                 let reply = try await session.respond(to: topic)

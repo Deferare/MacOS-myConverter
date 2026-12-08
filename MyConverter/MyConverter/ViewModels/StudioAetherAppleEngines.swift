@@ -632,7 +632,7 @@ nonisolated enum StudioAetherAppleEngines {
         #if canImport(FoundationModels)
         if !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Parse the receipt/expense text into a clean line-item list.
                     Return ONLY lines in this exact format:
@@ -1127,7 +1127,7 @@ nonisolated enum StudioAetherAppleEngines {
                 context = String(raw.prefix(1400))
             }
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Generate a clean relational SQL DDL schema (.sql) with 3 to 4 CREATE TABLE statements including PRIMARY KEY and REFERENCES foreign keys. Return raw SQL only without markdown fences."
                 )
                 let reply = try await session.respond(to: context)

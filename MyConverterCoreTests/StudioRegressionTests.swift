@@ -341,7 +341,29 @@ struct StudioRegressionTests {
 
         let modernEnginesText = try Self.readText(Self.viewModelsDir.appending(path: "StudioModernAppleEngines.swift"))
         #expect(modernEnginesText.contains("StudioOnDeviceModelProvider.makePermissiveLocalSession("))
+        #expect(modernEnginesText.contains("StudioOnDeviceModelProvider.makeContentTaggingSession("))
         #expect(!modernEnginesText.contains("LanguageModelSession().respond("))
+
+        // Verify ALL Studio*AppleEngines.swift files route 100% through StudioOnDeviceModelProvider (zero direct LanguageModelSession init)
+        let fm = FileManager.default
+        let engineFiles = try fm.contentsOfDirectory(at: Self.viewModelsDir, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("Studio") && $0.lastPathComponent.hasSuffix("AppleEngines.swift") }
+        #expect(engineFiles.count >= 18)
+        for engineURL in engineFiles {
+            let engineText = try Self.readText(engineURL)
+            #expect(
+                !engineText.contains("LanguageModelSession("),
+                "Found direct LanguageModelSession( call in \(engineURL.lastPathComponent); route through StudioOnDeviceModelProvider"
+            )
+        }
+
+        // Verify StudioWorkspaceModel uses StudioAgentRunner.isOnDeviceModelAvailable and clears stale typing cache on fingerprint drift
+        #expect(workspaceText.contains("StudioAgentRunner.isOnDeviceModelAvailable"))
+        #expect(!workspaceText.contains("SmartPresetAssistant.availability"))
+        #expect(agentText.contains("nonisolated static var isOnDeviceModelAvailable: Bool"))
+        #expect(agentText.contains("makeContentTaggingSession("))
+        #expect(agentText.contains("using ONLY the live tools listed in the instructions"))
+        #expect(registryText.contains("ops.count >= 40"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [

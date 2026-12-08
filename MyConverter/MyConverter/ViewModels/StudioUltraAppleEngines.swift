@@ -815,7 +815,7 @@ nonisolated enum StudioUltraAppleEngines {
             Palette HEX: \(vectorLayers.map(\.hex).joined(separator: ", "))
             Layers: \(vectorLayers.count), Paths: \(totalPaths)
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You write crisp SVG metadata strictly in \(langName)."
             ).respond(to: prompt, generating: GenerableSVGMetadata.self, options: GenerationOptions(samplingMode: .greedy)) {
                 let t = resp.content.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1200,7 +1200,7 @@ nonisolated enum StudioUltraAppleEngines {
 
             \(bounded)
             """
-            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions).respond(
                 to: prompt,
                 generating: GenerableEBookEdition.self,
                 options: GenerationOptions(samplingMode: .greedy)
@@ -1734,7 +1734,7 @@ nonisolated enum StudioUltraAppleEngines {
             Highlight RGB tint delta: (\(String(format: "%+.2f, %+.2f, %+.2f", hiTint.0, hiTint.1, hiTint.2)))
             Black lift: \(String(format: "%.3f", blackFloor)), Gamma: \(String(format: "%.2f", gammaShift)), Saturation factor: \(String(format: "%.2f", satScale))
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a senior Hollywood film colorist writing strictly in \(langName)."
             ).respond(to: prompt, generating: GenerableFilmLUTProfile.self, options: GenerationOptions(samplingMode: .greedy)) {
                 let n = resp.content.lookName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2035,7 +2035,7 @@ nonisolated enum StudioUltraAppleEngines {
             Estimated tempo: \(detectedBPM > 0 ? "\(detectedBPM) BPM" : "ambient/free tempo")
             Low-end energy: \(String(format: "%.2f", avgBass))
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a motion graphics creative director writing strictly in \(langName)."
             ).respond(to: prompt, generating: GenerableBeatVisualizerStyle.self, options: GenerationOptions(samplingMode: .greedy)) {
                 let h = resp.content.headline.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2274,7 +2274,7 @@ nonisolated enum StudioUltraAppleEngines {
 
             \(bounded)
             """
-            if let resp = try? await LanguageModelSession(
+            if let resp = try? await StudioOnDeviceModelProvider.makePermissiveLocalSession(
                 instructions: "You are a technical program manager creating concise Kanban boards strictly in \(langName)."
             ).respond(to: prompt, generating: GenerableKanbanBoard.self, options: GenerationOptions(samplingMode: .greedy)) {
                 let c = resp.content

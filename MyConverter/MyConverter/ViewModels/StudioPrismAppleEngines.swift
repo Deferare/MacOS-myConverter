@@ -2516,7 +2516,7 @@ nonisolated enum StudioPrismAppleEngines {
                 return "- \(t.name) (\(t.rowCount) rows): [\(cols)]" + (fks.isEmpty ? "" : " FK(\(fks))")
             }.joined(separator: "\n")
             let lang = activeLocalizedLanguageName()
-            let session = LanguageModelSession(instructions: "You are a concise database architect. Write in \(lang).")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You are a concise database architect. Write in \(lang).")
             if let gen = try? await session.respond(
                 to: "Summarize this SQLite schema:\n\(schemaDesc)",
                 generating: GenerableSQLiteInsights.self
@@ -2682,7 +2682,7 @@ nonisolated enum StudioPrismAppleEngines {
         if case .available = SystemLanguageModel.default.availability {
             let hexList = extracted.map(\.hex).joined(separator: ", ")
             let lang = activeLocalizedLanguageName()
-            let session = LanguageModelSession(instructions: "You are a brand color director. Name colors evocatively in \(lang).")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You are a brand color director. Name colors evocatively in \(lang).")
             if let named = try? await session.respond(
                 to: "Create a short palette title and exactly \(extracted.count) concise color names for these hex colors: \(hexList)",
                 generating: GenerableColorSwatchNames.self

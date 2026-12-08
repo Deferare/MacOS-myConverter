@@ -1040,7 +1040,7 @@ nonisolated enum StudioVegaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are an Apple photography editor. Respond in \(isKorean ? "Korean" : "English") with a crisp, friendly tone."
                 )
                 let telemetry = candidates.prefix(6).map {
@@ -1379,7 +1379,7 @@ nonisolated enum StudioVegaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability, !signatures.isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are a sound designer summarizing Apple SoundAnalysis telemetry. Respond concisely in \(isKorean ? "Korean" : "English")."
                 )
                 let sigText = signatures.prefix(6).map {
@@ -1970,7 +1970,7 @@ nonisolated enum StudioVegaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability, !findings.isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are a privacy security advisor. Be crisp, reassuring, and factual. Respond in \(isKorean ? "Korean" : "English"). Never invent findings."
                 )
                 let digest = findings.prefix(6).map { "[\($0.severity)] \($0.label) (\($0.category))" }.joined(separator: ", ")
@@ -2335,7 +2335,7 @@ nonisolated enum StudioVegaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are a sharp short-form & YouTube video director. Respond in \(isKorean ? "Korean" : "English")."
                 )
                 let prompt = """
@@ -2819,7 +2819,7 @@ nonisolated enum StudioVegaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are a knowledge architect synthesizing a multi-document semantic map. Respond concisely in \(isKorean ? "Korean" : "English")."
                 )
                 let nodeBriefs = nodes.prefix(7).map {

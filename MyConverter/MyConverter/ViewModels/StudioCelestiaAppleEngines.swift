@@ -2168,7 +2168,7 @@ nonisolated enum StudioCelestiaAppleEngines {
             Create a crisp, executive 16:9 presentation with \(max(3, targetSlides - 1)) content slides.
             Keep every bullet under 14 words. When helpful, include one numeric bullet formatted as "VALUE · Label".
             """
-            let session = LanguageModelSession(instructions: instruction)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instruction)
             if let response = try? await session.respond(
                 to: "Topic / Goal: \(topic ?? baseTitle)\n\nSource Material:\n\(promptContext)",
                 generating: CelestiaPPTXPlan.self
@@ -2832,7 +2832,7 @@ nonisolated enum StudioCelestiaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             let langName = activeLocalizedLanguageName()
-            let session = LanguageModelSession(instructions: """
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: """
             You are a session guitarist and songwriter. Output ONLY valid ChordPro format with {title:}, {artist:}, {key:}, {tempo:}, {start_of_verse: Verse 1}, {end_of_verse}, {start_of_chorus: Chorus}, {end_of_chorus}, and inline chords like [G]Walking [D]down the [Em]morning [C]road. No markdown code fences. Write lyrics in \(langName).
             """)
             let prompt = lyricsText.isEmpty
@@ -3150,7 +3150,7 @@ nonisolated enum StudioCelestiaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability, (!sourceText.isEmpty || topic != nil) {
             let langName = activeLocalizedLanguageName()
-            let session = LanguageModelSession(instructions: "You create crisp, structured hierarchical mind maps in \(langName). Each branch title under 6 words, each child node under 10 words.")
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "You create crisp, structured hierarchical mind maps in \(langName). Each branch title under 6 words, each child node under 10 words.")
             let prompt = sourceText.isEmpty
                 ? "Create a comprehensive mind map for: \(topic ?? rootTitle)"
                 : "Synthesize a structured mind map for '\(topic ?? rootTitle)' from:\n\(String(sourceText.prefix(2600)))"
@@ -3270,7 +3270,7 @@ nonisolated enum StudioCelestiaAppleEngines {
             var entry: StudioParsedBibliography.Entry? = nil
             #if canImport(FoundationModels)
             if case .available = SystemLanguageModel.default.availability, !paperText.isEmpty {
-                let session = LanguageModelSession(instructions: "Extract accurate academic bibliographic metadata from the provided paper excerpt. Return empty string for fields not present.")
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: "Extract accurate academic bibliographic metadata from the provided paper excerpt. Return empty string for fields not present.")
                 if let resp = try? await session.respond(to: String(paperText.prefix(2200)), generating: CelestiaCitationPlan.self) {
                     let c = resp.content
                     let safeKey = c.citeKey.filter(\.isLetter) + (c.year.filter(\.isNumber).isEmpty ? yearMatch : c.year.filter(\.isNumber))
@@ -3713,7 +3713,7 @@ nonisolated enum StudioCelestiaAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability, (!sourceText.isEmpty || topic != nil) {
             let langName = activeLocalizedLanguageName()
-            let session = LanguageModelSession(instructions: """
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: """
             Output ONLY clean, compile-ready LaTeX (.tex) starting with \\documentclass{article} and including \\usepackage{amsmath,amssymb}, \\title{}, \\author{}, \\begin{document}, \\maketitle, \\begin{abstract}, 2-3 \\section{}, and authentic \\begin{equation} formulas. No markdown code fences. Write prose in \(langName).
             """)
             let prompt = sourceText.isEmpty

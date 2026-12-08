@@ -1966,7 +1966,7 @@ nonisolated enum StudioAuroraAppleEngines {
             """
             let styleGuidance = styleStr.isEmpty ? "Infer the most accurate pass style." : "Use style '\(styleStr)'."
             let userPrompt = "\(styleGuidance)\n\nSOURCE CONTENT:\n\(sourceSlice)"
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let resp = try? await session.respond(to: userPrompt, generating: GenerableWalletPassSpec.self) {
                 let spec = resp.content
                 if styleStr.isEmpty { styleStr = spec.style }
@@ -2556,7 +2556,7 @@ nonisolated enum StudioAuroraAppleEngines {
                 let promptBody = combined.isEmpty
                     ? "Create a high-yield Anki deck about: \(topicOnly)"
                     : "Distill the following study material into high-yield Anki flashcards:\n\n\(String(combined.prefix(4800)))"
-                let session = LanguageModelSession(instructions: instructions)
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
                 if let resp = try? await session.respond(to: promptBody, generating: GenerableAnkiDeck.self) {
                     if !resp.content.deckTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (deckTitle?.isEmpty ?? true) {
                         resolvedTitle = resp.content.deckTitle.trimmingCharacters(in: .whitespacesAndNewlines)

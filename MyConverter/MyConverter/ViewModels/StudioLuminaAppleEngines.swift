@@ -428,7 +428,7 @@ nonisolated enum StudioLuminaAppleEngines {
         if case .available = SystemLanguageModel.default.availability,
            let topic = promptTopic?.trimmingCharacters(in: .whitespacesAndNewlines), !topic.isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Generate exactly 9 harmonious 6-digit HEX colors (for a 3x3 Apple Liquid Glass MeshGradient) matching the user's mood. Return ONLY 9 comma-separated #RRGGBB values and nothing else."
                 )
                 let reply = try await session.respond(to: String(topic.prefix(240)))
@@ -630,7 +630,7 @@ nonisolated enum StudioLuminaAppleEngines {
                 context = String(raw.prefix(1400))
             }
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Generate a clean VS Code REST Client (.http) file with @baseUrl variable and 3 to 4 realistic HTTP requests separated by `### Title`. Include GET, POST, PATCH/DELETE with JSON body where appropriate. Return raw .http text only without markdown fences.
                     """
@@ -848,7 +848,7 @@ nonisolated enum StudioLuminaAppleEngines {
         if case .available = SystemLanguageModel.default.availability,
            let topic = promptTopic?.trimmingCharacters(in: .whitespacesAndNewlines), !topic.isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Build a valid ICU/NSRegularExpression pattern for the user's request.
                     Respond with ONLY 4 lines:
@@ -1068,7 +1068,7 @@ nonisolated enum StudioLuminaAppleEngines {
         if case .available = SystemLanguageModel.default.availability,
            let topic = promptTopic?.trimmingCharacters(in: .whitespacesAndNewlines), !topic.isEmpty {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Convert the user's schedule request into a standard 5-field UNIX cron expression (min hour day month weekday).
                     Return ONLY 3 lines:
@@ -1285,7 +1285,7 @@ nonisolated enum StudioLuminaAppleEngines {
                 context = String(raw.prefix(1400))
             }
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "Generate a clean, valid proto3 Protocol Buffers schema (.proto) with 1 enum, 2-3 messages, and 1 gRPC service with at least one streaming RPC. Return raw .proto text only without markdown fences."
                 )
                 let reply = try await session.respond(to: context)

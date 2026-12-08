@@ -545,7 +545,7 @@ nonisolated enum StudioOrionAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     You are an acclaimed Apple photography coach. Based on the Vision telemetry, write ONE crisp headline critique and 3 concrete editing/composition tips.
                     Match the requested language (\(isKorean ? "Korean" : "English")).
@@ -724,7 +724,7 @@ nonisolated enum StudioOrionAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: "You are an Apple mastering engineer. Give ONE concise, practical mastering tip (max 24 words) based on the measured loudness and dynamics. Respond in \(isKorean ? "Korean" : "English")."
                 )
                 let reply = try await session.respond(to: "LUFS: \(String(format: "%.1f", lufs)), Peak: \(String(format: "%.1f", peakDB)) dB, Dynamic Range: \(String(format: "%.1f", dynamicRange)) dB, Topic: \(topic)")
@@ -999,7 +999,7 @@ nonisolated enum StudioOrionAppleEngines {
         #if canImport(FoundationModels)
         if case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Rewrite the user's text into 3 distinct tones in the same language (\(isKorean ? "Korean" : "English")).
                     Keep each rewrite crisp (1 to 3 sentences). Return ONLY lines in this exact format:
@@ -1166,7 +1166,7 @@ nonisolated enum StudioOrionAppleEngines {
         #if canImport(FoundationModels)
         if !rawInput.isEmpty, case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Build a crisp weighted decision matrix with 4 criteria and 3 options based on the user's input.
                     Match the user's language (\(isKorean ? "Korean" : "English")).
@@ -1359,7 +1359,7 @@ nonisolated enum StudioOrionAppleEngines {
         #if canImport(FoundationModels)
         if !rawText.isEmpty, case .available = SystemLanguageModel.default.availability {
             do {
-                let session = LanguageModelSession(
+                let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(
                     instructions: """
                     Extract structured meeting outcomes from the text. Match the user's language (\(isKorean ? "Korean" : "English")).
                     Return ONLY lines in this exact format:

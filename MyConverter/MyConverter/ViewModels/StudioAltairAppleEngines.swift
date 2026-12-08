@@ -425,7 +425,7 @@ enum StudioAltairAppleEngines {
             Source content (\(sourceFilename)):
             \(String(extractedText.prefix(2_200)))
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let draft = try? await session.respond(
                 to: query,
                 generating: StudioMathLabGuidedDraft.self,
@@ -768,7 +768,7 @@ enum StudioAltairAppleEngines {
             Segments:
             \(segmentOutline)
             """
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let draft = try? await session.respond(
                 to: query,
                 generating: StudioChaptersGuidedDraft.self,
@@ -950,7 +950,7 @@ enum StudioAltairAppleEngines {
             a one-sentence mood summary, and \(clusters.count) evocative 1-2 word color names in the user's language.
             """
             let query = "User request: \(userPrompt)\nSource: \(sourceFilename)\nColors: \(hexes.joined(separator: ", "))"
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let draft = try? await session.respond(
                 to: query,
                 generating: StudioHarmonyGuidedDraft.self,
@@ -1169,7 +1169,7 @@ enum StudioAltairAppleEngines {
             Provide a concise 1-sentence verdict and 2-3 one-tap natural-language Studio prompts to optimize, convert, or analyze this file in the user's language.
             """
             let query = "User request: \(userPrompt)\nFile: \(sourceFilename) (\(mediaKind), \(mime))\nMetrics: \(metricSummary)"
-            let session = LanguageModelSession(instructions: instructions)
+            let session = StudioOnDeviceModelProvider.makePermissiveLocalSession(instructions: instructions)
             if let draft = try? await session.respond(
                 to: query,
                 generating: StudioXRayGuidedDraft.self,
