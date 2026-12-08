@@ -162,9 +162,16 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         var tools = coreTools.map { tool in
             tool.name == "activateMediaToolkit" ? liveActivate : tool
         }
+        if toolkitSwapCount.wrappedValue >= maxToolkitSwaps {
+            tools.removeAll { $0.name == "activateMediaToolkit" }
+        }
+        if workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches {
+            tools.removeAll { $0.name == "manageWorkspaceFiles" }
+        }
         // Respect trimToolsToFitContextBudget on turn 0; dynamically mount/unmount
         // core tools once a prior step mutates the workspace (e.g., 0 files -> generated file,
-        // ZIP/PDF -> multiple images, or switching to non-media text/PDF) while staying strictly within maxTier2Tools.
+        // ZIP/PDF -> multiple images, or switching to non-media text/PDF) while staying strictly
+        // within both maxTier2Tools and maxTier2ToolSchemaTokens.
         guard liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil else {
             return tools
         }
@@ -172,35 +179,31 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             tools.removeAll { $0.name == "transcodeMedia" }
         }
         var seen = Set(tools.map(\.name))
-        if liveSupportsTranscode, !seen.contains("transcodeMedia") {
-            if tools.count >= maxTier2Tools,
-               let clarificationIdx = tools.firstIndex(where: { $0.name == "askUserClarification" }) {
-                tools.remove(at: clarificationIdx)
-                seen.remove("askUserClarification")
-            }
-            if tools.count < maxTier2Tools, seen.insert("transcodeMedia").inserted {
-                tools.append(StudioTranscodeMediaTool(context: context))
-            }
+        var usedSchemaTokens = tools.reduce(0) { sum, tool in
+            sum + StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
         }
-        if effectiveFileCount > 0, !seen.contains("inspectOrCompareMedia") {
-            if tools.count >= maxTier2Tools,
+        func mountWithinTier1Budget(_ tool: any Tool) {
+            guard !seen.contains(tool.name) else { return }
+            let cost = StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
+            if (tools.count >= maxTier2Tools || usedSchemaTokens + cost > maxTier2ToolSchemaTokens),
                let clarificationIdx = tools.firstIndex(where: { $0.name == "askUserClarification" }) {
                 tools.remove(at: clarificationIdx)
                 seen.remove("askUserClarification")
+                usedSchemaTokens -= StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: "askUserClarification")
             }
-            if tools.count < maxTier2Tools, seen.insert("inspectOrCompareMedia").inserted {
-                tools.append(StudioMediaInspectTool(context: context))
-            }
+            guard tools.count < maxTier2Tools, usedSchemaTokens + cost <= maxTier2ToolSchemaTokens else { return }
+            seen.insert(tool.name)
+            tools.append(tool)
+            usedSchemaTokens += cost
         }
-        if effectiveFileCount >= 2, !seen.contains("manageWorkspaceFiles") {
-            if tools.count >= maxTier2Tools,
-               let clarificationIdx = tools.firstIndex(where: { $0.name == "askUserClarification" }) {
-                tools.remove(at: clarificationIdx)
-                seen.remove("askUserClarification")
-            }
-            if tools.count < maxTier2Tools, seen.insert("manageWorkspaceFiles").inserted {
-                tools.append(StudioWorkspaceFilesTool(context: context))
-            }
+        if liveSupportsTranscode {
+            mountWithinTier1Budget(StudioTranscodeMediaTool(context: context))
+        }
+        if effectiveFileCount > 0 {
+            mountWithinTier1Budget(StudioMediaInspectTool(context: context))
+        }
+        if effectiveFileCount >= 2 && workspaceSwitchCount.wrappedValue < maxWorkspaceSwitches {
+            mountWithinTier1Budget(StudioWorkspaceFilesTool(context: context))
         }
         return tools
     }
@@ -250,7 +253,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         var combined: [any Tool] = []
         var seen = Set<String>()
         var usedSchemaTokens = 0
-        let needsWorkspaceSelector = effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" })
+        let canSwitchWorkspace = workspaceSwitchCount.wrappedValue < maxWorkspaceSwitches
+        let needsWorkspaceSelector = canSwitchWorkspace && (effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" }))
         func addRequired(_ tool: any Tool) {
             if seen.insert(tool.name).inserted {
                 combined.append(tool)
@@ -273,8 +277,10 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 addRequired(tool)
             }
         }
-        // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
-        addRequired(makeLiveActivateToolkitTool())
+        // 2. Preserve live activateMediaToolkit while swap budget remains so multi-stage pipelines can swap domains
+        if toolkitSwapCount.wrappedValue < maxToolkitSwaps {
+            addRequired(makeLiveActivateToolkitTool())
+        }
 
         // 3. On 4K multi-file workflows with a 2-tool domain, prioritize manageWorkspaceFiles so
         // the model never loses file-selection capability; otherwise mount transcodeMedia first
@@ -454,10 +460,14 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     }
 
     var body: some LanguageModelSession.DynamicProfile {
+        let swapBudgetExhausted = toolkitSwapCount.wrappedValue > maxToolkitSwaps
+            || (toolkitSwapCount.wrappedValue >= maxToolkitSwaps && !awaitingMountedToolExecution.wrappedValue)
+        let workspaceBudgetExhausted = workspaceSwitchCount.wrappedValue > maxWorkspaceSwitches
+            || (workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches && !awaitingMountedToolExecution.wrappedValue)
         if clarificationAsked.wrappedValue
             || toolCallCount.wrappedValue >= maxToolCalls
-            || toolkitSwapCount.wrappedValue >= maxToolkitSwaps
-            || workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches {
+            || swapBudgetExhausted
+            || workspaceBudgetExhausted {
             Profile {
                 Instructions(finalizeInstructionsText)
             }

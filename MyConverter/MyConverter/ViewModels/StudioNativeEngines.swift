@@ -13075,6 +13075,10 @@ nonisolated extension StudioAdvancedEngines {
                         }
                     } else if vc == "h264_videotoolbox" || vc == "hevc_videotoolbox" {
                         args += ["-q:v", wantsPreserveHDR10 ? "72" : "68"]
+                    } else if vc == "libvpx-vp9" {
+                        args += ["-crf", "30", "-b:v", "0"]
+                    } else if vc == "libsvtav1" {
+                        args += ["-crf", "32"]
                     }
                 }
                 let supportsVideoBitrate = !["copy", "gif", "apng", "png", "prores_videotoolbox"].contains(resolvedVC ?? "")

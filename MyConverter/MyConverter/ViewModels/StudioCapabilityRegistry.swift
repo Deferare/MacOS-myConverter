@@ -449,7 +449,11 @@ enum StudioCapabilityRegistry {
             mix(desc.agentCatalogSummary)
             mix(desc.suggestionCapabilityLine)
         }
+        for domain in StudioMediaDomain.allCases {
+            mix(domain.rawValue)
+        }
         #if canImport(FoundationModels)
+        mix(String(liveToolCatalogSnapshot.count))
         for liveTool in liveToolCatalogSnapshot {
             mix(liveTool.domain?.rawValue ?? "core")
             mix(liveTool.name)
@@ -536,13 +540,26 @@ enum StudioCapabilityRegistry {
     /// synchronously enforce Tier-2 token budgets on 4K/8K devices without exceeding context size.
     private nonisolated static let estimatedSchemaTokensByToolName: [String: Int] = {
         var map: [String: Int] = [
-            "activateMediaToolkit": 180,
+            "activateMediaToolkit": 260,
             "askUserClarification": 140
         ]
         #if canImport(FoundationModels)
         for tool in liveToolCatalogSnapshot {
             let rawChars = tool.name.count + tool.description.count + tool.parameterSchemaSignature.count
             map[tool.name] = max(120, Int((Double(rawChars) / 3.6).rounded()))
+        }
+        if #available(iOS 27.0, macOS 27.0, *) {
+            let probeContext = StudioAgentContext(initialFiles: [], originalPrompt: "", onProgress: { _ in })
+            let encoder = JSONEncoder()
+            let metaTools: [any Tool] = [
+                StudioActivateToolkitTool(context: probeContext, allowedDomainNames: StudioMediaDomain.allCases.map(\.rawValue)),
+                StudioClarificationTool(context: probeContext)
+            ]
+            for meta in metaTools {
+                let schemaLen = (try? encoder.encode(meta.parameters).count) ?? String(describing: meta.parameters).count
+                let rawChars = meta.name.count + meta.description.count + schemaLen
+                map[meta.name] = max(120, Int((Double(rawChars) / 3.6).rounded()))
+            }
         }
         #endif
         return map
@@ -642,7 +659,7 @@ enum StudioCapabilityRegistry {
         }
         #endif
         if effectiveCount == 0 {
-            lines.append("Note: No files are attached — suggest file-free creation (QR code, voice TTS, intro video, charts, slides/invoice/planner PDF, diagrams, dev labs, or docs) or media format/codec questions.")
+            lines.append("Note: No files are attached — suggest only file-free creation workflows from the live tools listed above, or general media format/codec questions.")
         } else if effectiveCount < 2 {
             lines.append("Note: Only 1 file is attached — avoid suggesting multi-file merge, collage, side-by-side comparison, or 2-video SSIM comparison.")
         }

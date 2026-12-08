@@ -569,15 +569,15 @@ enum StudioAgentRunner {
             if !workingFiles.isEmpty {
                 recoveryCoreTools.append(StudioMediaInspectTool(context: context))
             }
+            if isNonRetryableModelError(primaryError) {
+                throw friendlyGenerationError(from: primaryError)
+            }
             if workingFiles.count >= 2 || !previousOutputFiles.isEmpty {
                 recoveryCoreTools.append(StudioWorkspaceFilesTool(context: context))
             }
-            let recoveryModel: any LanguageModel = {
-                if case .guardrailViolation = primaryError as? LanguageModelSession.GenerationError {
-                    return StudioOnDeviceModelProvider.permissiveContentModel
-                }
-                return StudioOnDeviceModelProvider.localLanguageModel
-            }()
+            let recoveryModel: any LanguageModel = isGuardrailOrRefusalError(primaryError)
+                ? StudioOnDeviceModelProvider.permissiveContentModel
+                : StudioOnDeviceModelProvider.localLanguageModel
             let recoveryProfile = StudioCodexDynamicProfile(
                 model: recoveryModel,
                 coreSystemPrompt: compactSystemPrompt,
@@ -994,12 +994,80 @@ enum StudioAgentRunner {
         return candidate
     }
 
+    @available(iOS 27.0, macOS 27.0, *)
+    private nonisolated static func isGuardrailOrRefusalError(_ error: Error) -> Bool {
+        if let lmError = error as? LanguageModelError {
+            switch lmError {
+            case .guardrailViolation, .refusal:
+                return true
+            default:
+                return false
+            }
+        }
+        if let genError = error as? LanguageModelSession.GenerationError {
+            switch genError {
+            case .guardrailViolation, .refusal:
+                return true
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    private nonisolated static func isNonRetryableModelError(_ error: Error) -> Bool {
+        if case .assetsUnavailable = error as? SystemLanguageModel.Error {
+            return true
+        }
+        if let lmError = error as? LanguageModelError {
+            switch lmError {
+            case .unsupportedLanguageOrLocale:
+                return true
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
     private nonisolated static func friendlyGenerationError(from error: Error) -> StudioAgentError {
+        if #available(iOS 27.0, macOS 27.0, *) {
+            if case .assetsUnavailable = error as? SystemLanguageModel.Error {
+                return .modelNotReady
+            }
+            if let sessionError = error as? LanguageModelSession.Error {
+                switch sessionError {
+                case .concurrentRequests:
+                    return .generationFailed(String(localized: "Another Apple Intelligence request is already running. Try again in a moment."))
+                case .transcriptMutationWhileResponding:
+                    return .generationFailed(String(localized: "The on-device session state changed mid-response. Please try again."))
+                @unknown default:
+                    break
+                }
+            }
+            if let lmError = error as? LanguageModelError {
+                switch lmError {
+                case .contextSizeExceeded:
+                    return .generationFailed(String(localized: "The request or attached files exceeded the on-device model context window. Try fewer files or split into shorter steps."))
+                case .guardrailViolation, .refusal:
+                    return .generationFailed(String(localized: "On-device safety guardrails blocked this request. Try rephrasing your instruction."))
+                case .rateLimited:
+                    return .generationFailed(String(localized: "On-device Apple Intelligence is temporarily busy. Please try again shortly."))
+                case .unsupportedLanguageOrLocale:
+                    return .generationFailed(String(localized: "This language or locale is not yet supported by the on-device Apple Intelligence model."))
+                case .timeout:
+                    return .generationFailed(String(localized: "The on-device model timed out before finishing. Try a simpler or shorter step."))
+                default:
+                    break
+                }
+            }
+        }
         if let genError = error as? LanguageModelSession.GenerationError {
             switch genError {
             case .exceededContextWindowSize:
                 return .generationFailed(String(localized: "The request or attached files exceeded the on-device model context window. Try fewer files or split into shorter steps."))
-            case .guardrailViolation:
+            case .guardrailViolation, .refusal:
                 return .generationFailed(String(localized: "On-device safety guardrails blocked this request. Try rephrasing your instruction."))
             case .assetsUnavailable:
                 return .modelNotReady

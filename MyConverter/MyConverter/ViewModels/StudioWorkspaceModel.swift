@@ -326,11 +326,11 @@ final class StudioWorkspaceModel {
         let cacheKey = "\(StudioCapabilityRegistry.capabilityFingerprint)|\(workspaceSig)|\(normalizedKey)"
         if let cached = aiLiveTypingCache[cacheKey], !cached.isEmpty {
             isLoadingLiveTypingSuggestions = false
-            liveTypingQueryKey = normalizedKey
+            liveTypingQueryKey = cacheKey
             aiLiveTypingSuggestions = cached
             return
         }
-        if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
+        if cacheKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
             isLoadingLiveTypingSuggestions = false
             return
         }
@@ -369,7 +369,7 @@ final class StudioWorkspaceModel {
                         guard let self, self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
                         let filteredPartial = self.sanitizeAISuggestions(partialRaw, expectedLanguage: expectedTypingLang)
                         guard !filteredPartial.isEmpty else { return }
-                        self.liveTypingQueryKey = normalizedKey
+                        self.liveTypingQueryKey = cacheKey
                         self.aiLiveTypingSuggestions = filteredPartial.enumerated().map { idx, text in
                             StudioSuggestionItem(
                                 id: "ai-live-\(idx)-\(text.hashValue)",
@@ -395,7 +395,7 @@ final class StudioWorkspaceModel {
                 self.aiLiveTypingCache.removeAll()
             }
             self.aiLiveTypingCache[cacheKey] = items
-            self.liveTypingQueryKey = normalizedKey
+            self.liveTypingQueryKey = cacheKey
             self.aiLiveTypingSuggestions = items
         }
     }
