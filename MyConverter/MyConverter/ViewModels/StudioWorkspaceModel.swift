@@ -291,6 +291,11 @@ final class StudioWorkspaceModel {
     /// Debounced on-device Apple Intelligence (`FoundationModels`) live completion while typing.
     func scheduleLiveTypingSuggestions() {
         liveSuggestionTask?.cancel()
+        if isEnhancingPrompt {
+            enhancePromptTask?.cancel()
+            enhancePromptTask = nil
+            isEnhancingPrompt = false
+        }
         let query = activePromptQuery
         guard !isRunning, query.count >= 2, SmartPresetAssistant.availability == .available else {
             isLoadingLiveTypingSuggestions = false
@@ -347,7 +352,6 @@ final class StudioWorkspaceModel {
             guard self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
             let generated = await StudioAgentRunner.suggestLiveCompletions(
                 partialQuery: query,
-                layoutCorrectedQuery: nil,
                 fileCount: count,
                 hasVideos: hasVid,
                 hasImages: hasImg,
@@ -358,7 +362,6 @@ final class StudioWorkspaceModel {
                 attachedExtensions: attachedExts,
                 richFileContext: richMeta.isEmpty ? nil : richMeta,
                 latestResultContext: latestContext,
-                typingFlowHint: nil,
                 recentPrompts: recentSnapshot,
                 onPartial: { [weak self] partialRaw in
                     Task { @MainActor [weak self] in
@@ -429,6 +432,7 @@ final class StudioWorkspaceModel {
     @ObservationIgnored private var initialSuggestionTask: Task<Void, Never>?
     @ObservationIgnored private var liveSuggestionTask: Task<Void, Never>?
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
+    @ObservationIgnored private var enhancePromptTask: Task<Void, Never>?
     @ObservationIgnored private var activeSecurityScopedURLs: [String: URL] = [:]
     @ObservationIgnored private var recentTurnMemory: [StudioAgentTurnMemory] = []
     @ObservationIgnored private var latestOutputFiles: [IntentFile] = []
@@ -440,6 +444,7 @@ final class StudioWorkspaceModel {
         initialSuggestionTask?.cancel()
         liveSuggestionTask?.cancel()
         followUpTask?.cancel()
+        enhancePromptTask?.cancel()
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
         }
@@ -551,6 +556,9 @@ final class StudioWorkspaceModel {
             existingPaths.insert(path)
         }
         followUpTask?.cancel()
+        enhancePromptTask?.cancel()
+        enhancePromptTask = nil
+        isEnhancingPrompt = false
         aiFollowUpPrompts.removeAll()
         errorMessage = nil
         latestResult = nil
@@ -585,6 +593,9 @@ final class StudioWorkspaceModel {
             aiInitialSuggestions.removeAll()
         }
         followUpTask?.cancel()
+        enhancePromptTask?.cancel()
+        enhancePromptTask = nil
+        isEnhancingPrompt = false
         aiFollowUpPrompts.removeAll()
         latestResult = nil
         latestOutputFiles.removeAll()
@@ -604,6 +615,9 @@ final class StudioWorkspaceModel {
         initialSuggestionTask?.cancel()
         liveSuggestionTask?.cancel()
         followUpTask?.cancel()
+        enhancePromptTask?.cancel()
+        enhancePromptTask = nil
+        isEnhancingPrompt = false
         stopProgressPulse()
         attachedURLs.removeAll()
         attachedFileSignals = StudioAttachmentSignals()
@@ -878,6 +892,9 @@ final class StudioWorkspaceModel {
         activeRunID = UUID()
         runningTask?.cancel()
         runningTask = nil
+        enhancePromptTask?.cancel()
+        enhancePromptTask = nil
+        isEnhancingPrompt = false
         stopProgressPulse()
         isRunning = false
         isLoadingLiveTypingSuggestions = false
@@ -1127,6 +1144,7 @@ final class StudioWorkspaceModel {
         guard !draft.isEmpty, !isRunning, !isEnhancingPrompt, SmartPresetAssistant.availability == .available else {
             return
         }
+        enhancePromptTask?.cancel()
         isEnhancingPrompt = true
         let outputExtsRaw = latestResult?.outputFiles.map(\.fileExtension) ?? []
         let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)
@@ -1143,9 +1161,14 @@ final class StudioWorkspaceModel {
                 .filter { !$0.isEmpty }
         )).sorted()
         let richMeta = attachedFileSignals.richContextSummary
-        Task { [weak self] in
-            defer { self?.isEnhancingPrompt = false }
-            if let enhanced = await StudioAgentRunner.enhancePrompt(
+        enhancePromptTask = Task { [weak self] in
+            defer {
+                if let self {
+                    self.isEnhancingPrompt = false
+                    self.enhancePromptTask = nil
+                }
+            }
+            guard let enhanced = await StudioAgentRunner.enhancePrompt(
                 draft: draft,
                 fileCount: count,
                 hasVideos: hasVid,
@@ -1156,9 +1179,14 @@ final class StudioWorkspaceModel {
                 hasTextDocuments: hasTxt,
                 attachedExtensions: attachedExts,
                 richFileContext: richMeta.isEmpty ? nil : richMeta
-            ), let self, !self.isRunning {
-                self.promptText = enhanced
+            ), !Task.isCancelled, let self, !self.isRunning else {
+                return
             }
+            // Guard against overwriting if the user edited or cleared the draft while enhancing
+            guard self.promptText.trimmingCharacters(in: .whitespacesAndNewlines) == draft else {
+                return
+            }
+            self.promptText = enhanced
         }
     }
 
@@ -1262,6 +1290,9 @@ final class StudioWorkspaceModel {
         liveSuggestionTask?.cancel()
         initialSuggestionTask?.cancel()
         followUpTask?.cancel()
+        enhancePromptTask?.cancel()
+        enhancePromptTask = nil
+        isEnhancingPrompt = false
         isLoadingLiveTypingSuggestions = false
         isRefreshingSuggestions = false
         hasExecutedInSession = true

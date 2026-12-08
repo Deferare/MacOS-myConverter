@@ -1595,7 +1595,6 @@ extension StudioAgentRunner {
     /// Streams 3 registry-synchronized live typing completions while the user types.
     nonisolated static func suggestLiveCompletions(
         partialQuery: String,
-        layoutCorrectedQuery: String? = nil,
         fileCount: Int,
         hasVideos: Bool,
         hasImages: Bool,
@@ -1606,15 +1605,13 @@ extension StudioAgentRunner {
         attachedExtensions: [String] = [],
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
-        typingFlowHint: String? = nil,
         recentPrompts: [String] = [],
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         let model = StudioOnDeviceModelProvider.primaryModel
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, case .available = model.availability else { return [] }
-        let effectiveInput = (layoutCorrectedQuery?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? trimmed
-        let targetLangCode = resolvedOutputLanguageCode(forUserText: effectiveInput)
+        let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let avoidBlock = recentPrompts.isEmpty
@@ -1622,9 +1619,6 @@ extension StudioAgentRunner {
             : "\nRecent prompts (avoid exact repeats): " + recentPrompts.prefix(3).joined(separator: " | ")
         let resultBlock = (latestResultContext?.isEmpty == false)
             ? "\nLatest completed output (user may be chaining a follow-up): \(latestResultContext!)"
-            : ""
-        let flowBlock = (typingFlowHint?.isEmpty == false)
-            ? "\nDetected typing flow & destination intent: \(typingFlowHint!)"
             : ""
         let hasTranscodable = hasVideos || hasImages || hasAudio || attachedExtensions.contains {
             StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
@@ -1635,8 +1629,8 @@ extension StudioAgentRunner {
         let metadataBlock = (clippedMeta?.isEmpty == false) ? "\nMetadata:\n\(clippedMeta!)" : ""
         let query = """
         \(nativeDirective)
-        Partial input: "\(effectiveInput)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(formatsLine)\(resultBlock)\(flowBlock)\(metadataBlock)
+        Partial input: "\(trimmed)"
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(formatsLine)\(resultBlock)\(metadataBlock)
         """
         let instructions = await fitCapabilitiesSummaryToContextBudget(
             hasVideos: hasVideos,
@@ -1815,7 +1809,6 @@ extension StudioAgentRunner {
 
     nonisolated static func suggestLiveCompletions(
         partialQuery: String,
-        layoutCorrectedQuery: String? = nil,
         fileCount: Int,
         hasVideos: Bool,
         hasImages: Bool,
@@ -1826,7 +1819,6 @@ extension StudioAgentRunner {
         attachedExtensions: [String] = [],
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
-        typingFlowHint: String? = nil,
         recentPrompts: [String] = [],
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {

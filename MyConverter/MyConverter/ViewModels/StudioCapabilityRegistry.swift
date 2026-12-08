@@ -375,11 +375,13 @@ enum StudioCapabilityRegistry {
             }
             let liveToolNames = liveTools.map { "`\($0.name)`" }.joined(separator: ", ")
             let liveDescriptions = liveTools.map { tool -> String in
-                let rawDesc = tool.description
-                if let cap = perToolDescCap, rawDesc.count > cap {
-                    return "\(tool.name): \(String(rawDesc.prefix(cap)))…"
-                }
-                return "\(tool.name): \(rawDesc)"
+                formatLiveToolLine(
+                    name: tool.name,
+                    description: tool.description,
+                    parameterSchemaSignature: tool.parameterSchemaSignature,
+                    maxDescChars: perToolDescCap,
+                    maxExtraOps: perToolDescCap == nil ? 6 : 3
+                )
             }.joined(separator: " | ")
             return "- \(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
         }.joined(separator: "\n")
@@ -552,10 +554,15 @@ enum StudioCapabilityRegistry {
         let liveToolsByName = Dictionary(uniqueKeysWithValues: liveSnapshot.map { ($0.name, $0) })
         var lines: [String] = []
         var coveredToolNames = Set<String>()
+        let extraOpsCap = perToolCap >= 220 ? 8 : (perToolCap >= 120 ? 4 : 2)
         func formatLiveTool(_ tool: (domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)) -> String {
-            let desc = tool.description
-            let clipped = desc.count > perToolCap ? String(desc.prefix(perToolCap)) + "…" : desc
-            return "\(tool.name): \(clipped)"
+            formatLiveToolLine(
+                name: tool.name,
+                description: tool.description,
+                parameterSchemaSignature: tool.parameterSchemaSignature,
+                maxDescChars: perToolCap,
+                maxExtraOps: extraOpsCap
+            )
         }
         for desc in matching {
             let liveForDescriptor: [(domain: StudioMediaDomain?, name: String, description: String, parameterSchemaSignature: String)]
@@ -590,6 +597,67 @@ enum StudioCapabilityRegistry {
             lines.append("Note: Only 1 file is attached — avoid suggesting multi-file merge, collage, side-by-side comparison, or 2-video SSIM comparison.")
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Extracts live `@Guide(.anyOf([...]))` operation identifiers from a compiled `GenerationSchema`
+    /// description so even schema-only tool edits automatically surface in agent menus, initial
+    /// suggestions, live autocomplete, follow-ups, and prompt enhancement.
+    nonisolated static func extractLiveSchemaOperations(from parameterSchemaSignature: String) -> [String] {
+        guard let opAnchor = parameterSchemaSignature.range(of: "operation") else { return [] }
+        let tail = String(parameterSchemaSignature[opAnchor.lowerBound...].prefix(1_800))
+        guard let regex = try? NSRegularExpression(pattern: #"\"([a-z][A-Za-z0-9_]{2,36})\""#) else {
+            return []
+        }
+        let nsTail = tail as NSString
+        let matches = regex.matches(in: tail, range: NSRange(location: 0, length: nsTail.length))
+        let ignoredKeys: Set<String> = [
+            "operation", "string", "object", "array", "enum", "anyOf", "type",
+            "description", "properties", "required", "additionalProperties", "items",
+            "title", "format", "nullable", "integer", "number", "boolean"
+        ]
+        var seen = Set<String>()
+        var ops: [String] = []
+        for match in matches where match.numberOfRanges >= 2 {
+            let token = nsTail.substring(with: match.range(at: 1))
+            guard !ignoredKeys.contains(token), seen.insert(token).inserted else { continue }
+            ops.append(token)
+            if ops.count >= 28 { break }
+        }
+        return ops
+    }
+
+    /// Formats a live tool entry combining its description (clipped cleanly at word/punctuation
+    /// boundaries when budgeted) plus any live schema operations omitted by clipping.
+    private nonisolated static func formatLiveToolLine(
+        name: String,
+        description: String,
+        parameterSchemaSignature: String,
+        maxDescChars: Int?,
+        maxExtraOps: Int
+    ) -> String {
+        let clippedDesc: String
+        if let cap = maxDescChars, description.count > cap {
+            let prefixStr = String(description.prefix(cap))
+            if let lastBreak = prefixStr.lastIndex(where: { $0 == "," || $0 == ";" || $0 == " " }),
+               prefixStr.distance(from: prefixStr.startIndex, to: lastBreak) >= cap / 2 {
+                clippedDesc = String(prefixStr[..<lastBreak]).trimmingCharacters(in: CharacterSet(charactersIn: ",; ")) + "…"
+            } else {
+                clippedDesc = prefixStr + "…"
+            }
+        } else {
+            clippedDesc = description
+        }
+        guard maxExtraOps > 0 else {
+            return "\(name): \(clippedDesc)"
+        }
+        let lowerDesc = clippedDesc.lowercased()
+        let extraOps = extractLiveSchemaOperations(from: parameterSchemaSignature)
+            .filter { !lowerDesc.contains($0.lowercased()) }
+            .prefix(maxExtraOps)
+        if extraOps.isEmpty {
+            return "\(name): \(clippedDesc)"
+        }
+        return "\(name): \(clippedDesc) [ops: \(extraOps.joined(separator: ", "))]"
     }
 
     /// Returns true when a filename is an FFmpeg/VideoToolbox/AudioToolbox/ImageIO transcodable
@@ -902,8 +970,12 @@ actor StudioAgentContext {
             intentOutputs.append(IntentFile(fileURL: out.url, filename: out.filename, type: type))
         }
 
-        let probed = await StudioFileContextProber.buildRichContext(for: intentOutputs)
+        let probeLimit = 6
+        let probed = await StudioFileContextProber.buildRichContext(for: Array(intentOutputs.prefix(probeLimit)))
         var lines: [String] = [probed]
+        if intentOutputs.count > probeLimit {
+            lines.append("… and \(intentOutputs.count - probeLimit) more output file(s).")
+        }
         if totalOutBytes > 0 {
             let sizeText = ByteCountFormatter.string(fromByteCount: totalOutBytes, countStyle: .file)
             if inputBytes > 0 {

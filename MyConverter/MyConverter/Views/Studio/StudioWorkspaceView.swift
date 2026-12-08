@@ -500,7 +500,14 @@ struct StudioWorkspaceView: View {
                     .transition(.opacity)
             }
         }
-        .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.01 : (isPromptFocused && !model.isRunning ? 1.003 : 1.0)))
+        .shadow(
+            color: (isPromptFocused && !model.isRunning)
+                ? Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.22 : 0.12)
+                : .clear,
+            radius: 18,
+            y: 6
+        )
+        .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.01 : (isPromptFocused && !model.isRunning ? 1.004 : 1.0)))
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isDropTargeted)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80), value: isPromptFocused)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
@@ -553,6 +560,19 @@ struct StudioWorkspaceView: View {
             .onSubmit {
                 triggerRunIfPossible()
             }
+            #if os(macOS)
+            .onKeyPress(.tab) {
+                guard !model.isRunning,
+                      model.isFilteringSuggestionsWhileTyping,
+                      let topSuggestion = model.displayedSuggestions.first else {
+                    return .ignored
+                }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
+                    model.promptText = topSuggestion.prompt
+                }
+                return .handled
+            }
+            #endif
             .disabled(model.isRunning)
             .opacity(model.isEnhancingPrompt ? 0.62 : (model.isRunning ? 0.58 : 1.0))
             .animation(.easeInOut(duration: 0.20), value: model.isEnhancingPrompt)
@@ -1384,6 +1404,7 @@ struct StudioWorkspaceView: View {
                     siriHint: item.siriHint,
                     highlightTokens: highlightTokens,
                     isPinned: model.isPromptPinned(item.prompt),
+                    isTabAcceptable: index == 0 && model.isFilteringSuggestionsWhileTyping,
                     accentTint: activeTint,
                     action: {
                         #if os(iOS)
@@ -1610,22 +1631,25 @@ struct StudioWorkspaceView: View {
                         HStack(spacing: 8) {
                             ZStack {
                                 Circle()
-                                    .fill(cardAccent.opacity(colorScheme == .dark ? 0.24 : 0.14))
-                                    .frame(width: 22, height: 22)
-                                Image(systemName: headerSymbolName)
-                                    .font(.system(size: 10.5, weight: .bold))
-                                    .foregroundStyle(cardAccent)
-                                    .symbolEffect(.bounce, value: result.id)
-                            }
-                            .overlay(alignment: .bottomTrailing) {
-                                Circle()
-                                    .fill(.green)
-                                    .frame(width: 6.5, height: 6.5)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                cardAccent.opacity(colorScheme == .dark ? 0.30 : 0.18),
+                                                cardSecondaryAccent.opacity(colorScheme == .dark ? 0.18 : 0.10)
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                    .frame(width: 24, height: 24)
                                     .overlay {
                                         Circle()
-                                            .strokeBorder(colorScheme == .dark ? Color.black.opacity(0.6) : Color.white, lineWidth: 1)
+                                            .strokeBorder(cardAccent.opacity(colorScheme == .dark ? 0.36 : 0.22), lineWidth: 0.7)
                                     }
-                                    .offset(x: 1, y: 1)
+                                Image(systemName: headerSymbolName)
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(cardAccent)
+                                    .symbolEffect(.bounce, value: result.id)
                             }
 
                             Text(result.actionLabel)
@@ -3198,6 +3222,7 @@ private struct StudioPromptSuggestionRow: View {
     let siriHint: String
     let highlightTokens: [String]
     let isPinned: Bool
+    var isTabAcceptable: Bool = false
     let accentTint: Color
     let action: () -> Void
     let onInsert: () -> Void
@@ -3298,6 +3323,16 @@ private struct StudioPromptSuggestionRow: View {
                 .help("Insert into Prompt")
                 .accessibilityLabel(Text("Insert into Prompt"))
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            } else if isTabAcceptable {
+                Text("⇥")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2.5)
+                    .glassEffect(.regular.tint(accentTint.opacity(colorScheme == .dark ? 0.16 : 0.09)), in: Capsule())
+                    .padding(.trailing, 8)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .scale(scale: 0.88)))
             }
             #endif
         }

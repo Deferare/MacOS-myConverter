@@ -273,14 +273,14 @@ struct StudioAltairLiquidProgressRail: View {
                                 .allowsHitTesting(false)
                             }
                         }
-                        .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 9 : 5, y: 1)
+                        .shadow(color: activeTint.opacity(colorScheme == .dark ? (isInteracting ? 0.58 : 0.42) : (isInteracting ? 0.36 : 0.24)), radius: isInteracting ? 11 : 5.5, y: 1)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.40), value: primaryTint)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.40), value: secondaryTint)
 
                 }
-                .scaleEffect(x: (!reduceMotion && isPressed) ? 1.008 : 1.0, y: (!reduceMotion && isPressed) ? 0.86 : (isHovered ? 1.05 : 1.0), anchor: .center)
-                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.62), value: isPressed)
-                .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76), value: isHovered)
+                .scaleEffect(x: (!reduceMotion && isPressed) ? 1.012 : 1.0, y: (!reduceMotion && isPressed) ? 0.84 : (isHovered ? 1.08 : 1.0), anchor: .center)
+                .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.58), value: isPressed)
+                .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.72), value: isHovered)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
                     if abs(newWidth - railWidth) > 1 { railWidth = newWidth }
                 }

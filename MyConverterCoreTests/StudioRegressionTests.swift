@@ -31,16 +31,20 @@ struct StudioRegressionTests {
     @Test
     func studioUsesZeroPrivateCloudComputeModelReferences() throws {
         let fm = FileManager.default
-        let directories = [Self.viewModelsDir, Self.intentsDir]
+        let studioViewsDir = Self.repoRoot.appending(path: "MyConverter/MyConverter/Views/Studio", directoryHint: .isDirectory)
+        let directories = [Self.viewModelsDir, Self.intentsDir, studioViewsDir]
+        let forbiddenIdentifiers = ["PrivateCloudComputeModel", "PrivateCloudComputeLanguageModel"]
         for dir in directories {
             let urls = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
                 .filter { $0.pathExtension == "swift" }
             for url in urls {
                 let text = try Self.readText(url)
-                #expect(
-                    !text.contains("PrivateCloudComputeModel"),
-                    "Found forbidden PrivateCloudComputeModel reference in \(url.lastPathComponent)"
-                )
+                for forbidden in forbiddenIdentifiers {
+                    #expect(
+                        !text.contains(forbidden),
+                        "Found forbidden \(forbidden) reference in \(url.lastPathComponent)"
+                    )
+                }
             }
         }
     }
@@ -266,12 +270,15 @@ struct StudioRegressionTests {
         #expect(registryText.contains("let perToolDescCap: Int?"))
         #expect(registryText.contains("maxCharsPerToolOverride: Int? = nil"))
         #expect(registryText.contains("func formatLiveTool("))
+        #expect(registryText.contains("extractLiveSchemaOperations(from:"))
+        #expect(registryText.contains("formatLiveToolLine("))
         #expect(registryText.contains("humanizedToolName"))
         #expect(agentText.contains("nonisolated static func makeLocalSession("))
         #expect(agentText.contains("private nonisolated static func coreCatalogTools(context: StudioAgentContext)"))
         #expect(agentText.contains("private nonisolated static func fitCapabilitiesSummaryToContextBudget("))
         #expect(agentText.contains("StudioOnDeviceModelProvider.makeLocalSession(instructions: instructions)"))
         #expect(workspaceText.contains("lastInitialSuggestionsFingerprint"))
+        #expect(workspaceText.contains("enhancePromptTask"))
 
         // Zero stale deleted legacy tool names in Siri intents and SKILL.md
         let deletedLegacyTools = [

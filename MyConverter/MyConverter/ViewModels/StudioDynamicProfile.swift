@@ -241,10 +241,16 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
         add(makeLiveActivateToolkitTool())
 
-        // 3. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
-        // and either the device has an expanded 8K+ budget or the active domain is media-transcode-adjacent,
-        // protecting 4K context windows on mixed document/PDF/dev workflows.
+        // 3. On 4K multi-file workflows with a 2-tool domain, prioritize manageWorkspaceFiles so
+        // the model never loses file-selection capability; otherwise mount transcodeMedia first
+        // when the live workspace contains transcodable media and the domain is transcode-adjacent.
         let latestSupportsTranscodeChaining = orderedDomains.last.map(StudioCapabilityRegistry.isTranscodeAdjacentDomain) ?? true
+        let prioritizeSelectorOnConstrainedMultiFile = maxTier2Tools <= 4 && needsWorkspaceSelector && combined.count >= 3
+        if prioritizeSelectorOnConstrainedMultiFile && combined.count < maxTier2Tools && !seen.contains("manageWorkspaceFiles") {
+            let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
+                ?? StudioWorkspaceFilesTool(context: context)
+            add(selector)
+        }
         if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining), combined.count < maxTier2Tools {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
