@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 317)
+        #expect(actions.count == 324)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -353,7 +353,7 @@ struct StudioRegressionTests {
         let fm = FileManager.default
         let engineFiles = try fm.contentsOfDirectory(at: Self.viewModelsDir, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("Studio") && $0.lastPathComponent.hasSuffix("AppleEngines.swift") }
-        #expect(engineFiles.count >= 19)
+        #expect(engineFiles.count >= 20)
         let vtEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioVideoToolboxAppleEngines.swift"))
         #expect(vtEngineText.contains("VTFrameProcessor"))
         #expect(vtEngineText.contains("VTLowLatencySuperResolutionScalerConfiguration"))
@@ -361,6 +361,14 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("VTTemporalNoiseFilterConfiguration"))
         #expect(vtEngineText.contains("VTMotionBlurConfiguration"))
         #expect(vtEngineText.contains("VNTranslationalImageRegistrationRequest"))
+        #expect(vtEngineText.contains("VNGeneratePersonSegmentationRequest"))
+        #expect(vtEngineText.contains("VNDetectFaceRectanglesRequest"))
+        #expect(vtEngineText.contains(".hevcWithAlpha"))
+        #expect(vtEngineText.contains("smartSubjectReframeVideo"))
+        let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
+        #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
+        #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
+        #expect(imageIOEngineText.contains("kCGImageDestinationPreserveGainMap"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(

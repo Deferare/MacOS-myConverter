@@ -1286,6 +1286,840 @@ nonisolated enum StudioVideoToolboxAppleEngines {
         }
     }
 
+    // MARK: - 7. Apple Vision + CoreImage Metal Video Face Privacy Blur / Mosaic
+
+    static func blurFacesInVideo(
+        _ file: IntentFile,
+        mosaic: Bool = true,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let styleTag = mosaic ? "face_mosaic" : "face_blur"
+        let destURL = outputDir.appending(
+            path: "\(stem)_\(styleTag)_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let stats = try await runVisionVideoFacePrivacy(
+            sourceURL: src.url,
+            destURL: destURL,
+            mosaic: mosaic,
+            onSubProgress: onSubProgress
+        )
+        let label = mosaic
+            ? "Apple Vision Face Mosaic (\(stats.framesWithFaces)/\(stats.totalFrames) frames)"
+            : "Apple Vision Face Blur (\(stats.framesWithFaces)/\(stats.totalFrames) frames)"
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_\(styleTag).mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 8. Apple Vision Person Segmentation + CoreImage Metal Video Background Blur (Cinematic Bokeh)
+
+    static func blurVideoBackground(
+        _ file: IntentFile,
+        blurRadius: Double = 18.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let radius = max(4.0, min(blurRadius, 48.0))
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_bg_blur_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let frames = try await runVisionVideoMatteComposite(
+            sourceURL: src.url,
+            destURL: destURL,
+            mode: .blurBackground(radius: radius),
+            onSubProgress: onSubProgress
+        )
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_bg_blur.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Apple Vision Portrait Video Bokeh (\(Int(radius.rounded()))px, \(frames) frames)"
+        )
+    }
+
+    // MARK: - 9. Apple Vision Person Segmentation + CoreImage Metal Video Background Replacement
+
+    static func replaceVideoBackground(
+        _ file: IntentFile,
+        hexColor: String = "#00FF00",
+        backgroundImageFile: IntentFile? = nil,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        var bgImageURL: URL?
+        var ownsBgTemp = false
+        if let bgFile = backgroundImageFile {
+            let mat = try materialize(bgFile, fallbackExtension: "png")
+            bgImageURL = mat.url
+            ownsBgTemp = mat.ownsTemp
+        }
+        defer { if ownsBgTemp, let u = bgImageURL { try? OutputPathUtilities.removeFileIfExists(at: u) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_bg_replaced_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let cleanHex = hexColor.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "#00FF00" : hexColor
+        let frames = try await runVisionVideoMatteComposite(
+            sourceURL: src.url,
+            destURL: destURL,
+            mode: .replaceBackground(hexColor: cleanHex, imageURL: bgImageURL),
+            onSubProgress: onSubProgress
+        )
+        let desc = bgImageURL != nil
+            ? "Apple Vision Video Image Backdrop (\(frames) frames)"
+            : "Apple Vision Video Backdrop \(cleanHex) (\(frames) frames)"
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_bg_replaced.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: desc
+        )
+    }
+
+    // MARK: - 10. Apple Vision + VideoToolbox HEVC-with-Alpha / ProRes 4444 Transparent-Background Video
+
+    static func removeVideoBackgroundWithAlpha(
+        _ file: IntentFile,
+        codec: String = "hevc",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let useProRes = codec.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().contains("prores")
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_alpha_\(UUID().uuidString.prefix(6)).mov",
+            directoryHint: .notDirectory
+        )
+
+        let frames = try await runVisionVideoMatteComposite(
+            sourceURL: src.url,
+            destURL: destURL,
+            mode: .transparentAlpha(useProRes4444: useProRes),
+            onSubProgress: onSubProgress
+        )
+        let codecLabel = useProRes ? "ProRes 4444 Alpha" : "HEVC with Alpha"
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_transparent.mov"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Apple Vision + \(codecLabel) (.mov, \(frames) frames)"
+        )
+    }
+
+    // MARK: - 11. Apple Vision Two-Pass Subject-Tracking Smart Video Reframe (16:9 → 9:16 / 1:1 / 4:5)
+
+    static func smartSubjectReframeVideo(
+        _ file: IntentFile,
+        aspectRatio: String = "9:16",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let cleanRatio = aspectRatio.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ratioTag = cleanRatio.replacingOccurrences(of: ":", with: "x")
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_smart_\(ratioTag)_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let res = try await runVisionSmartSubjectReframe(
+            sourceURL: src.url,
+            destURL: destURL,
+            aspectRatio: cleanRatio,
+            onSubProgress: onSubProgress
+        )
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_smart_\(ratioTag).mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Apple Vision Subject-Tracking \(cleanRatio) (\(res.width)×\(res.height), \(res.frames) frames)"
+        )
+    }
+
+    // MARK: - Vision Video Matte, Privacy & Tracking Implementations
+
+    private enum VideoMatteMode: Sendable {
+        case blurBackground(radius: Double)
+        case replaceBackground(hexColor: String, imageURL: URL?)
+        case transparentAlpha(useProRes4444: Bool)
+    }
+
+    private static func runVisionVideoFacePrivacy(
+        sourceURL: URL,
+        destURL: URL,
+        mosaic: Bool,
+        onSubProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> (totalFrames: Int, framesWithFaces: Int) {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let asset = AVURLAsset(url: sourceURL)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let uprightSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let outW = uprightSize.width
+            let outH = uprightSize.height
+            guard outW >= 64, outH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let reader = try AVAssetReader(asset: asset)
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if reader.canAdd(ao) {
+                    reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+
+            var totalFrames = 0
+            var framesWithFaces = 0
+            var lastFaceBoxes: [CGRect] = []
+            var holdoverCountdown = 0
+
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                totalFrames += 1
+
+                let upright = uprightCIImage(from: pixelBuffer, transform: preferredTransform, targetRect: canvasRect)
+                var detectedBoxes: [CGRect] = []
+                if let detectCG = ciContext.createCGImage(upright, from: canvasRect) {
+                    let req = VNDetectFaceRectanglesRequest()
+                    let handler = VNImageRequestHandler(cgImage: detectCG, options: [:])
+                    if (try? handler.perform([req])) != nil, let faces = req.results, !faces.isEmpty {
+                        detectedBoxes = faces.map { face in
+                            let bb = face.boundingBox
+                            let rawRect = CGRect(
+                                x: bb.origin.x * CGFloat(outW),
+                                y: bb.origin.y * CGFloat(outH),
+                                width: bb.width * CGFloat(outW),
+                                height: bb.height * CGFloat(outH)
+                            )
+                            return rawRect.insetBy(dx: -rawRect.width * 0.22, dy: -rawRect.height * 0.22)
+                                .intersection(canvasRect)
+                        }.filter { !$0.isEmpty }
+                    }
+                }
+
+                let activeBoxes: [CGRect]
+                if !detectedBoxes.isEmpty {
+                    lastFaceBoxes = detectedBoxes
+                    holdoverCountdown = 2
+                    activeBoxes = detectedBoxes
+                    framesWithFaces += 1
+                } else if holdoverCountdown > 0 && !lastFaceBoxes.isEmpty {
+                    holdoverCountdown -= 1
+                    activeBoxes = lastFaceBoxes
+                    framesWithFaces += 1
+                } else {
+                    activeBoxes = []
+                }
+
+                var outputCI = upright
+                if !activeBoxes.isEmpty {
+                    let anonymized: CIImage
+                    if mosaic, let pix = CIFilter(name: "CIPixellate") {
+                        let scale = max(12.0, Double(min(outW, outH)) / 32.0)
+                        pix.setValue(upright.clampedToExtent(), forKey: kCIInputImageKey)
+                        pix.setValue(scale, forKey: kCIInputScaleKey)
+                        anonymized = (pix.outputImage ?? upright).cropped(to: canvasRect)
+                    } else if let blur = CIFilter(name: "CIGaussianBlur") {
+                        let radius = max(14.0, Double(min(outW, outH)) / 42.0)
+                        blur.setValue(upright.clampedToExtent(), forKey: kCIInputImageKey)
+                        blur.setValue(radius, forKey: kCIInputRadiusKey)
+                        anonymized = (blur.outputImage ?? upright).cropped(to: canvasRect)
+                    } else {
+                        anonymized = upright
+                    }
+                    for box in activeBoxes {
+                        let patch = anonymized.cropped(to: box)
+                        outputCI = patch.composited(over: outputCI)
+                    }
+                }
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                ciContext.render(outputCI, to: dstBuffer)
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(min(0.95, max(0, CMTimeGetSeconds(pts) / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return (totalFrames, framesWithFaces)
+        }
+    }
+
+    private static func runVisionVideoMatteComposite(
+        sourceURL: URL,
+        destURL: URL,
+        mode: VideoMatteMode,
+        onSubProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> Int {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let asset = AVURLAsset(url: sourceURL)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let uprightSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let outW = uprightSize.width
+            let outH = uprightSize.height
+            guard outW >= 64, outH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+
+            let staticBackdropCI: CIImage? = {
+                switch mode {
+                case .blurBackground, .transparentAlpha:
+                    return nil
+                case let .replaceBackground(hexColor, imageURL):
+                    if let imageURL {
+                        let scoped = imageURL.startAccessingSecurityScopedResource()
+                        defer { if scoped { imageURL.stopAccessingSecurityScopedResource() } }
+                        if let loaded = CIImage(contentsOf: imageURL) {
+                            let sx = CGFloat(outW) / max(1, loaded.extent.width)
+                            let sy = CGFloat(outH) / max(1, loaded.extent.height)
+                            let scale = max(sx, sy)
+                            let scaled = loaded.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                            let dx = (CGFloat(outW) - scaled.extent.width) * 0.5 - scaled.extent.origin.x
+                            let dy = (CGFloat(outH) - scaled.extent.height) * 0.5 - scaled.extent.origin.y
+                            return scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy)).cropped(to: canvasRect)
+                        }
+                    }
+                    return CIImage(color: parseCIColor(hex: hexColor)).cropped(to: canvasRect)
+                }
+            }()
+
+            let reader = try AVAssetReader(asset: asset)
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if reader.canAdd(ao) {
+                    reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let isTransparent: Bool
+            let fileType: AVFileType
+            let videoCodec: AVVideoCodecType
+            switch mode {
+            case let .transparentAlpha(useProRes4444):
+                isTransparent = true
+                fileType = .mov
+                videoCodec = useProRes4444 ? .proRes4444 : .hevcWithAlpha
+            case .blurBackground, .replaceBackground:
+                isTransparent = false
+                fileType = .mp4
+                videoCodec = .hevc
+            }
+
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: fileType)
+            var videoSettings: [String: Any] = [
+                AVVideoCodecKey: videoCodec,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH
+            ]
+            if videoCodec != .proRes4444 {
+                videoSettings[AVVideoCompressionPropertiesKey] = [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            }
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+            let segRequest = VNGeneratePersonSegmentationRequest()
+            segRequest.qualityLevel = .balanced
+            segRequest.outputPixelFormat = kCVPixelFormatType_OneComponent8
+
+            var frameCount = 0
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                frameCount += 1
+
+                let upright = uprightCIImage(from: pixelBuffer, transform: preferredTransform, targetRect: canvasRect)
+                var maskCI: CIImage?
+                if let frameCG = ciContext.createCGImage(upright, from: canvasRect) {
+                    let handler = VNImageRequestHandler(cgImage: frameCG, options: [:])
+                    if (try? handler.perform([segRequest])) != nil,
+                       let maskPB = segRequest.results?.first?.pixelBuffer {
+                        let rawMask = CIImage(cvPixelBuffer: maskPB)
+                        let sx = canvasRect.width / max(1, rawMask.extent.width)
+                        let sy = canvasRect.height / max(1, rawMask.extent.height)
+                        maskCI = rawMask.transformed(by: CGAffineTransform(scaleX: sx, y: sy)).cropped(to: canvasRect)
+                    }
+                }
+
+                let composited: CIImage
+                if let maskCI {
+                    let bgImage: CIImage
+                    switch mode {
+                    case let .blurBackground(radius):
+                        if let blur = CIFilter(name: "CIGaussianBlur") {
+                            blur.setValue(upright.clampedToExtent(), forKey: kCIInputImageKey)
+                            blur.setValue(radius, forKey: kCIInputRadiusKey)
+                            bgImage = (blur.outputImage ?? upright).cropped(to: canvasRect)
+                        } else {
+                            bgImage = upright
+                        }
+                    case .replaceBackground:
+                        bgImage = staticBackdropCI ?? CIImage(color: .green).cropped(to: canvasRect)
+                    case .transparentAlpha:
+                        bgImage = CIImage.empty()
+                    }
+                    if let blend = CIFilter(name: "CIBlendWithMask") {
+                        blend.setValue(upright, forKey: kCIInputImageKey)
+                        blend.setValue(bgImage, forKey: kCIInputBackgroundImageKey)
+                        blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
+                        composited = (blend.outputImage ?? upright).cropped(to: canvasRect)
+                    } else {
+                        composited = upright
+                    }
+                } else {
+                    composited = isTransparent ? CIImage.empty() : upright
+                }
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                if isTransparent {
+                    CVPixelBufferLockBaseAddress(dstBuffer, [])
+                    if let base = CVPixelBufferGetBaseAddress(dstBuffer) {
+                        memset(base, 0, CVPixelBufferGetBytesPerRow(dstBuffer) * CVPixelBufferGetHeight(dstBuffer))
+                    }
+                    CVPixelBufferUnlockBaseAddress(dstBuffer, [])
+                }
+                ciContext.render(composited, to: dstBuffer, bounds: canvasRect, colorSpace: CGColorSpaceCreateDeviceRGB())
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(min(0.95, max(0, CMTimeGetSeconds(pts) / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return frameCount
+        }
+    }
+
+    private static func runVisionSmartSubjectReframe(
+        sourceURL: URL,
+        destURL: URL,
+        aspectRatio: String,
+        onSubProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> (width: Int, height: Int, frames: Int) {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let asset = AVURLAsset(url: sourceURL)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let srcSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let srcW = srcSize.width
+            let srcH = srcSize.height
+            guard srcW >= 64, srcH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let targetAspect: CGFloat = {
+                switch aspectRatio {
+                case "1:1": return 1.0
+                case "4:5": return 4.0 / 5.0
+                case "16:9": return 16.0 / 9.0
+                default: return 9.0 / 16.0
+                }
+            }()
+
+            let srcAspect = CGFloat(srcW) / CGFloat(srcH)
+            let cropW: Int
+            let cropH: Int
+            if srcAspect > targetAspect {
+                cropH = srcH & ~1
+                cropW = max(64, Int((CGFloat(cropH) * targetAspect).rounded()) & ~1)
+            } else {
+                cropW = srcW & ~1
+                cropH = max(64, Int((CGFloat(cropW) / targetAspect).rounded()) & ~1)
+            }
+
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let srcRect = CGRect(x: 0, y: 0, width: srcW, height: srcH)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+
+            // Pass 1: Track primary speaker/subject center per frame via Vision Face + Attention Saliency
+            let pass1Reader = try AVAssetReader(asset: asset)
+            let pass1Output = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            pass1Output.alwaysCopiesSampleData = false
+            guard pass1Reader.canAdd(pass1Output) else { throw StudioAdvancedEngineError.exportFailed }
+            pass1Reader.add(pass1Output)
+            guard pass1Reader.startReading() else { throw StudioAdvancedEngineError.exportFailed }
+
+            let sampleStride = max(1, Int((nominalFPS / 6.0).rounded()))
+            let analysisScale: CGFloat = min(1.0, 320.0 / max(CGFloat(max(srcW, srcH)), 1.0))
+            var centersX: [CGFloat] = []
+            var centersY: [CGFloat] = []
+            var lastX: CGFloat = 0.5
+            var lastY: CGFloat = 0.5
+            var idx = 0
+
+            while let sample = pass1Output.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pb = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                if idx % sampleStride == 0 {
+                    let upright = uprightCIImage(from: pb, transform: preferredTransform, targetRect: srcRect)
+                    let small = upright.transformed(by: CGAffineTransform(scaleX: analysisScale, y: analysisScale))
+                    if let cg = ciContext.createCGImage(small, from: small.extent) {
+                        let faceReq = VNDetectFaceRectanglesRequest()
+                        let salReq = VNGenerateAttentionBasedSaliencyImageRequest()
+                        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+                        if (try? handler.perform([faceReq, salReq])) != nil {
+                            if let faces = faceReq.results, !faces.isEmpty {
+                                let primary = faces.max(by: { ($0.boundingBox.width * $0.boundingBox.height) < ($1.boundingBox.width * $1.boundingBox.height) })!
+                                lastX = primary.boundingBox.midX
+                                lastY = primary.boundingBox.midY
+                            } else if let salObj = salReq.results?.first?.salientObjects?.max(by: {
+                                ($0.boundingBox.width * $0.boundingBox.height) < ($1.boundingBox.width * $1.boundingBox.height)
+                            }) {
+                                lastX = salObj.boundingBox.midX
+                                lastY = salObj.boundingBox.midY
+                            }
+                        }
+                    }
+                }
+                centersX.append(lastX)
+                centersY.append(lastY)
+                idx += 1
+                onSubProgress?(min(0.45, max(0, (CMTimeGetSeconds(pts) / totalSec) * 0.45)))
+            }
+
+            let frameCount = centersX.count
+            guard frameCount >= 1 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let radius = max(5, Int((nominalFPS * 0.65).rounded()))
+            let sigma = max(1.0, CGFloat(radius) * 0.45)
+            var smoothX = [CGFloat](repeating: 0.5, count: frameCount)
+            var smoothY = [CGFloat](repeating: 0.5, count: frameCount)
+            for i in 0..<frameCount {
+                let lo = max(0, i - radius)
+                let hi = min(frameCount - 1, i + radius)
+                var wSum: CGFloat = 0
+                var sx: CGFloat = 0
+                var sy: CGFloat = 0
+                for j in lo...hi {
+                    let d = CGFloat(j - i)
+                    let w = exp(-(d * d) / (2 * sigma * sigma))
+                    sx += centersX[j] * w
+                    sy += centersY[j] * w
+                    wSum += w
+                }
+                smoothX[i] = sx / max(wSum, 0.0001)
+                smoothY[i] = sy / max(wSum, 0.0001)
+            }
+
+            // Pass 2: Render smoothly panned crop to output video with audio passthrough
+            let pass2Reader = try AVAssetReader(asset: asset)
+            let pass2VideoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            pass2VideoOutput.alwaysCopiesSampleData = false
+            guard pass2Reader.canAdd(pass2VideoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            pass2Reader.add(pass2VideoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if pass2Reader.canAdd(ao) {
+                    pass2Reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: cropW,
+                AVVideoHeightKey: cropH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: cropW, height: cropH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: cropW,
+                kCVPixelBufferHeightKey as String: cropH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard pass2Reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let outRect = CGRect(x: 0, y: 0, width: cropW, height: cropH)
+            var frameIndex = 0
+
+            while let sample = pass2VideoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pb = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                let i = min(frameIndex, frameCount - 1)
+                frameIndex += 1
+
+                let upright = uprightCIImage(from: pb, transform: preferredTransform, targetRect: srcRect)
+                let desiredOriginX = smoothX[i] * CGFloat(srcW) - CGFloat(cropW) * 0.5
+                let desiredOriginY = smoothY[i] * CGFloat(srcH) - CGFloat(cropH) * 0.5
+                let clampedX = max(0, min(CGFloat(srcW - cropW), desiredOriginX))
+                let clampedY = max(0, min(CGFloat(srcH - cropH), desiredOriginY))
+                let cropWindow = CGRect(x: clampedX, y: clampedY, width: CGFloat(cropW), height: CGFloat(cropH))
+                let cropped = upright.cropped(to: cropWindow)
+                    .transformed(by: CGAffineTransform(translationX: -clampedX, y: -clampedY))
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                ciContext.render(cropped, to: dstBuffer, bounds: outRect, colorSpace: CGColorSpaceCreateDeviceRGB())
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(0.45 + min(0.50, max(0, (CMTimeGetSeconds(pts) / totalSec) * 0.50)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return (cropW, cropH, frameIndex)
+        }
+    }
+
+    // MARK: - Orientation & Color Helpers
+
+    private static func orientedEvenSize(naturalSize: CGSize, transform: CGAffineTransform) -> (width: Int, height: Int) {
+        let oriented = naturalSize.applying(transform)
+        let w = max(2, Int(abs(oriented.width).rounded()) & ~1)
+        let h = max(2, Int(abs(oriented.height).rounded()) & ~1)
+        return (w, h)
+    }
+
+    private static func uprightCIImage(
+        from pixelBuffer: CVPixelBuffer,
+        transform: CGAffineTransform,
+        targetRect: CGRect
+    ) -> CIImage {
+        let raw = CIImage(cvPixelBuffer: pixelBuffer)
+        let angle = atan2(transform.b, transform.a)
+        let oriented: CIImage
+        if abs(angle - .pi / 2) < 0.1 {
+            oriented = raw.oriented(.right)
+        } else if abs(angle + .pi / 2) < 0.1 {
+            oriented = raw.oriented(.left)
+        } else if abs(abs(angle) - .pi) < 0.1 {
+            oriented = raw.oriented(.down)
+        } else {
+            oriented = raw
+        }
+        let originFixed = oriented.transformed(by: CGAffineTransform(translationX: -oriented.extent.origin.x, y: -oriented.extent.origin.y))
+        return originFixed.cropped(to: targetRect)
+    }
+
+    private static func parseCIColor(hex: String) -> CIColor {
+        var clean = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.hasPrefix("#") { clean.removeFirst() }
+        guard clean.count == 6, let val = UInt64(clean, radix: 16) else {
+            return CIColor(red: 0.0, green: 0.85, blue: 0.2, alpha: 1.0)
+        }
+        let r = CGFloat((val >> 16) & 0xFF) / 255.0
+        let g = CGFloat((val >> 8) & 0xFF) / 255.0
+        let b = CGFloat(val & 0xFF) / 255.0
+        return CIColor(red: r, green: g, blue: b, alpha: 1.0)
+    }
+
     // MARK: - Shared PixelBuffer, Pool & File Utilities
 
     private static func mergedIOSurfaceAttributes(

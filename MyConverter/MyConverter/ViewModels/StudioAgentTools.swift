@@ -568,13 +568,14 @@ nonisolated struct StudioImageDesignTool: Tool {
 // 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
 nonisolated struct StudioProColorAndRAWTool: Tool {
     let name = "proColorAndRAW"
-    let description = "CoreImage/Metal/ImageIO pro color & RAW: developCameraRAW (DNG/CR3/NEF/ARW), extract/apply 3D .cube LUT, inspectOrConvertICC, dynamicWallpaperHEIC, computationalLongExposure, cinematicDepthBokeh, adjustColor, selectiveColorPop, studioPortraitBackdrop, productPackshot, extractColorPalette, vectorizeToSVG, or artistic filters (duotone/vintageFilm/tiltShift/pixelArt/comicArt/lineArt)."
+    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW: developCameraRAW (DNG/CR3/NEF/ARW), extractAuxiliaryMaps (depth/portrait/HDR Gain Map PNGs), convertHDRGainMap (HDR/SDR HEIC/JPG/AVIF), extract/apply 3D .cube LUT, inspectOrConvertICC, dynamicWallpaperHEIC, computationalLongExposure, cinematicDepthBokeh, adjustColor, selectiveColorPop, studioPortraitBackdrop, productPackshot, extractColorPalette, vectorizeToSVG, or artistic filters (duotone/vintageFilm/tiltShift/pixelArt/comicArt/lineArt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Pro color/RAW/Metal operation.", .anyOf([
-            "developCameraRAW", "extractCinematicLUT", "applyColorLUT", "inspectOrConvertICC",
+        @Guide(description: "Pro color/RAW/HDR/Metal operation.", .anyOf([
+            "developCameraRAW", "extractAuxiliaryMaps", "convertHDRGainMap",
+            "extractCinematicLUT", "applyColorLUT", "inspectOrConvertICC",
             "dynamicWallpaperHEIC", "computationalLongExposure", "cinematicDepthBokeh",
             "adjustColor", "selectiveColorPop", "studioPortraitBackdrop", "productPackshot",
             "extractColorPalette", "vectorizeToSVG", "duotone", "vintageFilm",
@@ -582,10 +583,10 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
         ]))
         var operation: String
 
-        @Guide(description: "For developCameraRAW: preset (natural/vivid/cinematic/portrait/bw). For inspectOrConvertICC: mode (inspect/convert). For computationalLongExposure: mode (silkWater/lightTrails/crowdRemove). For studioPortraitBackdrop/productPackshot/duotone: style/theme.")
+        @Guide(description: "For developCameraRAW: preset (natural/vivid/cinematic/portrait/bw). For convertHDRGainMap: mode (sdr/hdr). For inspectOrConvertICC: mode (inspect/convert). For computationalLongExposure: mode (silkWater/lightTrails/crowdRemove). For studioPortraitBackdrop/productPackshot/duotone: style/theme.")
         var styleOrMode: String?
 
-        @Guide(description: "For developCameraRAW: output format (heic/jpeg/png/tiff). For inspectOrConvertICC: target profile (Display P3, sRGB, Adobe RGB, CMYK).")
+        @Guide(description: "For developCameraRAW/convertHDRGainMap: output format (heic/jpeg/png/avif/tiff). For inspectOrConvertICC: target profile (Display P3, sRGB, Adobe RGB, CMYK).")
         var targetFormatOrProfile: String?
 
         @Guide(description: "For developCameraRAW: exposure EV (-3.0 to +3.0). For applyColorLUT: intensity (0.1 to 1.0). For cinematicDepthBokeh: blur radius (4 to 40). For adjustColor: brightness (-0.5 to 0.5).")
@@ -608,6 +609,13 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
             action = .developCameraRAW(
                 preset: arguments.styleOrMode ?? "natural",
                 exposureEV: max(-3.0, min(arguments.primaryValue ?? 0.0, 3.0)),
+                outputFormat: arguments.targetFormatOrProfile ?? "heic"
+            )
+        case "extractAuxiliaryMaps":
+            action = .extractPhotoAuxiliaryMaps
+        case "convertHDRGainMap":
+            action = .convertHDRGainMapPhoto(
+                mode: arguments.styleOrMode ?? "sdr",
                 outputFormat: arguments.targetFormatOrProfile ?? "heic"
             )
         case "extractCinematicLUT":
@@ -1046,45 +1054,44 @@ nonisolated struct StudioVideoVisualTool: Tool {
     }
 }
 
-// 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration Tool (`videoEnhance`)
+// 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration & Intelligence Tool (`videoEnhance`)
 nonisolated struct StudioVideoEnhanceTool: Tool {
     let name = "enhanceVideo"
-    let description = "Apple Silicon VideoToolbox VTFrameProcessor, Vision & CoreImage video restoration: superResolution (2x/4x hardware upscale), frameInterpolation (60/120fps optical-flow or smooth slow-motion), temporalDenoise (hardware temporal noise reduction), motionBlur (cinematic optical-flow shutter blur), stabilize (Vision 2-pass shake stabilization), or autoEnhance (global Metal color/clarity enhancement)."
+    let description = "Apple Silicon VideoToolbox/Vision/CoreImage video lab: superResolution (2x/4x), frameInterpolation (60/120fps or slow-mo), temporalDenoise, motionBlur, stabilize, autoEnhance, blurFaces (mosaic/blur privacy), blurBackground (portrait bokeh), replaceBackground (hex/image backdrop), removeBackgroundAlpha (HEVC/ProRes transparent .mov), or smartTrackReframe (AI subject-tracking 9:16/1:1/4:5)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Video restoration/enhancement operation.", .anyOf([
+        @Guide(description: "Video restoration, privacy, matting, or subject-tracking operation.", .anyOf([
             "superResolution", "frameInterpolation", "temporalDenoise",
-            "motionBlur", "stabilize", "autoEnhance"
+            "motionBlur", "stabilize", "autoEnhance",
+            "blurFaces", "blurBackground", "replaceBackground",
+            "removeBackgroundAlpha", "smartTrackReframe"
         ]))
         var operation: String
 
-        @Guide(description: "For superResolution: scale factor (2 or 4, default 2).")
-        var scaleFactor: Int?
+        @Guide(description: "For superResolution: scale (2 or 4). For frameInterpolation: multiplier (2 or 4).")
+        var scaleOrMultiplier: Int?
 
-        @Guide(description: "For frameInterpolation: frame rate or slow-motion multiplier (2 or 4, default 2).")
-        var frameMultiplier: Int?
+        @Guide(description: "For frameInterpolation: true for slow-motion. For blurFaces: true for pixel mosaic, false for Gaussian blur. For autoEnhance: true for clarity sharpening.")
+        var toggleOption: Bool?
 
-        @Guide(description: "For frameInterpolation: true for smooth optical-flow slow-motion instead of higher FPS playback.")
-        var slowMotion: Bool?
-
-        @Guide(description: "For temporalDenoise (0.1–1.0, default 0.55), stabilize smoothness (0.2–1.0, default 0.65), or motionBlur (1–100, default 50).")
+        @Guide(description: "For temporalDenoise (0.1–1.0), stabilize smoothness (0.2–1.0), motionBlur (1–100), or blurBackground blur radius (4–48, default 18).")
         var strength: Double?
 
-        @Guide(description: "For autoEnhance: true to also apply subtle Metal unsharp-mask clarity (default true).")
-        var sharpen: Bool?
+        @Guide(description: "For smartTrackReframe: aspect ratio (9:16, 1:1, 4:5, 16:9). For replaceBackground: solid hex color (e.g. #00FF00, #FFFFFF). For removeBackgroundAlpha: codec (hevc or prores).")
+        var aspectOrBackdrop: String?
     }
 
     func call(arguments: Arguments) async throws -> String {
         let action: StudioResolvedAction
         switch arguments.operation {
         case "superResolution":
-            let scale = Double(arguments.scaleFactor ?? 2)
+            let scale = Double(arguments.scaleOrMultiplier ?? 2)
             action = .upscaleVideoSuperResolution(scaleFactor: scale >= 3.0 ? 4.0 : 2.0)
         case "frameInterpolation":
-            let mult = (arguments.frameMultiplier ?? 2) >= 4 ? 4 : 2
-            action = .interpolateVideoFrameRate(multiplier: mult, slowMotion: arguments.slowMotion ?? false)
+            let mult = (arguments.scaleOrMultiplier ?? 2) >= 4 ? 4 : 2
+            action = .interpolateVideoFrameRate(multiplier: mult, slowMotion: arguments.toggleOption ?? false)
         case "temporalDenoise":
             let raw = arguments.strength ?? 0.55
             let normalized = raw > 1.0 ? (raw / 100.0) : raw
@@ -1098,9 +1105,21 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
             let normalized = raw > 1.0 ? (raw / 100.0) : raw
             action = .stabilizeVideoWithVision(smoothness: max(0.2, min(normalized, 1.0)))
         case "autoEnhance":
-            action = .autoEnhanceVideo(sharpen: arguments.sharpen ?? true)
+            action = .autoEnhanceVideo(sharpen: arguments.toggleOption ?? true)
+        case "blurFaces":
+            action = .blurFacesInVideo(mosaic: arguments.toggleOption ?? true)
+        case "blurBackground":
+            action = .blurVideoBackground(blurRadius: max(4.0, min(arguments.strength ?? 18.0, 48.0)))
+        case "replaceBackground":
+            action = .replaceVideoBackground(hexColor: arguments.aspectOrBackdrop ?? "#00FF00")
+        case "removeBackgroundAlpha":
+            action = .removeVideoBackgroundWithAlpha(codec: arguments.aspectOrBackdrop ?? "hevc")
+        case "smartTrackReframe":
+            let raw = arguments.aspectOrBackdrop?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "9:16"
+            let valid: Set<String> = ["9:16", "1:1", "4:5", "16:9"]
+            action = .smartSubjectReframeVideo(aspectRatio: valid.contains(raw) ? raw : "9:16")
         default:
-            action = .autoEnhanceVideo(sharpen: arguments.sharpen ?? true)
+            action = .autoEnhanceVideo(sharpen: arguments.toggleOption ?? true)
         }
         return try await context.executeAction(action)
     }

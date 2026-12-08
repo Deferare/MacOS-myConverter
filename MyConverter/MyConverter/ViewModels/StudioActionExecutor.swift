@@ -4868,6 +4868,202 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .blurFacesInVideo(mosaic):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.blurFacesInVideo(
+                    videoFile,
+                    mosaic: mosaic,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            let title = mosaic ? String(localized: "Video Face Mosaic") : String(localized: "Video Face Blur")
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Anonymized faces across \(saved.count) videos using Apple Vision.")
+                    : String(localized: "Processed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: title,
+                systemImage: "eye.slash.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .blurVideoBackground(blurRadius):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.blurVideoBackground(
+                    videoFile,
+                    blurRadius: blurRadius,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied Vision portrait background blur to \(saved.count) videos.")
+                    : String(localized: "Blurred background on \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Video Portrait Bokeh"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .replaceVideoBackground(hexColor):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            let bgImage = files.first(where: { isImageFile($0) })
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.replaceVideoBackground(
+                    videoFile,
+                    hexColor: hexColor,
+                    backgroundImageFile: bgImage,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Replaced video background across \(saved.count) videos with Apple Vision.")
+                    : String(localized: "Replaced background on \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Replace Video Background"),
+                systemImage: "person.and.background.dotted",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .removeVideoBackgroundWithAlpha(codec):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.removeVideoBackgroundWithAlpha(
+                    videoFile,
+                    codec: codec,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Exported \(saved.count) transparent-background alpha videos (.mov).")
+                    : String(localized: "Exported \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Transparent Alpha Video"),
+                systemImage: "person.and.background.dotted",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .smartSubjectReframeVideo(aspectRatio):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.smartSubjectReframeVideo(
+                    videoFile,
+                    aspectRatio: aspectRatio,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Smart-tracked & reframed \(saved.count) videos to \(aspectRatio).")
+                    : String(localized: "Smart-tracked & reframed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "AI Subject-Track Reframe"),
+                systemImage: "viewfinder",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .extractPhotoAuxiliaryMaps:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioImageIOAppleEngines.extractPhotoAuxiliaryMaps(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.mapCount == 0
+                    ? String(localized: "No embedded ImageIO auxiliary maps (Depth, Portrait Matte, or HDR Gain Map) were found.")
+                    : String(localized: "Extracted \(res.mapCount) embedded ImageIO auxiliary map(s) as PNG."),
+                actionLabel: String(localized: "Photo Depth & HDR Maps"),
+                systemImage: "sun.max.trianglebadge.exclamationmark",
+                textOutput: res.reportText,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .convertHDRGainMapPhoto(mode, outputFormat):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, imageFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioImageIOAppleEngines.convertHDRGainMapPhoto(
+                    imageFile,
+                    mode: mode,
+                    outputFormat: outputFormat,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Converted \(saved.count) photos with ImageIO HDR Gain Map pipeline (\(lastDetail)).")
+                    : String(localized: "Converted \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "HDR Gain Map Convert"),
+                systemImage: "sun.max.trianglebadge.exclamationmark",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

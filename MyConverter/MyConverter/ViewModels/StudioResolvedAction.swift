@@ -330,6 +330,13 @@ nonisolated enum StudioResolvedAction: Sendable {
     case applyVideoMotionBlur(strength: Int)
     case stabilizeVideoWithVision(smoothness: Double)
     case autoEnhanceVideo(sharpen: Bool)
+    case blurFacesInVideo(mosaic: Bool)
+    case blurVideoBackground(blurRadius: Double)
+    case replaceVideoBackground(hexColor: String)
+    case removeVideoBackgroundWithAlpha(codec: String)
+    case smartSubjectReframeVideo(aspectRatio: String)
+    case extractPhotoAuxiliaryMaps
+    case convertHDRGainMapPhoto(mode: String, outputFormat: String)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -753,6 +760,16 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .applyVideoMotionBlur: String(localized: "Applying optical-flow motion blur with VideoToolbox…")
         case .stabilizeVideoWithVision: String(localized: "Stabilizing video motion with Vision & Metal…")
         case .autoEnhanceVideo: String(localized: "Auto-enhancing video color & clarity on GPU…")
+        case let .blurFacesInVideo(mosaic):
+            mosaic
+                ? String(localized: "Applying Vision face mosaic across video frames…")
+                : String(localized: "Applying Vision face blur across video frames…")
+        case .blurVideoBackground: String(localized: "Blurring video background with Vision Person Segmentation…")
+        case .replaceVideoBackground: String(localized: "Replacing video background with Vision & Metal…")
+        case .removeVideoBackgroundWithAlpha: String(localized: "Exporting transparent-background alpha video (.mov)…")
+        case let .smartSubjectReframeVideo(ratio): String(localized: "Tracking subject & reframing video to \(ratio) with Vision…")
+        case .extractPhotoAuxiliaryMaps: String(localized: "Extracting ImageIO depth, portrait matte & HDR Gain Map…")
+        case .convertHDRGainMapPhoto: String(localized: "Converting HDR Gain Map photo with ImageIO…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1167,6 +1184,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "wind"
         case .stabilizeVideoWithVision:
             "gyroscope"
+        case .blurFacesInVideo:
+            "eye.slash.fill"
+        case .blurVideoBackground:
+            "camera.aperture"
+        case .replaceVideoBackground, .removeVideoBackgroundWithAlpha:
+            "person.and.background.dotted"
+        case .smartSubjectReframeVideo:
+            "viewfinder"
+        case .extractPhotoAuxiliaryMaps, .convertHDRGainMapPhoto:
+            "sun.max.trianglebadge.exclamationmark"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

@@ -22772,6 +22772,16 @@
         }
       }
     },
+    "Applied %@ to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Applied %1$@ to %2$@."
+          }
+        }
+      }
+    },
     "Applied 35mm vintage film look with grain and vignette to %lld photo(s)." : {
 
     },
@@ -22835,6 +22845,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已為 %lld 張照片套用電影級景深虛化。"
+          }
+        }
+      }
+    },
+    "Applied cinematic motion blur to %lld videos (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Applied cinematic motion blur to %1$lld videos (%2$@)."
           }
         }
       }
@@ -23989,6 +24009,9 @@
       }
     },
     "Applying media preset" : {
+
+    },
+    "Applying optical-flow motion blur with VideoToolbox…" : {
 
     },
     "Applying Preset" : {
@@ -28683,6 +28706,25 @@
 
     },
     "Auto-Crop Black Bars" : {
+
+    },
+    "Auto-Enhance Video" : {
+
+    },
+    "Auto-enhanced %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Auto-enhanced %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Auto-enhanced color & clarity for %lld videos on Metal GPU." : {
+
+    },
+    "Auto-enhancing video color & clarity on GPU…" : {
 
     },
     "Auto-fixed" : {
@@ -71457,6 +71499,19 @@
     "denoise" : {
 
     },
+    "Denoised %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Denoised %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Denoising video temporally with VideoToolbox…" : {
+
+    },
     "depth" : {
 
     },
@@ -78905,6 +78960,9 @@
           }
         }
       }
+    },
+    "Enhancing video on Apple Silicon" : {
+
     },
     "Enhancing voice clarity on-device…" : {
       "localizations" : {
@@ -93681,6 +93739,9 @@
         }
       }
     },
+    "Frame Interpolation" : {
+
+    },
     "Frame Rate" : {
       "localizations" : {
         "de" : {
@@ -104275,6 +104336,9 @@
           }
         }
       }
+    },
+    "Interpolating video frame rate with VideoToolbox…" : {
+
     },
     "Interpreting your prompt & attached files on-device" : {
       "localizations" : {
@@ -122285,6 +122349,12 @@
         }
       }
     },
+    "Optical-Flow Motion Blur" : {
+
+    },
+    "Optical-Flow Slow-Motion" : {
+
+    },
     "optimize" : {
 
     },
@@ -129952,6 +130022,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已處理「%1$@」：%2$@ → %3$@ LUFS（峰值 %4$@ dBTP）。"
+          }
+        }
+      }
+    },
+    "Processed %@ with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Processed %1$@ with %2$@."
+          }
+        }
+      }
+    },
+    "Processed %lld videos with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Processed %1$lld videos with %2$@."
           }
         }
       }
@@ -140360,6 +140450,9 @@
           }
         }
       }
+    },
+    "Rendering smooth optical-flow slow-motion with VideoToolbox…" : {
+
     },
     "Rendering trend line chart PNG…" : {
       "localizations" : {
@@ -161262,6 +161355,22 @@
     "ssl" : {
 
     },
+    "Stabilized %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stabilized %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Stabilized %lld videos with Apple Vision & Metal." : {
+
+    },
+    "Stabilizing video motion with Vision & Metal…" : {
+
+    },
     "Stack all %lld aligned photos into a silky ND long-exposure (.png)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -165335,6 +165444,9 @@
     "super resolution" : {
 
     },
+    "Super-Resolution %@" : {
+
+    },
     "supported" : {
 
     },
@@ -168330,6 +168442,19 @@
     },
     "tempo" : {
 
+    },
+    "Temporal Video Denoise" : {
+
+    },
+    "Temporally denoised %lld videos (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Temporally denoised %1$lld videos (%2$@)."
+          }
+        }
+      }
     },
     "terms" : {
 
@@ -182695,6 +182820,26 @@
     "Upscale multiplier (2.0 or 4.0)." : {
 
     },
+    "Upscaled %@ (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Upscaled %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Upscaled %lld videos by %@ using Apple Silicon Super-Resolution." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Upscaled %1$lld videos by %2$@ using Apple Silicon Super-Resolution."
+          }
+        }
+      }
+    },
     "Upscaled and denoised %lld image(s) by %@ on GPU." : {
       "localizations" : {
         "en" : {
@@ -182833,6 +182978,9 @@
           }
         }
       }
+    },
+    "Upscaling video with VideoToolbox Super-Resolution…" : {
+
     },
     "usdz" : {
 
@@ -185525,6 +185673,9 @@
 
     },
     "Vision Subject Mask" : {
+
+    },
+    "Vision Video Stabilize" : {
 
     },
     "Vision Video Storyboard" : {
