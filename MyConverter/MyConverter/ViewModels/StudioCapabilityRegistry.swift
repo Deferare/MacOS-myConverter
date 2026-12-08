@@ -299,6 +299,99 @@ enum StudioCapabilityRegistry {
         }.joined(separator: "\n")
     }
 
+    /// Deterministic fingerprint derived from all registered `descriptors` so suggestion
+    /// and live-autocomplete caches automatically invalidate whenever any tool or domain changes.
+    nonisolated static let capabilityFingerprint: String = {
+        var hash: UInt64 = 0xcbf29ce484222325
+        let prime: UInt64 = 0x100000001b3
+        func mix(_ text: String) {
+            for byte in text.utf8 {
+                hash ^= UInt64(byte)
+                hash &*= prime
+            }
+            hash ^= 0x1f
+            hash &*= prime
+        }
+        for desc in descriptors {
+            mix(desc.id)
+            mix(desc.toolName)
+            mix(desc.domain?.rawValue ?? "core")
+            mix(String(desc.minFileCount))
+            mix(desc.supportedKinds.map(\.rawValue).sorted().joined(separator: ","))
+            mix(desc.suggestionCapabilityLine)
+        }
+        return String(hash, radix: 16)
+    }()
+
+    /// Returns true when a Tier-2 domain frequently chains with `transcodeMedia`
+    /// so 4K on-device context budgets reserve a slot for `transcodeMedia` only when relevant.
+    nonisolated static func isTranscodeAdjacentDomain(_ domain: StudioMediaDomain) -> Bool {
+        switch domain {
+        case .pdfTools, .documentAndText, .devAndDataLab, .knowledgeAndResearchLab, .templatesAndUtilities:
+            return false
+        default:
+            return true
+        }
+    }
+
+    /// Single-source-of-truth localized step label for every registered Studio tool name.
+    nonisolated static func stepDisplayName(forToolName toolName: String) -> String {
+        switch toolName {
+        case "activateMediaToolkit":
+            return String(localized: "Selecting Apple native toolkit…")
+        case "transcodeMedia":
+            return String(localized: "Transcoding media")
+        case "inspectOrCompareMedia":
+            return String(localized: "Inspecting media")
+        case "manageWorkspaceFiles":
+            return String(localized: "Organizing workspace files")
+        case "askUserClarification":
+            return String(localized: "Preparing quick options…")
+        case "editVideoTimeline", "styleAndMixVideo":
+            return String(localized: "Editing video")
+        case "extractVideoVisuals":
+            return String(localized: "Analyzing video frames")
+        case "transformImages", "styleImages":
+            return String(localized: "Processing images")
+        case "proColorAndRAW":
+            return String(localized: "Grading color & RAW")
+        case "visionMedia":
+            return String(localized: "Running Apple Vision")
+        case "editAudio":
+            return String(localized: "Editing audio")
+        case "proAudioDSP":
+            return String(localized: "Mastering audio DSP")
+        case "composeImages":
+            return String(localized: "Composing media")
+        case "editPDF":
+            return String(localized: "Editing PDF")
+        case "processDocuments":
+            return String(localized: "Processing document")
+        case "speechAndSubtitles":
+            return String(localized: "Speech & subtitles")
+        case "creativeStudio":
+            return String(localized: "Crafting creative output")
+        case "bundleFilesAsZIP", "renameFiles":
+            return String(localized: "Packaging files")
+        case "convertMedia":
+            return String(localized: "Applying media preset")
+        case "mediaAILab":
+            return String(localized: "Running Media AI Lab")
+        case "designAndMotionLab":
+            return String(localized: "Running Design & Motion Lab")
+        case "devAndDataLab":
+            return String(localized: "Running Dev & Data Lab")
+        case "knowledgeAndResearchLab":
+            return String(localized: "Synthesizing research & notes")
+        case "chartsAndCards":
+            return String(localized: "Generating chart or card")
+        case "pdfTemplates":
+            return String(localized: "Building PDF template")
+        default:
+            return String(localized: "Running Studio tool")
+        }
+    }
+
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
     /// autocomplete, follow-up, and prompt-enhancement sessions directly from `descriptors`.
     nonisolated static func capabilitiesSummary(
@@ -308,6 +401,7 @@ enum StudioCapabilityRegistry {
         hasPDFs: Bool = false,
         hasZIPs: Bool = false,
         hasTextDocuments: Bool = false,
+        hasTranscodableMedia: Bool? = nil,
         fileCount: Int = 1
     ) -> String {
         var kinds = Set<StudioMediaKind>()
@@ -319,8 +413,12 @@ enum StudioCapabilityRegistry {
         if hasTextDocuments { kinds.insert(.text) }
 
         let effectiveCount = max(0, fileCount)
+        let effectiveTranscodable = hasTranscodableMedia ?? (hasVideos || hasImages || hasAudio)
         let matching = descriptors.filter { desc in
             guard effectiveCount >= desc.minFileCount else { return false }
+            if desc.id == "core-transcode" && !effectiveTranscodable {
+                return false
+            }
             return kinds.isEmpty || !desc.supportedKinds.isDisjoint(with: kinds)
         }
         let maxLineChars: Int = {

@@ -233,8 +233,10 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         add(makeLiveActivateToolkitTool())
 
         // 3. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
-        // so format/codec/FFmpeg chaining stays available even under a 4-tool on-device budget.
-        if liveSupportsTranscode, combined.count < maxTier2Tools {
+        // and either the device has an expanded 8K+ budget or the active domain is media-transcode-adjacent,
+        // protecting 4K context windows on mixed document/PDF/dev workflows.
+        let latestSupportsTranscodeChaining = orderedDomains.last.map(StudioCapabilityRegistry.isTranscodeAdjacentDomain) ?? true
+        if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining), combined.count < maxTier2Tools {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
             add(transcodeTool)
@@ -301,60 +303,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     }
 
     private func friendlyToolStepName(toolName: String) -> String {
-        switch toolName {
-        case "activateMediaToolkit":
-            return String(localized: "Selecting Apple native toolkit…")
-        case "transcodeMedia":
-            return String(localized: "Transcoding media")
-        case "inspectOrCompareMedia":
-            return String(localized: "Inspecting media")
-        case "manageWorkspaceFiles":
-            return String(localized: "Organizing workspace files")
-        case "askUserClarification":
-            return String(localized: "Preparing quick options…")
-        case "editVideoTimeline", "styleAndMixVideo":
-            return String(localized: "Editing video")
-        case "extractVideoVisuals":
-            return String(localized: "Analyzing video frames")
-        case "transformImages", "styleImages":
-            return String(localized: "Processing images")
-        case "proColorAndRAW":
-            return String(localized: "Grading color & RAW")
-        case "visionMedia":
-            return String(localized: "Running Apple Vision")
-        case "editAudio":
-            return String(localized: "Editing audio")
-        case "proAudioDSP":
-            return String(localized: "Mastering audio DSP")
-        case "composeImages":
-            return String(localized: "Composing media")
-        case "editPDF":
-            return String(localized: "Editing PDF")
-        case "processDocuments":
-            return String(localized: "Processing document")
-        case "speechAndSubtitles":
-            return String(localized: "Speech & subtitles")
-        case "creativeStudio":
-            return String(localized: "Crafting creative output")
-        case "bundleFilesAsZIP", "renameFiles":
-            return String(localized: "Packaging files")
-        case "convertMedia":
-            return String(localized: "Applying media preset")
-        case "mediaAILab":
-            return String(localized: "Running Media AI Lab")
-        case "designAndMotionLab":
-            return String(localized: "Running Design & Motion Lab")
-        case "devAndDataLab":
-            return String(localized: "Running Dev & Data Lab")
-        case "knowledgeAndResearchLab":
-            return String(localized: "Synthesizing research & notes")
-        case "chartsAndCards":
-            return String(localized: "Generating chart or card")
-        case "pdfTemplates":
-            return String(localized: "Building PDF template")
-        default:
-            return String(localized: "Running Studio tool")
-        }
+        StudioCapabilityRegistry.stepDisplayName(forToolName: toolName)
     }
 
     private func friendlyToolCallWhisper(toolName: String, stepNumber: Int) -> String {
@@ -399,11 +348,20 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             // Count every activateMediaToolkit invocation (including invalid/duplicate ones)
             // so a confused model can never spin indefinitely before hitting maxToolkitSwaps.
             toolkitSwapCount.wrappedValue += 1
+            let wasInvalidDomain = await context.consumeRecoverableFailureFlag()
             if lastToolkitSwapApplied.wrappedValue {
                 awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
                 lastToolCallFailed.wrappedValue = false
-            } else {
+            } else if wasInvalidDomain {
+                lastToolCallFailed.wrappedValue = true
                 awaitingMountedToolExecution.wrappedValue = false
+            } else {
+                // Duplicate activation of an already-mounted domain: keep .required active if
+                // a mounted tool is still awaiting execution so the model executes it next.
+                lastToolCallFailed.wrappedValue = false
+                if !activeDomainQueue.wrappedValue.isEmpty && toolCallCount.wrappedValue == 0 {
+                    awaitingMountedToolExecution.wrappedValue = true
+                }
             }
             lastToolkitSwapApplied.wrappedValue = false
         } else if toolCall.toolName == "manageWorkspaceFiles" {

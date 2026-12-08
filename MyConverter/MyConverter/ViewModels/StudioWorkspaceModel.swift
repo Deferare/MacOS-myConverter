@@ -297,7 +297,8 @@ final class StudioWorkspaceModel {
             return
         }
         let normalizedKey = query.lowercased()
-        if let cached = aiLiveTypingCache[normalizedKey], !cached.isEmpty {
+        let cacheKey = "\(StudioCapabilityRegistry.capabilityFingerprint)|\(normalizedKey)"
+        if let cached = aiLiveTypingCache[cacheKey], !cached.isEmpty {
             liveTypingQueryKey = normalizedKey
             aiLiveTypingSuggestions = cached
             return
@@ -376,7 +377,7 @@ final class StudioWorkspaceModel {
             if self.aiLiveTypingCache.count > 24 {
                 self.aiLiveTypingCache.removeAll()
             }
-            self.aiLiveTypingCache[normalizedKey] = items
+            self.aiLiveTypingCache[cacheKey] = items
             self.liveTypingQueryKey = normalizedKey
             self.aiLiveTypingSuggestions = items
         }
@@ -514,7 +515,7 @@ final class StudioWorkspaceModel {
     // MARK: - File Management
 
     func addFiles(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
+        guard !isRunning, !urls.isEmpty else { return }
         let expanded = OutputPathUtilities.expandImportedURLs(urls)
         let incoming = expanded.files.isEmpty ? urls : expanded.files
         var existingPaths = Set(attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) })
@@ -548,6 +549,7 @@ final class StudioWorkspaceModel {
     }
 
     func removeFile(_ url: URL) {
+        guard !isRunning else { return }
         let path = url.standardizedFileURL.path(percentEncoded: false)
         attachedURLs.removeAll { $0.standardizedFileURL.path(percentEncoded: false) == path }
         if let scoped = activeSecurityScopedURLs.removeValue(forKey: path) {
@@ -1131,7 +1133,9 @@ final class StudioWorkspaceModel {
         if !query.isEmpty {
             return aiLiveTypingSuggestions
         }
-        if latestResult != nil && !promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        // Result cards render their own adaptive follow-up pills; keep the area above the card uncluttered
+        // until the user dismisses the result or begins typing a new command.
+        if latestResult != nil {
             return []
         }
 
@@ -1143,11 +1147,6 @@ final class StudioWorkspaceModel {
             }
         }
 
-        if let result = latestResult {
-            for (idx, text) in contextualFollowUpPrompts(for: result).prefix(3).enumerated() {
-                appendUnique(StudioSuggestionItem(id: "followup-\(result.id.uuidString.prefix(5))-\(idx)", prompt: text, siriHint: text))
-            }
-        }
         if let pinned = pinnedPrompts.first {
             appendUnique(StudioSuggestionItem(id: "pin-\(pinned.hashValue)", prompt: pinned, siriHint: pinned))
         }

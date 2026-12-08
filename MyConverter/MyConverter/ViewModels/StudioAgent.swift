@@ -1246,6 +1246,9 @@ extension StudioAgentRunner {
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let effectiveExts = result.outputFiles.isEmpty ? attachedExtensions : result.outputFiles.map(\.fileExtension)
         let classified = StudioCapabilityRegistry.classifyExtensions(effectiveExts)
+        let hasTranscodable = classified.hasVideos || classified.hasImages || classified.hasAudio || effectiveExts.contains {
+            StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
+        }
         let effectiveCount = result.outputFiles.isEmpty ? max(1, attachedExtensions.count) : result.outputFiles.count
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: classified.hasVideos,
@@ -1254,6 +1257,7 @@ extension StudioAgentRunner {
             hasPDFs: classified.hasPDFs,
             hasZIPs: classified.hasZIPs,
             hasTextDocuments: hasText || classified.hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
             fileCount: effectiveCount
         )
         let instructions = """
@@ -1352,6 +1356,9 @@ extension StudioAgentRunner {
         let avoidBlock = recentPrompts.isEmpty
             ? ""
             : "\nAvoid repeating these recent prompts: " + recentPrompts.prefix(4).joined(separator: " | ")
+        let hasTranscodable = hasVideos || hasImages || hasAudio || filenames.contains {
+            StudioCapabilityRegistry.isTranscodableMediaFilename($0)
+        }
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: hasVideos,
             hasImages: hasImages,
@@ -1359,6 +1366,7 @@ extension StudioAgentRunner {
             hasPDFs: hasPDFs,
             hasZIPs: effectiveHasZIPs,
             hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
             fileCount: filenames.count
         )
         let scopeNote = filenames.isEmpty
@@ -1467,6 +1475,9 @@ extension StudioAgentRunner {
         let flowBlock = (typingFlowHint?.isEmpty == false)
             ? "\nDetected typing flow & destination intent: \(typingFlowHint!)"
             : ""
+        let hasTranscodable = hasVideos || hasImages || hasAudio || attachedExtensions.contains {
+            StudioCapabilityRegistry.isTranscodableMediaFilename("file.\($0)")
+        }
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: hasVideos,
             hasImages: hasImages,
@@ -1474,6 +1485,7 @@ extension StudioAgentRunner {
             hasPDFs: hasPDFs,
             hasZIPs: hasZIPs,
             hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
             fileCount: fileCount
         )
         let instructions = """
@@ -1566,6 +1578,7 @@ extension StudioAgentRunner {
         let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
         let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
+        let hasTranscodable = hasVideos || hasImages || hasAudio
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: hasVideos,
             hasImages: hasImages,
@@ -1573,6 +1586,7 @@ extension StudioAgentRunner {
             hasPDFs: hasPDFs,
             hasZIPs: hasZIPs,
             hasTextDocuments: hasTextDocuments,
+            hasTranscodableMedia: hasTranscodable,
             fileCount: fileCount
         )
         let instructions = """

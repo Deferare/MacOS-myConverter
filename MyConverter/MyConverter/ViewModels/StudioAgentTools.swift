@@ -91,7 +91,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
             let validList = allowedDomainNames.isEmpty
                 ? StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
                 : allowedDomainNames.joined(separator: ", ")
-            return "No valid domain specified. Choose from: \(validList)."
+            return await context.markRecoverableToolFailure("No valid domain specified. Choose from: \(validList).")
         }
         let capped = Array(parsed.prefix(maxActiveDomains))
         let mountedNames = capped.flatMap { domain in

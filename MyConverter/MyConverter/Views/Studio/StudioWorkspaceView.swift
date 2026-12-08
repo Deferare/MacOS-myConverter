@@ -463,7 +463,7 @@ struct StudioWorkspaceView: View {
 
                 commandComposerSection
                     .padding(.horizontal, isCompact ? 16 : 20)
-                    .padding(.vertical, isCompact ? 12 : 15)
+                    .padding(.vertical, isCompact ? 10 : 13)
             }
         }
         .overlay {
@@ -485,9 +485,9 @@ struct StudioWorkspaceView: View {
                     .transition(.opacity)
             }
         }
-        .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.008 : 1.0))
+        .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.01 : (isPromptFocused && !model.isRunning ? 1.003 : 1.0)))
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isDropTargeted)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isPromptFocused)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80), value: isPromptFocused)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleFileDrop(providers: providers)
         }
@@ -545,18 +545,8 @@ struct StudioWorkspaceView: View {
     }
 
     private var commandComposerSection: some View {
-        HStack(alignment: .center, spacing: 11) {
-            Image(systemName: "sparkles")
-                .font(isCompact ? .subheadline.weight(.semibold) : .body.weight(.semibold))
-                .foregroundStyle(
-                    (isPromptFocused || !model.promptText.isEmpty || model.isRunning)
-                        ? activeTint
-                        : Color.secondary
-                )
-                .symbolEffect(.pulse, options: .repeating, isActive: (model.isRunning || model.isEnhancingPrompt) && !reduceMotion)
-                .frame(width: 24, height: 24)
-                .animation(.easeInOut(duration: 0.22), value: isPromptFocused)
-
+        let trimmedDraftCount = model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).count
+        return HStack(alignment: .center, spacing: 10) {
             TextField(
                 model.attachedURLs.isEmpty
                     ? "Ask Studio anything, or drop files above…"
@@ -577,12 +567,13 @@ struct StudioWorkspaceView: View {
             .opacity(model.isEnhancingPrompt ? 0.62 : (model.isRunning ? 0.58 : 1.0))
             .animation(.easeInOut(duration: 0.20), value: model.isEnhancingPrompt)
             .animation(.easeInOut(duration: 0.20), value: model.isRunning)
+            .padding(.leading, 2)
             .padding(.vertical, 3)
 
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
                     if !model.isRunning
-                        && !model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        && trimmedDraftCount >= 3
                         && SmartPresetAssistant.availability == .available {
                         Button {
                             model.enhanceCurrentPrompt()
@@ -604,6 +595,7 @@ struct StudioWorkspaceView: View {
                     runActionButton
                 }
             }
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80), value: trimmedDraftCount >= 3)
         }
     }
 
@@ -791,45 +783,44 @@ struct StudioWorkspaceView: View {
 
                             Spacer(minLength: 6)
 
-                            GlassEffectContainer(spacing: 6) {
-                                HStack(spacing: 6) {
-                                    HStack(spacing: 5) {
-                                        Circle()
-                                            .fill(isCompletedBeat ? Color.green : phasePrimary)
-                                            .frame(width: 5.5, height: 5.5)
-                                            .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
-                                        Text("\(percentage)%")
-                                            .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
-                                            .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
-                                            .contentTransition(.numericText(countsDown: false))
-                                    }
-                                    .padding(.horizontal, 9.5)
-                                    .padding(.vertical, 4)
-                                    .glassEffect(
-                                        .regular.tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12)),
-                                        in: Capsule()
-                                    )
-                                    .overlay {
-                                        Capsule()
-                                            .strokeBorder(
-                                                LinearGradient(
-                                                    colors: [.white.opacity(colorScheme == .dark ? 0.30 : 0.62), .clear],
-                                                    startPoint: .top,
-                                                    endPoint: .bottom
-                                                ),
-                                                lineWidth: 0.65
-                                            )
-                                    }
-                                    .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
-
+                            let hasExpandableDetail = nodes.count >= 2 || (model.livePlanSummary?.isEmpty == false)
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(isCompletedBeat ? Color.green : phasePrimary)
+                                    .frame(width: 5.5, height: 5.5)
+                                    .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
+                                Text("\(percentage)%")
+                                    .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
+                                    .contentTransition(.numericText(countsDown: false))
+                                if hasExpandableDetail {
                                     Image(systemName: "chevron.down")
-                                        .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(.secondary)
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle((isCompletedBeat ? Color.green : phasePrimary).opacity(0.75))
                                         .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
-                                        .frame(width: 26, height: 26)
-                                        .glassEffect(.regular.interactive(), in: Circle())
+                                        .padding(.leading, 1)
                                 }
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .glassEffect(
+                                .regular
+                                    .tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12))
+                                    .interactive(),
+                                in: Capsule()
+                            )
+                            .overlay {
+                                Capsule()
+                                    .strokeBorder(
+                                        LinearGradient(
+                                            colors: [.white.opacity(colorScheme == .dark ? 0.30 : 0.62), .clear],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        ),
+                                        lineWidth: 0.65
+                                    )
+                            }
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
                         }
                         .contentShape(Rectangle())
                     }
@@ -1420,7 +1411,14 @@ struct StudioWorkspaceView: View {
                 .padding(.horizontal, 8)
             }
         }
+        .padding(model.isFilteringSuggestionsWhileTyping ? 6 : 0)
+        .background {
+            if model.isFilteringSuggestionsWhileTyping {
+                LiquidGlassControlSurface(cornerRadius: 18)
+            }
+        }
         .padding(.horizontal, isCompact ? 4 : 8)
+        .glassEffectTransition(.materialize)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: suggestions.map(\.id))
     }
 
@@ -2550,6 +2548,8 @@ struct StudioWorkspaceView: View {
                     }
                 }
             }
+            .id(result.id)
+            .transition(.opacity.combined(with: .scale(scale: 0.985)))
         }
         .overlay {
             StudioChameleonAuraOverlay(
@@ -2790,6 +2790,7 @@ struct StudioWorkspaceView: View {
     }
 
     private func handleFileDrop(providers: [NSItemProvider]) -> Bool {
+        guard !model.isRunning else { return false }
         var accepted = false
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             accepted = true
