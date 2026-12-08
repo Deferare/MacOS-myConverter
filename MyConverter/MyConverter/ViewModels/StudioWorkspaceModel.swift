@@ -781,6 +781,9 @@ final class StudioWorkspaceModel {
             self.probedFilePaths = snapshotPaths
             self.aiLiveTypingCache.removeAll()
             self.liveTypingQueryKey = ""
+            if !self.activePromptQuery.isEmpty && !self.isRunning {
+                self.scheduleLiveTypingSuggestions()
+            }
 
             guard SmartPresetAssistant.availability == .available else {
                 self.isRefreshingSuggestions = false
@@ -898,6 +901,7 @@ final class StudioWorkspaceModel {
         suggestionRotationSeed &+= 1
         resetExecutionProgressState()
         showsSuggestions = !hasExecutedInSession
+        ensureInitialSuggestionsIfNeeded()
     }
 
     func cancelExecution() {

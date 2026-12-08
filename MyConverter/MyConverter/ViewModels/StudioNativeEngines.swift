@@ -12897,6 +12897,12 @@ nonisolated extension StudioAdvancedEngines {
                             || codecLower.contains("mpeg4")
                     }
                     return true
+                case "webm":
+                    guard ["webm", "mkv"].contains(cleanSourceExt) else { return false }
+                    if let codecLower, !codecLower.isEmpty {
+                        return codecLower.contains("vp8") || codecLower.contains("vp9") || codecLower.contains("av1")
+                    }
+                    return cleanSourceExt == "webm"
                 default:
                     return false
                 }
@@ -13183,9 +13189,9 @@ nonisolated extension StudioAdvancedEngines {
                     case "webm":
                         return canSafelyCopyAudioStream ? "copy" : "libopus"
                     case "m4a", "m4r":
-                        return canSafelyCopyAudioStream ? "copy" : "aac"
+                        return canSafelyCopyAudioStream ? "copy" : "aac_at"
                     case "mp4", "mov", "m4v", "ts":
-                        return canSafelyCopyAudioStream ? "copy" : "aac"
+                        return canSafelyCopyAudioStream ? "copy" : "aac_at"
                     default:
                         return nil
                     }

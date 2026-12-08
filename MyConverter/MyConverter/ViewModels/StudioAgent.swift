@@ -542,12 +542,12 @@ enum StudioAgentRunner {
             let compactSystemPrompt: String
             if workingFiles.isEmpty {
                 compactSystemPrompt = """
-                You are MyConverter Studio on-device AI. No files attached.
+                \(Self.sharedAgentSystemHeader) No files attached.
                 Answer media questions directly in the user's language, or call `activateMediaToolkit(domains: [...])` to generate QR codes, voice TTS, posters, or documents.
                 """
             } else {
                 compactSystemPrompt = """
-                You are MyConverter Studio on-device AI. Files (\(workingFiles.count)): \(shortNames).
+                \(Self.sharedAgentSystemHeader) Files (\(workingFiles.count)): \(shortNames).
                 Call `transcodeMedia` for FFmpeg/VideoToolbox/ImageIO conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
                 """
             }

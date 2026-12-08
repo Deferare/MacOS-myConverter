@@ -403,11 +403,15 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             lastToolkitSwapApplied.wrappedValue = false
         } else if toolCall.toolName == "manageWorkspaceFiles" {
             workspaceSwitchCount.wrappedValue += 1
-            lastToolCallFailed.wrappedValue = await context.consumeRecoverableFailureFlag()
+            let failed = await context.consumeRecoverableFailureFlag()
+            lastToolCallFailed.wrappedValue = failed
             let state = await context.currentWorkspaceState()
             liveMediaKinds.wrappedValue = state.kinds
             liveFileCount.wrappedValue = state.fileCount
             liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
+            // Enforce a follow-up processing step after switching active workspace files so
+            // multi-file branching (e.g. file 1 -> videoEdit, file 2 -> imageEdit) never exits early.
+            awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0
         } else if toolCall.toolName == "askUserClarification" {
             awaitingMountedToolExecution.wrappedValue = false
             lastToolCallFailed.wrappedValue = false
@@ -478,6 +482,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         } else {
             let supportsTools = model.capabilities.contains(.toolCalling)
             let mustExecuteTool = (toolCallCount.wrappedValue == 0 && (requireInitialToolCall || (workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0)))
+                || awaitingMountedToolExecution.wrappedValue
                 || lastToolCallFailed.wrappedValue
             Profile {
                 Instructions(tier1InstructionsText)

@@ -271,7 +271,9 @@ struct StudioRegressionTests {
         #expect(registryText.contains("maxCharsPerToolOverride: Int? = nil"))
         #expect(registryText.contains("func formatLiveTool("))
         #expect(registryText.contains("extractLiveSchemaOperations(from:"))
-        #expect(registryText.contains(#"let anchorCandidates = ["operation", "preset", "outputExtension"]"#))
+        #expect(registryText.contains(#""operation", "preset", "outputExtension""#))
+        #expect(registryText.contains(#""outputFormat", "audioFormat", "containerFormat", "filterStyle", "aspectRatio""#))
+        #expect(registryText.contains("unlistedLiveDomains"))
         #expect(registryText.contains("JSONSerialization.jsonObject(with: data)"))
         #expect(registryText.contains("let anchorRanges = anchorCandidates.compactMap"))
         #expect(registryText.contains("formatLiveToolLine("))
@@ -289,6 +291,14 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("precomputedRichFileContext: cachedRichContext"))
         #expect(workspaceText.contains("initialSuggestionTask == nil, signalProbeTask == nil"))
         #expect(workspaceText.contains("if let self, !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey"))
+        #expect(workspaceText.contains("if !self.activePromptQuery.isEmpty && !self.isRunning"))
+
+        let profileText = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
+        #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0"))
+
+        let enginesText = try Self.readText(Self.viewModelsDir.appending(path: "StudioNativeEngines.swift"))
+        #expect(enginesText.contains(#"return canSafelyCopyAudioStream ? "copy" : "aac_at""#))
+        #expect(enginesText.contains(#"case "webm":"#))
 
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
         #expect(toolsText.contains("GenerationSchema(root: root, dependencies: [])"))

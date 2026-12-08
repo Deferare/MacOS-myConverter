@@ -322,7 +322,8 @@ enum StudioCapabilityRegistry {
 
     /// Returns the ordered list of Tier-2 domains relevant to the currently attached files
     /// (supports `fileCount == 0` for file-free creation workflows like QR, TTS, posters, or docs).
-    /// Strictly filters to domains that currently have at least one live compiled `FoundationModels.Tool`.
+    /// Strictly filters to domains that currently have at least one live compiled `FoundationModels.Tool`,
+    /// and automatically discovers any newly added live domain even without a static descriptor entry.
     nonisolated static func relevantDomains(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
@@ -331,7 +332,7 @@ enum StudioCapabilityRegistry {
         #if canImport(FoundationModels)
         let activeLiveDomains = Set(liveToolCatalogSnapshot.compactMap(\.domain))
         #endif
-        return descriptors.compactMap { desc -> StudioMediaDomain? in
+        var result = descriptors.compactMap { desc -> StudioMediaDomain? in
             guard let domain = desc.domain else { return nil }
             #if canImport(FoundationModels)
             guard activeLiveDomains.contains(domain) else { return nil }
@@ -340,6 +341,13 @@ enum StudioCapabilityRegistry {
             guard attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds) else { return nil }
             return domain
         }
+        #if canImport(FoundationModels)
+        let describedDomains = Set(descriptors.compactMap(\.domain))
+        for domain in StudioMediaDomain.allCases where activeLiveDomains.contains(domain) && !describedDomains.contains(domain) {
+            result.append(domain)
+        }
+        #endif
+        return result
     }
 
     /// Compact domain menu injected into the agent's Tier-1 instructions so the on-device
@@ -357,20 +365,27 @@ enum StudioCapabilityRegistry {
             guard effectiveCount >= desc.minFileCount else { return false }
             return attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds)
         }
+        #if canImport(FoundationModels)
+        let liveByDomain = Dictionary(grouping: liveToolCatalogSnapshot) { $0.domain }
+        let describedDomains = Set(descriptors.compactMap(\.domain))
+        let unlistedLiveDomains = StudioMediaDomain.allCases.filter {
+            !describedDomains.contains($0) && !(liveByDomain[$0]?.isEmpty ?? true)
+        }
+        let totalDomainCount = relevant.count + unlistedLiveDomains.count
+        #else
+        let totalDomainCount = relevant.count
+        #endif
         let perToolDescCap: Int? = {
             #if canImport(FoundationModels)
             if StudioOnDeviceModelProvider.contextSizeTokens >= 8_192 { return nil }
             #endif
-            if relevant.count >= 12 { return 110 }
-            if relevant.count >= 8 { return 150 }
+            if totalDomainCount >= 12 { return 110 }
+            if totalDomainCount >= 8 { return 150 }
             return nil
         }()
         #if canImport(FoundationModels)
-        let liveByDomain = Dictionary(grouping: liveToolCatalogSnapshot) { $0.domain }
-        return relevant.compactMap { desc -> String? in
-            guard let domain = desc.domain,
-                  let liveTools = liveByDomain[domain],
-                  !liveTools.isEmpty else {
+        func formatDomainLine(_ domain: StudioMediaDomain) -> String? {
+            guard let liveTools = liveByDomain[domain], !liveTools.isEmpty else {
                 return nil
             }
             let liveToolNames = liveTools.map { "`\($0.name)`" }.joined(separator: ", ")
@@ -384,7 +399,16 @@ enum StudioCapabilityRegistry {
                 )
             }.joined(separator: " | ")
             return "- \(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
-        }.joined(separator: "\n")
+        }
+        var lines = relevant.compactMap { desc in
+            desc.domain.flatMap(formatDomainLine)
+        }
+        for unlisted in unlistedLiveDomains {
+            if let line = formatDomainLine(unlisted) {
+                lines.append(line)
+            }
+        }
+        return lines.joined(separator: "\n")
         #else
         return relevant.map { desc in
             let summary = desc.agentCatalogSummary
@@ -578,11 +602,13 @@ enum StudioCapabilityRegistry {
                 lines.append(formatLiveTool(tool))
             }
         }
+        let describedDomains = Set(descriptors.compactMap(\.domain))
         let relevantDomainSet = Set(matching.compactMap(\.domain))
         for liveTool in liveSnapshot {
             guard !coveredToolNames.contains(liveTool.name) else { continue }
             guard liveTool.name != "manageWorkspaceFiles" else { continue }
-            if let domain = liveTool.domain, !relevantDomainSet.contains(domain) { continue }
+            if liveTool.name == "transcodeMedia" && (!effectiveTranscodable || effectiveCount == 0) { continue }
+            if let domain = liveTool.domain, describedDomains.contains(domain), !relevantDomainSet.contains(domain) { continue }
             lines.append(formatLiveTool(liveTool))
         }
         #else
@@ -599,12 +625,15 @@ enum StudioCapabilityRegistry {
         return lines.joined(separator: "\n")
     }
 
-    /// Extracts live `@Guide(.anyOf([...]))` operation/preset/format identifiers from a compiled
+    /// Extracts live `@Guide(.anyOf([...]))` operation/preset/format/style identifiers from a compiled
     /// `GenerationSchema` JSON signature across all anchor properties so even schema-only tool edits
     /// automatically surface in agent menus, initial suggestions, live autocomplete, follow-ups,
     /// and prompt enhancement without scraping unrelated property names.
     nonisolated static func extractLiveSchemaOperations(from parameterSchemaSignature: String) -> [String] {
-        let anchorCandidates = ["operation", "preset", "outputExtension"]
+        let anchorCandidates = [
+            "operation", "preset", "outputExtension",
+            "outputFormat", "audioFormat", "containerFormat", "filterStyle", "aspectRatio"
+        ]
 
         // Primary path: exact JSON Schema decoding from `JSONEncoder().encode(tool.parameters)`
         if let data = parameterSchemaSignature.data(using: .utf8),
@@ -648,7 +677,8 @@ enum StudioCapabilityRegistry {
             return []
         }
         let ignoredKeys: Set<String> = [
-            "operation", "preset", "outputExtension", "string", "object", "array", "enum", "anyOf", "type",
+            "operation", "preset", "outputExtension", "outputFormat", "audioFormat", "containerFormat", "filterStyle", "aspectRatio",
+            "string", "object", "array", "enum", "anyOf", "type",
             "description", "properties", "required", "additionalProperties", "items",
             "title", "format", "nullable", "integer", "number", "boolean"
         ]
