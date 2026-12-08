@@ -191,8 +191,15 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 tools.append(StudioMediaInspectTool(context: context))
             }
         }
-        if effectiveFileCount >= 2, tools.count < maxTier2Tools, seen.insert("manageWorkspaceFiles").inserted {
-            tools.append(StudioWorkspaceFilesTool(context: context))
+        if effectiveFileCount >= 2, !seen.contains("manageWorkspaceFiles") {
+            if tools.count >= maxTier2Tools,
+               let clarificationIdx = tools.firstIndex(where: { $0.name == "askUserClarification" }) {
+                tools.remove(at: clarificationIdx)
+                seen.remove("askUserClarification")
+            }
+            if tools.count < maxTier2Tools, seen.insert("manageWorkspaceFiles").inserted {
+                tools.append(StudioWorkspaceFilesTool(context: context))
+            }
         }
         return tools
     }

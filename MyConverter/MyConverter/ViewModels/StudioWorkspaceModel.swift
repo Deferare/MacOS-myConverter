@@ -576,7 +576,7 @@ final class StudioWorkspaceModel {
 
     func ensureInitialSuggestionsIfNeeded() {
         let fingerprintStale = lastInitialSuggestionsFingerprint != StudioCapabilityRegistry.capabilityFingerprint
-        guard !isRunning, (aiInitialSuggestions.isEmpty || fingerprintStale), initialSuggestionTask == nil else { return }
+        guard !isRunning, (aiInitialSuggestions.isEmpty || fingerprintStale), initialSuggestionTask == nil, signalProbeTask == nil else { return }
         refreshFileSignalsAndSuggestions()
     }
 
@@ -763,6 +763,11 @@ final class StudioWorkspaceModel {
         let recentSnapshot = combinedAvoidPrompts
 
         signalProbeTask = Task { [weak self] in
+            defer {
+                if !Task.isCancelled {
+                    self?.signalProbeTask = nil
+                }
+            }
             let probed = await StudioAttachmentSignalProber.probe(urls: urlsSnapshot)
             guard !Task.isCancelled, let self else { return }
             let currentPaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }

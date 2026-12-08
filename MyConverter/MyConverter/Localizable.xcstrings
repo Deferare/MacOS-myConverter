@@ -8,6 +8,7 @@
 
     },
     " · ~%llds left" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11374,6 +11375,9 @@
     "%lld differences" : {
 
     },
+    "%lld earlier steps completed" : {
+
+    },
     "%lld entries" : {
       "localizations" : {
         "de" : {
@@ -14063,6 +14067,9 @@
 
     },
     "0%" : {
+
+    },
+    "1 earlier step completed" : {
 
     },
     "1 file" : {

@@ -671,10 +671,15 @@ struct StudioWorkspaceView: View {
                         } label: {
                             Image(systemName: "wand.and.stars")
                                 .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(activeTint)
+                                .foregroundStyle(model.isEnhancingPrompt ? Self.studioSecondaryTint : activeTint)
                                 .symbolEffect(.pulse, options: .repeating, isActive: model.isEnhancingPrompt && !reduceMotion)
                                 .frame(width: 32, height: 32)
-                                .glassEffect(.regular.interactive(), in: Circle())
+                                .glassEffect(
+                                    model.isEnhancingPrompt
+                                        ? .regular.tint(Self.studioSecondaryTint.opacity(colorScheme == .dark ? 0.28 : 0.16)).interactive()
+                                        : .regular.interactive(),
+                                    in: Circle()
+                                )
                         }
                         .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.05, pressedScale: 0.92))
                         .disabled(model.isEnhancingPrompt)
@@ -792,23 +797,15 @@ struct StudioWorkspaceView: View {
 
     private var executionPhasePrimaryTint: Color {
         switch model.executionPhase {
-        case .understanding: Color(red: 0.44, green: 0.36, blue: 0.98)
-        case .planning: Color(red: 0.16, green: 0.56, blue: 0.98)
-        case .inspecting: Color(red: 0.08, green: 0.72, blue: 0.78)
-        case .executing: Self.studioPrimaryTint
-        case .synthesizing: Color(red: 0.94, green: 0.38, blue: 0.52)
         case .completed: .green
+        default: Self.studioPrimaryTint
         }
     }
 
     private var executionPhaseSecondaryTint: Color {
         switch model.executionPhase {
-        case .understanding: .cyan
-        case .planning: .teal
-        case .inspecting: .mint
-        case .executing: Self.studioSecondaryTint
-        case .synthesizing: .orange
         case .completed: .mint
+        default: Self.studioSecondaryTint
         }
     }
 
@@ -818,24 +815,23 @@ struct StudioWorkspaceView: View {
         let isCompletedBeat = model.executionPhase == .completed
         let phasePrimary = executionPhasePrimaryTint
         let phaseSecondary = executionPhaseSecondaryTint
+        let readablePhaseTint = isCompletedBeat ? Color.green : activeTint
         let headlineText = model.statusMessage ?? model.executionPhase.displayTitle
         let currentStepNumber = min(model.liveStepTrace.count + 1, max(model.estimatedTotalSteps, 1))
-        let selectedNode: StudioExecutionStepNode? = selectedStepIndex.flatMap { idx in
-            nodes.first(where: { $0.id == idx })
-        }
         let intermediateURLs = model.liveIntermediateOutputURLs
         let cardCornerRadius: CGFloat = isCompact ? 22 : 24
+        let attachedCount = model.attachedURLs.count
 
         return AnyView(LiquidGlassSurfaceCard(
             tint: phasePrimary,
             secondaryTint: phaseSecondary,
             cornerRadius: cardCornerRadius,
-            contentPadding: isCompact ? 15 : 18,
+            contentPadding: isCompact ? 16 : 20,
             tracksPointerCatchlight: true
         ) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 let hasExpandableDetail = nodes.count >= 2 || (model.livePlanSummary?.isEmpty == false)
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Button {
                         guard hasExpandableDetail else { return }
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
@@ -845,34 +841,41 @@ struct StudioWorkspaceView: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             studioLiveStatusIcon
 
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(headlineText)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.body.weight(.semibold))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                     .contentTransition(.opacity)
 
-                                if let started = model.executionStartedAt {
-                                    TimelineView(.periodic(from: started, by: 0.2)) { timeline in
-                                        let elapsed = max(0, timeline.date.timeIntervalSince(started))
-                                        let progress = model.executionProgress
-                                        let etaSuffix: String = {
-                                            guard elapsed >= 2.0, progress >= 0.15, progress < 0.96 else { return "" }
-                                            let remaining = max(1, Int((elapsed * (1.0 - progress) / progress).rounded()))
-                                            guard remaining <= 600 else { return "" }
-                                            return String(localized: " · ~\(remaining)s left")
-                                        }()
-                                        let stepMeta = model.estimatedTotalSteps > 1
-                                            ? String(localized: "Step \(currentStepNumber) of \(model.estimatedTotalSteps) · \(String(format: "%.1fs", elapsed))") + etaSuffix
-                                            : (headlineText == model.executionPhase.displayTitle
-                                                ? String(format: "%.1fs", elapsed) + etaSuffix
-                                                : "\(model.executionPhase.displayTitle) · \(String(format: "%.1fs", elapsed))" + etaSuffix)
-                                        Text(stepMeta)
-                                            .font(.caption.monospacedDigit())
+                                HStack(spacing: 7) {
+                                    if attachedCount > 0 {
+                                        Text(attachedCount == 1 ? String(localized: "1 file") : String(localized: "\(attachedCount) files"))
+                                            .font(.caption.weight(.medium).monospacedDigit())
                                             .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+
+                                        MorphingLensMiniBridge(
+                                            primaryTint: phasePrimary,
+                                            secondaryTint: phaseSecondary,
+                                            isConverting: !isCompletedBeat
+                                        )
+                                    }
+
+                                    if let started = model.executionStartedAt {
+                                        TimelineView(.periodic(from: started, by: 0.2)) { timeline in
+                                            let elapsed = max(0, timeline.date.timeIntervalSince(started))
+                                            let stepMeta = model.estimatedTotalSteps > 1
+                                                ? String(localized: "Step \(currentStepNumber) of \(model.estimatedTotalSteps) · \(String(format: "%.1fs", elapsed))")
+                                                : String(format: "%.1fs", elapsed)
+                                            Text(stepMeta)
+                                                .font(.caption.monospacedDigit())
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
                                     }
                                 }
                             }
@@ -880,27 +883,22 @@ struct StudioWorkspaceView: View {
                             Spacer(minLength: 6)
 
                             HStack(spacing: 5) {
-                                Image(systemName: "circle.fill")
-                                    .font(.system(size: 5.5))
-                                    .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
-                                    .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
                                 Text("\(percentage)%")
-                                    .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(readablePhaseTint)
                                     .contentTransition(.numericText(countsDown: false))
                                 if hasExpandableDetail {
                                     Image(systemName: "chevron.down")
                                         .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle((isCompletedBeat ? Color.green : phasePrimary).opacity(0.75))
+                                        .foregroundStyle(readablePhaseTint.opacity(0.75))
                                         .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
-                                        .padding(.leading, 1)
                                 }
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
                             .glassEffect(
                                 .regular
-                                    .tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12))
+                                    .tint(phasePrimary.opacity(colorScheme == .dark ? 0.22 : 0.12))
                                     .interactive(hasExpandableDetail),
                                 in: Capsule()
                             )
@@ -908,14 +906,14 @@ struct StudioWorkspaceView: View {
                                 Capsule()
                                     .strokeBorder(
                                         LinearGradient(
-                                            colors: [.white.opacity(colorScheme == .dark ? 0.30 : 0.62), .clear],
-                                            startPoint: .top,
-                                            endPoint: .bottom
+                                            colors: [.white.opacity(colorScheme == .dark ? 0.28 : 0.62), phasePrimary.opacity(0.18)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
                                         ),
-                                        lineWidth: 0.65
+                                        lineWidth: 0.7
                                     )
                             }
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: percentage)
                         }
                         .contentShape(Rectangle())
                     }
@@ -943,31 +941,73 @@ struct StudioWorkspaceView: View {
                     } : nil
                 )
 
-                if !isStepTraceExpanded && nodes.count >= 2 {
-                    ScrollViewReader { scrollProxy in
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            GlassEffectContainer(spacing: 6) {
-                                HStack(spacing: 6) {
-                                    ForEach(nodes) { node in
-                                        executionStepPill(node, isSelected: selectedStepIndex == node.id)
-                                            .id(node.id)
-                                    }
-                                }
-                                .padding(.vertical, 1)
-                            }
-                            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: model.liveStepTrace.count)
+                if !nodes.isEmpty {
+                    let visibleNodes: [StudioExecutionStepNode] = {
+                        guard !isStepTraceExpanded, nodes.count > 4 else { return nodes }
+                        let activeIdx = nodes.firstIndex(where: { $0.state == .active }) ?? (nodes.count - 1)
+                        let start = max(0, min(activeIdx - 1, nodes.count - 4))
+                        let end = min(nodes.count, start + 4)
+                        return Array(nodes[start..<end])
+                    }()
+                    let hiddenCount = max(0, nodes.count - visibleNodes.count)
+                    let targetFilesSubtitle: String? = {
+                        guard !model.attachedURLs.isEmpty else { return nil }
+                        if model.attachedURLs.count == 1 {
+                            return model.attachedURLs[0].lastPathComponent
                         }
-                        .onChange(of: model.liveStepTrace.count) { _, newCount in
-                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
-                                scrollProxy.scrollTo(newCount, anchor: .center)
-                            }
-                        }
-                    }
+                        return "\(model.attachedURLs[0].lastPathComponent) +\(model.attachedURLs.count - 1)"
+                    }()
 
-                    if let selectedNode {
-                        executionStepCallout(selectedNode)
+                    VStack(spacing: 0) {
+                        if hiddenCount > 0 {
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                    isStepTraceExpanded = true
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                    Text(hiddenCount == 1 ? String(localized: "1 earlier step completed") : String(localized: "\(hiddenCount) earlier steps completed"))
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "chevron.down")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            LiquidGlassHairlineDivider(leadingInset: 12)
+                        }
+
+                        ForEach(Array(visibleNodes.enumerated()), id: \.element.id) { index, node in
+                            liveActivityStepRow(
+                                node,
+                                isSelected: selectedStepIndex == node.id,
+                                phasePrimary: phasePrimary,
+                                phaseSecondary: phaseSecondary,
+                                readableTint: readablePhaseTint,
+                                fallbackDetail: node.state == .active ? (model.liveReasoningWhisper ?? targetFilesSubtitle) : nil
+                            )
                             .transition(.opacity.combined(with: .move(edge: .top)))
+
+                            if index < visibleNodes.count - 1 {
+                                LiquidGlassHairlineDivider(leadingInset: 46)
+                            }
+                        }
                     }
+                    .background {
+                        LiquidGlassControlSurface(cornerRadius: 16)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.84), value: nodes.map(\.id))
+                    .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84), value: model.liveStepTrace.count)
                 }
 
                 if !intermediateURLs.isEmpty {
@@ -1085,23 +1125,23 @@ struct StudioWorkspaceView: View {
                     .transition(.opacity)
                 }
 
-                if isStepTraceExpanded && !nodes.isEmpty {
-                    LiquidGlassHairlineDivider()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let plan = model.livePlanSummary, !plan.isEmpty {
-                            Text(plan)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-
-                        ForEach(nodes) { node in
-                            executionStepDetailRow(node)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
+                if isStepTraceExpanded, let plan = model.livePlanSummary, !plan.isEmpty {
+                    HStack(spacing: 7) {
+                        Image(systemName: "apple.intelligence")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(readablePhaseTint)
+                        Text(plan)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
                     }
-                    .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.84), value: nodes.count)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        LiquidGlassControlSurface(cornerRadius: 12)
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
         }
@@ -1145,6 +1185,145 @@ struct StudioWorkspaceView: View {
             secondaryTint: executionPhaseSecondaryTint,
             isCompleted: model.executionPhase == .completed
         )
+    }
+
+    private func liveActivityStepRow(
+        _ node: StudioExecutionStepNode,
+        isSelected: Bool,
+        phasePrimary: Color,
+        phaseSecondary: Color,
+        readableTint: Color,
+        fallbackDetail: String?
+    ) -> some View {
+        let resolvedDetail: String? = {
+            if let d = node.detail?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !d.isEmpty,
+               d.caseInsensitiveCompare(node.title) != .orderedSame {
+                return d
+            }
+            if let f = fallbackDetail?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !f.isEmpty,
+               f.caseInsensitiveCompare(node.title) != .orderedSame {
+                return f
+            }
+            return nil
+        }()
+        let isInteractive = node.outputURLs.first != nil || resolvedDetail != nil
+
+        return Button {
+            if let firstURL = node.outputURLs.first {
+                previewURL = firstURL
+            } else if resolvedDetail != nil {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
+                    selectedStepIndex = (selectedStepIndex == node.id) ? nil : node.id
+                }
+            }
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            node.state == .completed
+                                ? Color.green.opacity(colorScheme == .dark ? 0.20 : 0.12)
+                                : (node.state == .active
+                                    ? phasePrimary.opacity(colorScheme == .dark ? 0.22 : 0.12)
+                                    : Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
+                        )
+                        .frame(width: 26, height: 26)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(
+                                    node.state == .active
+                                        ? phasePrimary.opacity(colorScheme == .dark ? 0.42 : 0.24)
+                                        : (node.state == .completed ? Color.green.opacity(0.26) : Color.clear),
+                                    lineWidth: 0.7
+                                )
+                        }
+
+                    switch node.state {
+                    case .completed:
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(.green)
+                    case .active:
+                        Image(systemName: node.symbolName)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(readableTint)
+                            .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                    case .upcoming:
+                        Image(systemName: "circle.dashed")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(node.title)
+                        .font(.subheadline.weight(node.state == .active ? .semibold : .medium))
+                        .foregroundStyle(node.state == .upcoming ? .tertiary : .primary)
+                        .lineLimit(1)
+                        .contentTransition(.opacity)
+
+                    if let resolvedDetail {
+                        Text(resolvedDetail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(isSelected ? 3 : 1)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+
+                Spacer(minLength: 6)
+
+                if let firstURL = node.outputURLs.first {
+                    HStack(spacing: 4) {
+                        Image(systemName: "eye")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(node.outputCount == 1 ? String(localized: "Preview") : String(localized: "\(node.outputCount) files"))
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(readableTint)
+                    .padding(.horizontal, 8.5)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular.tint(phasePrimary.opacity(colorScheme == .dark ? 0.18 : 0.10)).interactive(), in: Capsule())
+                    .draggable(firstURL)
+                } else if let dur = node.durationSeconds {
+                    Text(String(format: "%.1fs", dur))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                } else if node.state == .active, let stepStarted = model.activeStepStartedAt {
+                    TimelineView(.periodic(from: stepStarted, by: 0.2)) { timeline in
+                        let elapsed = max(0, timeline.date.timeIntervalSince(stepStarted))
+                        Text(String(format: "%.1fs", elapsed))
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(readableTint)
+                            .padding(.horizontal, 7.5)
+                            .padding(.vertical, 3)
+                            .background(phasePrimary.opacity(colorScheme == .dark ? 0.16 : 0.10), in: Capsule())
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background {
+                if node.state == .active {
+                    LinearGradient(
+                        colors: [
+                            phasePrimary.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                            phaseSecondary.opacity(colorScheme == .dark ? 0.05 : 0.03),
+                            .clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                } else if isSelected {
+                    phasePrimary.opacity(colorScheme == .dark ? 0.08 : 0.045)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: isInteractive ? 1.006 : 1.0, pressedScale: isInteractive ? 0.99 : 1.0))
+        .help(node.outputURLs.first.map { "Quick Look: \($0.lastPathComponent)" } ?? "")
     }
 
     private func executionStepPill(_ node: StudioExecutionStepNode, isSelected: Bool) -> some View {
@@ -3433,12 +3612,26 @@ private struct StudioPromptSuggestionRow: View {
             #endif
         }
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(
-                    isActive
-                        ? accentTint.opacity(colorScheme == .dark ? (isKeyboardSelected ? 0.18 : 0.14) : (isKeyboardSelected ? 0.11 : 0.08))
-                        : Color.clear
-                )
+            if isActive {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(
+                        accentTint.opacity(colorScheme == .dark ? (isKeyboardSelected ? 0.20 : 0.14) : (isKeyboardSelected ? 0.12 : 0.08))
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.24 : 0.65),
+                                        accentTint.opacity(isKeyboardSelected ? 0.36 : 0.18)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.7
+                            )
+                    }
+            }
         }
         .contextMenu {
             Button(action: action) {
@@ -5775,6 +5968,20 @@ private struct StudioSingleOutputHeroCard: View {
                 return file.fileExtension.lowercased() == "usdz" ? "AR · 3D" : "3D"
             case .vectorSVG:
                 return "Vector"
+            case .colorLUT:
+                return "3D LUT"
+            case .encryptedVault:
+                return "Encrypted"
+            case .haptics:
+                return "Haptics"
+            case .subtitle:
+                return "Subtitles"
+            case .officeExcel, .officeWord, .presentation:
+                return "Office"
+            case .calendar:
+                return "Event"
+            case .contact:
+                return "Contact"
             case .webpage:
                 return "Interactive"
             case .archive:
@@ -10702,11 +10909,6 @@ private struct StudioAttachedMediaCard: View {
                     Spacer(minLength: 4)
 
                     if canRemove {
-                        #if os(macOS)
-                        let showRemove = isHovered
-                        #else
-                        let showRemove = true
-                        #endif
                         Button(action: onRemove) {
                             Image(systemName: "xmark")
                                 .font(.system(size: 8.5, weight: .bold))
@@ -10715,8 +10917,10 @@ private struct StudioAttachedMediaCard: View {
                                 .glassEffect(.regular.interactive(), in: Circle())
                         }
                         .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.08, pressedScale: 0.90))
-                        .opacity(showRemove ? 1 : 0)
-                        .scaleEffect(showRemove ? 1 : 0.82)
+                        #if os(macOS)
+                        .opacity(isHovered ? 1 : 0)
+                        .scaleEffect(isHovered ? 1 : 0.82)
+                        #endif
                         .accessibilityLabel(Text("Remove \(url.lastPathComponent)"))
                     }
                 }

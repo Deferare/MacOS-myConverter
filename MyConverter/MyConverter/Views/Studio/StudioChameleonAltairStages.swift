@@ -352,47 +352,6 @@ struct StudioAltairLiquidProgressRail: View {
                 .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82), value: clampedProgress)
             }
             .frame(height: 18)
-            .overlay(alignment: .topLeading) {
-                // Non-layout-shifting floating Liquid Glass milestone hover tooltip
-                if let idx = peekMilestoneIndex, idx < milestones.count {
-                    let pos = CGFloat(idx + 1) / CGFloat(max(milestones.count, 1))
-                    let targetX = railWidth > 0 ? min(max(railWidth * pos - 72, 0), max(0, railWidth - 180)) : 0
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkle")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(activeTint)
-                        Text("\(idx + 1)/\(milestones.count) · \(milestones[idx])")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3.5)
-                    .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.24 : 0.14)), in: Capsule())
-                    .offset(x: targetX, y: -26)
-                    .allowsHitTesting(false)
-                    .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.80), value: idx)
-                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
-                } else if let frac = hoverFraction, milestones.count < 2, !isCompleted {
-                    let targetX = railWidth > 0 ? min(max(railWidth * frac - 62, 0), max(0, railWidth - 140)) : 0
-                    HStack(spacing: 5) {
-                        Image(systemName: phase.symbolName)
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(activeTint)
-                        Text("\(phase.displayTitle) · \(Int((clampedProgress * 100).rounded()))%")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 9.5)
-                    .padding(.vertical, 3.5)
-                    .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.22 : 0.13)), in: Capsule())
-                    .offset(x: targetX, y: -26)
-                    .allowsHitTesting(false)
-                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
-                }
-            }
-            .zIndex(2)
             .onAppear {
                 guard !reduceMotion && !isCompleted else { return }
                 withAnimation(.easeInOut(duration: 1.9).repeatForever(autoreverses: false)) {
@@ -415,27 +374,30 @@ struct StudioAltairLiquidProgressRail: View {
                 }
             }
 
-            // Restrained live Codex OS 27 reasoning / tool-calling whisper pill (only shown when it adds info beyond statusMessage)
-            if let whisper = reasoningWhisper?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !whisper.isEmpty,
-               !isCompleted,
-               !Self.isRedundantWhisper(whisper, statusMessage: statusMessage) {
+            // Inline Liquid Glass hover milestone peek (only when hovering a multi-step rail)
+            if let idx = peekMilestoneIndex, idx < milestones.count {
+                let peekText = "\(idx + 1)/\(milestones.count) · \(milestones[idx])"
                 Button {
                     onTapRail?()
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "apple.intelligence")
+                        Image(systemName: "sparkle")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(activeTint)
-                        Text(whisper)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
+                        Text(peekText)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
                     .padding(.horizontal, 9.5)
                     .padding(.vertical, 4)
-                    .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.14 : 0.08)).interactive(), in: Capsule())
+                    .glassEffect(
+                        .regular
+                            .tint(activeTint.opacity(colorScheme == .dark ? 0.22 : 0.13))
+                            .interactive(),
+                        in: Capsule()
+                    )
                     .overlay {
                         Capsule()
                             .strokeBorder(
@@ -451,20 +413,12 @@ struct StudioAltairLiquidProgressRail: View {
                 }
                 .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
                 .transition(.opacity.combined(with: .move(edge: .top)))
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: whisper)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: peekText)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(statusMessage ?? phase.displayTitle))
         .accessibilityValue(Text("\(Int((clampedProgress * 100).rounded()))%"))
-    }
-
-    private static func isRedundantWhisper(_ whisper: String, statusMessage: String?) -> Bool {
-        guard let rawStatus = statusMessage?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawStatus.isEmpty else { return false }
-        let cleanWhisper = whisper.trimmingCharacters(in: CharacterSet(charactersIn: ".… ")).lowercased()
-        let cleanStatus = rawStatus.trimmingCharacters(in: CharacterSet(charactersIn: ".… ")).lowercased()
-        return cleanWhisper == cleanStatus || cleanWhisper.contains(cleanStatus) || cleanStatus.contains(cleanWhisper)
     }
 
     private func triggerMilestoneWave() {
