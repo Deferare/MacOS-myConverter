@@ -190779,6 +190779,376 @@
     },
     "频谱图" : {
 
+    },
+    "Keying green/blue screen on Metal GPU…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 크로마키 합성 중…"
+          }
+        }
+      }
+    },
+    "Burning SMPTE timecode overlay with CoreText…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoreText로 SMPTE 타임코드 오버레이 삽입 중…"
+          }
+        }
+      }
+    },
+    "Rendering Ken Burns pan & zoom video on Metal…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal로 켄 번즈 팬·줌 영상 렌더링 중…"
+          }
+        }
+      }
+    },
+    "Assembling highlight preview loop with AVFoundation…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation으로 하이라이트 프리뷰 루프 생성 중…"
+          }
+        }
+      }
+    },
+    "Rendering freeze-frame highlight on Metal…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal로 프리즈 프레임 하이라이트 렌더링 중…"
+          }
+        }
+      }
+    },
+    "Applying 5-band AVAudioUnitEQ equalizer…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5밴드 AVAudioUnitEQ 이퀄라이저 적용 중…"
+          }
+        }
+      }
+    },
+    "Detecting silence and splitting audio tracks…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무음 구간 감지 및 오디오 트랙 분할 중…"
+          }
+        }
+      }
+    },
+    "Transferring reference color grading with vDSP…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSP로 레퍼런스 색감 스타일 전송 중…"
+          }
+        }
+      }
+    },
+    "Generating seamless tileable texture on Metal…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal로 심리스 타일 텍스처 생성 중…"
+          }
+        }
+      }
+    },
+    "Detecting & cropping face portraits with Vision…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 얼굴 인물 아바타 크롭 중…"
+          }
+        }
+      }
+    },
+    "Chroma Key Video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "크로마키 영상 합성"
+          }
+        }
+      }
+    },
+    "SMPTE Timecode Burn-In" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SMPTE 타임코드 삽입"
+          }
+        }
+      }
+    },
+    "Ken Burns Video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켄 번즈 영상 생성"
+          }
+        }
+      }
+    },
+    "Video Preview Loop" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 프리뷰 루프"
+          }
+        }
+      }
+    },
+    "Freeze-Frame Highlight" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프리즈 프레임 하이라이트"
+          }
+        }
+      }
+    },
+    "Audio 5-Band EQ" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 5밴드 EQ"
+          }
+        }
+      }
+    },
+    "Split Audio by Silence" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무음 구간 오디오 분할"
+          }
+        }
+      }
+    },
+    "Color Style Match" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 색감 스타일 매칭"
+          }
+        }
+      }
+    },
+    "Seamless Texture" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "심리스 타일 텍스처"
+          }
+        }
+      }
+    },
+    "Extract Face Portraits" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "얼굴 인물 아바타 추출"
+          }
+        }
+      }
+    },
+    "Chroma-keyed %lld videos on Metal GPU." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 동영상 %lld개의 크로마키 합성을 완료했습니다."
+          }
+        }
+      }
+    },
+    "Chroma-keyed %@ (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 크로마키 합성을 완료했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Burned SMPTE timecode onto %lld videos." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 %lld개에 SMPTE 타임코드를 삽입했습니다."
+          }
+        }
+      }
+    },
+    "Burned SMPTE timecode onto %@ (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 SMPTE 타임코드를 삽입했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Rendered Ken Burns video from %lld photo(s) (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 %lld장으로 켄 번즈 영상을 렌더링했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Created highlight preview loops for %lld videos." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 %lld개의 하이라이트 프리뷰 루프를 생성했습니다."
+          }
+        }
+      }
+    },
+    "Created highlight preview loop for %@ (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 하이라이트 프리뷰 루프를 생성했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Rendered freeze-frame highlights on %lld videos." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 %lld개에 프리즈 프레임 하이라이트를 적용했습니다."
+          }
+        }
+      }
+    },
+    "Rendered freeze-frame highlight on %@ (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 프리즈 프레임 하이라이트를 적용했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Applied 5-band AVAudioUnitEQ across %lld files (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 %lld개에 5밴드 AVAudioUnitEQ를 적용했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Applied 5-band EQ to %@ (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 5밴드 EQ를 적용했습니다 (%@)."
+          }
+        }
+      }
+    },
+    "Split %@ into %lld tracks by silence." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무음 구간을 기준으로 %@을(를) %lld개 트랙으로 분할했습니다."
+          }
+        }
+      }
+    },
+    "Matched color style from %@ onto %lld photo(s) at %lld%% strength." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 색감 스타일을 사진 %lld장에 %lld%% 강도로 매칭했습니다."
+          }
+        }
+      }
+    },
+    "Generated %lld seamless tileable textures on Metal GPU." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 심리스 타일 텍스처 %lld개를 생성했습니다."
+          }
+        }
+      }
+    },
+    "Generated seamless tileable texture from %@." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 심리스 타일 텍스처를 생성했습니다."
+          }
+        }
+      }
+    },
+    "Extracted %lld square face portrait(s) (%lld×%lldpx) with Apple Vision." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Vision으로 정사각형 얼굴 인물 사진 %lld장(%lld×%lldpx)을 추출했습니다."
+          }
+        }
+      }
+    },
+    "No faces were detected in the attached image(s)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부된 이미지에서 얼굴이 감지되지 않았습니다."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

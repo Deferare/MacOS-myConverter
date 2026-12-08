@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 349)
+        #expect(actions.count == 359)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -388,6 +388,14 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("reverseAudio"))
         #expect(vtEngineText.contains("applyAudioReverb"))
         #expect(vtEngineText.contains("AVAudioUnitReverb"))
+        #expect(vtEngineText.contains("chromaKeyVideo"))
+        #expect(vtEngineText.contains("burnTimecodeOnVideo"))
+        #expect(vtEngineText.contains("createKenBurnsVideo"))
+        #expect(vtEngineText.contains("createVideoPreviewLoop"))
+        #expect(vtEngineText.contains("freezeFrameHighlight"))
+        #expect(vtEngineText.contains("applyAudioEQ"))
+        #expect(vtEngineText.contains("AVAudioUnitEQ"))
+        #expect(vtEngineText.contains("splitAudioBySilence"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -401,6 +409,9 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("stitchPanorama"))
         #expect(imageIOEngineText.contains("mergeFocusStack"))
         #expect(imageIOEngineText.contains("createSpriteSheetPNG"))
+        #expect(imageIOEngineText.contains("matchPhotoColorStyle"))
+        #expect(imageIOEngineText.contains("makeSeamlessTexture"))
+        #expect(imageIOEngineText.contains("extractFacePortraits"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(

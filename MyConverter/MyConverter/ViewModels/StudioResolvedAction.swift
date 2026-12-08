@@ -362,6 +362,16 @@ nonisolated enum StudioResolvedAction: Sendable {
     case stitchPanorama
     case mergeFocusStack
     case createSpriteSheetPNG(columns: Int)
+    case chromaKeyVideo(keyColor: String, tolerance: Double, transparentAlpha: Bool)
+    case burnTimecodeOnVideo(label: String?, corner: String)
+    case createKenBurnsVideo(motionStyle: String, secondsPerPhoto: Double)
+    case createVideoPreviewLoop(clipCount: Int, clipDurationSeconds: Double)
+    case freezeFrameHighlight(atSeconds: Double, holdSeconds: Double, emphasize: Bool)
+    case applyAudioEQ(preset: String)
+    case splitAudioBySilence(minSilenceSeconds: Double, noiseThresholdDB: Double)
+    case matchPhotoColorStyle(strength: Double)
+    case makeSeamlessTexture
+    case extractFacePortraits(outputSizePx: Int)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -820,6 +830,16 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .stitchPanorama: String(localized: "Aligning & stitching seamless panorama with Vision…")
         case .mergeFocusStack: String(localized: "Fusing all-in-focus macro stack with Vision…")
         case .createSpriteSheetPNG: String(localized: "Packing transparent sprite sheet PNG & JSON atlas…")
+        case .chromaKeyVideo: String(localized: "Keying green/blue screen on Metal GPU…")
+        case .burnTimecodeOnVideo: String(localized: "Burning SMPTE timecode overlay with CoreText…")
+        case .createKenBurnsVideo: String(localized: "Rendering Ken Burns pan & zoom video on Metal…")
+        case .createVideoPreviewLoop: String(localized: "Assembling highlight preview loop with AVFoundation…")
+        case .freezeFrameHighlight: String(localized: "Rendering freeze-frame highlight on Metal…")
+        case .applyAudioEQ: String(localized: "Applying 5-band AVAudioUnitEQ equalizer…")
+        case .splitAudioBySilence: String(localized: "Detecting silence and splitting audio tracks…")
+        case .matchPhotoColorStyle: String(localized: "Transferring reference color grading with vDSP…")
+        case .makeSeamlessTexture: String(localized: "Generating seamless tileable texture on Metal…")
+        case .extractFacePortraits: String(localized: "Detecting & cropping face portraits with Vision…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1292,6 +1312,26 @@ nonisolated enum StudioResolvedAction: Sendable {
             "camera.aperture"
         case .createSpriteSheetPNG:
             "square.grid.3x3.fill"
+        case .chromaKeyVideo:
+            "person.and.background.dotted"
+        case .burnTimecodeOnVideo:
+            "timer"
+        case .createKenBurnsVideo:
+            "photo.tv"
+        case .createVideoPreviewLoop:
+            "repeat.circle.fill"
+        case .freezeFrameHighlight:
+            "pause.circle.fill"
+        case .applyAudioEQ:
+            "slider.vertical.3"
+        case .splitAudioBySilence:
+            "scissors"
+        case .matchPhotoColorStyle:
+            "paintpalette.fill"
+        case .makeSeamlessTexture:
+            "square.grid.2x2.fill"
+        case .extractFacePortraits:
+            "person.crop.square.fill"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

@@ -5616,6 +5616,251 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .chromaKeyVideo(keyColor, tolerance, transparentAlpha):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            let bgImage = files.first(where: { isImageFile($0) })
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.chromaKeyVideo(
+                    videoFile,
+                    keyColor: keyColor,
+                    tolerance: tolerance,
+                    transparentAlpha: transparentAlpha,
+                    backgroundImageFile: bgImage,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Chroma-keyed \(saved.count) videos on Metal GPU.")
+                    : String(localized: "Chroma-keyed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Chroma Key Video"),
+                systemImage: "person.and.background.dotted",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .burnTimecodeOnVideo(label, corner):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.burnTimecodeOnVideo(
+                    videoFile,
+                    label: label,
+                    corner: corner,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Burned SMPTE timecode onto \(saved.count) videos.")
+                    : String(localized: "Burned SMPTE timecode onto \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "SMPTE Timecode Burn-In"),
+                systemImage: "timer",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createKenBurnsVideo(motionStyle, secondsPerPhoto):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetImages = imageFiles.isEmpty ? files : imageFiles
+            let bgAudio = files.first(where: { isAudioFile($0) })
+            let res = try await StudioVideoToolboxAppleEngines.createKenBurnsVideo(
+                targetImages,
+                motionStyle: motionStyle,
+                secondsPerPhoto: secondsPerPhoto,
+                audioFile: bgAudio,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered Ken Burns video from \(targetImages.count) photo(s) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Ken Burns Video"),
+                systemImage: "photo.tv",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createVideoPreviewLoop(clipCount, clipDurationSeconds):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.createVideoPreviewLoop(
+                    videoFile,
+                    clipCount: clipCount,
+                    clipDurationSeconds: clipDurationSeconds,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Created highlight preview loops for \(saved.count) videos.")
+                    : String(localized: "Created highlight preview loop for \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Video Preview Loop"),
+                systemImage: "repeat.circle.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .freezeFrameHighlight(atSeconds, holdSeconds, emphasize):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.freezeFrameHighlight(
+                    videoFile,
+                    atSeconds: atSeconds,
+                    holdSeconds: holdSeconds,
+                    emphasize: emphasize,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Rendered freeze-frame highlights on \(saved.count) videos.")
+                    : String(localized: "Rendered freeze-frame highlight on \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Freeze-Frame Highlight"),
+                systemImage: "pause.circle.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyAudioEQ(preset):
+            let mediaFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let targetFiles = mediaFiles.isEmpty ? [files[0]] : mediaFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, mediaFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioEQ(
+                    mediaFile,
+                    preset: preset,
+                    onSubProgress: { sub in
+                        let overall = (Double(index) + sub) / Double(max(1, targetFiles.count))
+                        onSubProgress?(overall)
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied 5-band AVAudioUnitEQ across \(saved.count) files (\(lastDetail)).")
+                    : String(localized: "Applied 5-band EQ to \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Audio 5-Band EQ"),
+                systemImage: "slider.vertical.3",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .splitAudioBySilence(minSilenceSeconds, noiseThresholdDB):
+            let mediaFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let targetFile = mediaFiles.first ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.splitAudioBySilence(
+                targetFile,
+                minSilenceSeconds: minSilenceSeconds,
+                noiseThresholdDB: noiseThresholdDB,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Split \(targetFile.filename) into \(res.segmentCount) tracks by silence."),
+                actionLabel: String(localized: "Split Audio by Silence"),
+                systemImage: "scissors",
+                textOutput: res.reportText,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .matchPhotoColorStyle(strength):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let res = try await StudioImageIOAppleEngines.matchPhotoColorStyle(
+                targetFiles,
+                strength: strength,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Matched color style from \(res.referenceName) onto \(res.outputs.count) photo(s) at \(res.strengthPercent)% strength."),
+                actionLabel: String(localized: "Color Style Match"),
+                systemImage: "paintpalette.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .makeSeamlessTexture:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.makeSeamlessTexture(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: saved.count > 1
+                    ? String(localized: "Generated \(saved.count) seamless tileable textures on Metal GPU.")
+                    : String(localized: "Generated seamless tileable texture from \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "Seamless Texture"),
+                systemImage: "square.grid.2x2.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .extractFacePortraits(outputSizePx):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioImageIOAppleEngines.extractFacePortraits(
+                targetFiles,
+                outputSizePx: outputSizePx,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.faceCount > 0
+                    ? String(localized: "Extracted \(res.faceCount) square face portrait(s) (\(res.outputSizePx)×\(res.outputSizePx)px) with Apple Vision.")
+                    : String(localized: "No faces were detected in the attached image(s)."),
+                actionLabel: String(localized: "Extract Face Portraits"),
+                systemImage: "person.crop.square.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

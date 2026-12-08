@@ -3,6 +3,7 @@ import AVFoundation
 import CoreGraphics
 import CoreImage
 import CoreMedia
+import CoreText
 import CoreVideo
 import Foundation
 import UniformTypeIdentifiers
@@ -3541,6 +3542,1332 @@ nonisolated enum StudioVideoToolboxAppleEngines {
         let m = (total % 3600) / 60
         let s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
+    }
+
+    // MARK: - 29. Metal CoreImage 3D-Cube Chroma Key (Green/Blue/Custom-Hex Screen Keying + Spill Suppression)
+
+    static func chromaKeyVideo(
+        _ file: IntentFile,
+        keyColor: String = "green",
+        tolerance: Double = 0.25,
+        transparentAlpha: Bool = false,
+        backgroundImageFile: IntentFile? = nil,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        var bgImageURL: URL?
+        var ownsBgTemp = false
+        if !transparentAlpha, let bgFile = backgroundImageFile {
+            let mat = try materialize(bgFile, fallbackExtension: "png")
+            bgImageURL = mat.url
+            ownsBgTemp = mat.ownsTemp
+        }
+        defer { if ownsBgTemp, let u = bgImageURL { try? OutputPathUtilities.removeFileIfExists(at: u) } }
+
+        let clampedTol = Float(max(0.08, min(tolerance, 0.55)))
+        let cleanKey = keyColor.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let (targetHueDeg, keyLabel): (Float, String) = {
+            switch cleanKey {
+            case "blue", "bluescreen": return (240.0, "Blue Screen")
+            case "green", "greenscreen", "": return (120.0, "Green Screen")
+            default:
+                let c = parseCIColor(hex: cleanKey)
+                let r = Float(c.red), g = Float(c.green), b = Float(c.blue)
+                let mx = max(r, max(g, b)), mn = min(r, min(g, b))
+                let d = mx - mn
+                var h: Float = 120.0
+                if d > 0.0001 {
+                    if mx == r { h = 60.0 * (((g - b) / d).truncatingRemainder(dividingBy: 6.0)) }
+                    else if mx == g { h = 60.0 * (((b - r) / d) + 2.0) }
+                    else { h = 60.0 * (((r - g) / d) + 4.0) }
+                    if h < 0 { h += 360.0 }
+                }
+                return (h, cleanKey.uppercased())
+            }
+        }()
+
+        let cubeDim = 32
+        let cubeData = buildChromaKeyCubeData(dimension: cubeDim, targetHueDegrees: targetHueDeg, tolerance: clampedTol)
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let outExt = transparentAlpha ? "mov" : "mp4"
+        let destURL = outputDir.appending(
+            path: "\(stem)_chromakey_\(UUID().uuidString.prefix(6)).\(outExt)",
+            directoryHint: .notDirectory
+        )
+
+        let frames = try await runMetalChromaKeyVideo(
+            sourceURL: src.url,
+            destURL: destURL,
+            cubeDimension: cubeDim,
+            cubeData: cubeData,
+            transparentAlpha: transparentAlpha,
+            backgroundImageURL: bgImageURL,
+            onSubProgress: onSubProgress
+        )
+        let modeLabel = transparentAlpha ? "HEVC Alpha .mov" : (bgImageURL != nil ? "Custom Backdrop .mp4" : "Studio Backdrop .mp4")
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_chromakey.\(outExt)"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "CoreImage Metal Chroma Key (\(keyLabel), \(modeLabel), \(frames) frames)"
+        )
+    }
+
+    private static func buildChromaKeyCubeData(dimension: Int, targetHueDegrees: Float, tolerance: Float) -> Data {
+        let halfHueSpan = 28.0 + tolerance * 72.0 // degrees around target hue
+        let minSat: Float = max(0.14, 0.36 - tolerance * 0.40)
+        let minVal: Float = 0.14
+        var floats: [Float] = []
+        floats.reserveCapacity(dimension * dimension * dimension * 4)
+
+        for bIdx in 0..<dimension {
+            let b = Float(bIdx) / Float(dimension - 1)
+            for gIdx in 0..<dimension {
+                let g = Float(gIdx) / Float(dimension - 1)
+                for rIdx in 0..<dimension {
+                    let r = Float(rIdx) / Float(dimension - 1)
+                    let mx = max(r, max(g, b))
+                    let mn = min(r, min(g, b))
+                    let delta = mx - mn
+                    let sat: Float = mx > 0.0001 ? (delta / mx) : 0.0
+                    let val: Float = mx
+                    var hue: Float = 0.0
+                    if delta > 0.0001 {
+                        if mx == r { hue = 60.0 * (((g - b) / delta).truncatingRemainder(dividingBy: 6.0)) }
+                        else if mx == g { hue = 60.0 * (((b - r) / delta) + 2.0) }
+                        else { hue = 60.0 * (((r - g) / delta) + 4.0) }
+                        if hue < 0 { hue += 360.0 }
+                    }
+
+                    var hueDist = abs(hue - targetHueDegrees)
+                    if hueDist > 180.0 { hueDist = 360.0 - hueDist }
+
+                    var alpha: Float = 1.0
+                    if sat >= minSat && val >= minVal && hueDist <= halfHueSpan {
+                        let normHue = hueDist / max(halfHueSpan, 1.0)
+                        let normSat = min(1.0, (sat - minSat) / max(0.25, 1.0 - minSat))
+                        let keyStrength = (1.0 - normHue * normHue) * normSat
+                        alpha = max(0.0, min(1.0, 1.0 - keyStrength * 1.45))
+                    }
+
+                    // Spill suppression near green/blue key boundaries
+                    var outR = r, outG = g, outB = b
+                    if alpha > 0.0 && hueDist < halfHueSpan * 1.25 && sat > minSat * 0.7 {
+                        if abs(targetHueDegrees - 120.0) < 45.0 {
+                            let avgRB = (r + b) * 0.5
+                            if outG > avgRB { outG = outG * 0.45 + avgRB * 0.55 }
+                        } else if abs(targetHueDegrees - 240.0) < 45.0 {
+                            let avgRG = (r + g) * 0.5
+                            if outB > avgRG { outB = outB * 0.45 + avgRG * 0.55 }
+                        }
+                    }
+
+                    // Premultiplied RGBA required by CIColorCubeWithColorSpace
+                    floats.append(outR * alpha)
+                    floats.append(outG * alpha)
+                    floats.append(outB * alpha)
+                    floats.append(alpha)
+                }
+            }
+        }
+        return floats.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+
+    private static func runMetalChromaKeyVideo(
+        sourceURL: URL,
+        destURL: URL,
+        cubeDimension: Int,
+        cubeData: Data,
+        transparentAlpha: Bool,
+        backgroundImageURL: URL?,
+        onSubProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> Int {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let asset = AVURLAsset(url: sourceURL)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let uprightSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let outW = uprightSize.width
+            let outH = uprightSize.height
+            guard outW >= 64, outH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+            let backdropCI: CIImage? = {
+                guard !transparentAlpha else { return nil }
+                if let backgroundImageURL {
+                    let scoped = backgroundImageURL.startAccessingSecurityScopedResource()
+                    defer { if scoped { backgroundImageURL.stopAccessingSecurityScopedResource() } }
+                    if let loaded = CIImage(contentsOf: backgroundImageURL) {
+                        let sx = CGFloat(outW) / max(1, loaded.extent.width)
+                        let sy = CGFloat(outH) / max(1, loaded.extent.height)
+                        let scale = max(sx, sy)
+                        let scaled = loaded.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                        let dx = (CGFloat(outW) - scaled.extent.width) * 0.5 - scaled.extent.origin.x
+                        let dy = (CGFloat(outH) - scaled.extent.height) * 0.5 - scaled.extent.origin.y
+                        return scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy)).cropped(to: canvasRect)
+                    }
+                }
+                return CIImage(color: CIColor(red: 0.07, green: 0.09, blue: 0.13, alpha: 1.0)).cropped(to: canvasRect)
+            }()
+
+            let reader = try AVAssetReader(asset: asset)
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if reader.canAdd(ao) {
+                    reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: transparentAlpha ? .mov : .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: transparentAlpha ? AVVideoCodecType.hevcWithAlpha : AVVideoCodecType.hevc,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+            var frameCount = 0
+
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pb = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                frameCount += 1
+
+                let upright = uprightCIImage(from: pb, transform: preferredTransform, targetRect: canvasRect)
+                var keyed = upright
+                if let cubeFilter = CIFilter(name: "CIColorCubeWithColorSpace") {
+                    cubeFilter.setValue(cubeDimension, forKey: "inputCubeDimension")
+                    cubeFilter.setValue(cubeData, forKey: "inputCubeData")
+                    cubeFilter.setValue(sRGB, forKey: "inputColorSpace")
+                    cubeFilter.setValue(upright, forKey: kCIInputImageKey)
+                    if let out = cubeFilter.outputImage {
+                        keyed = out.cropped(to: canvasRect)
+                    }
+                }
+
+                let finalCI: CIImage
+                if let backdropCI {
+                    finalCI = keyed.composited(over: backdropCI).cropped(to: canvasRect)
+                } else {
+                    finalCI = keyed
+                }
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                if transparentAlpha {
+                    CVPixelBufferLockBaseAddress(dstBuffer, [])
+                    if let base = CVPixelBufferGetBaseAddress(dstBuffer) {
+                        memset(base, 0, CVPixelBufferGetBytesPerRow(dstBuffer) * CVPixelBufferGetHeight(dstBuffer))
+                    }
+                    CVPixelBufferUnlockBaseAddress(dstBuffer, [])
+                }
+                ciContext.render(finalCI, to: dstBuffer, bounds: canvasRect, colorSpace: sRGB)
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(min(0.95, max(0, CMTimeGetSeconds(pts) / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return frameCount
+        }
+    }
+
+    // MARK: - 30. Native AVFoundation + CoreText SMPTE Timecode & Reel Label Burn-In (Zero Fontconfig Dependency)
+
+    static func burnTimecodeOnVideo(
+        _ file: IntentFile,
+        label: String? = nil,
+        corner: String = "bottomRight",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let cleanLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanCorner = corner.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_timecode_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let frames: Int = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let nominalFPS = max(1.0, Double(try await videoTrack.load(.nominalFrameRate)))
+            let fpsInt = max(1, Int(nominalFPS.rounded()))
+            let uprightSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let outW = uprightSize.width
+            let outH = uprightSize.height
+            guard outW >= 64, outH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let reader = try AVAssetReader(asset: asset)
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let ao = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                ao.alwaysCopiesSampleData = false
+                if reader.canAdd(ao) {
+                    reader.add(ao)
+                    audioOutput = ao
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if let audioTrack, audioOutput != nil {
+                let formatHint = try await audioTrack.load(.formatDescriptions).first
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: formatHint)
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            writer.startSession(atSourceTime: .zero)
+
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let totalSec = max(0.1, CMTimeGetSeconds(duration))
+            let fontSize = max(16.0, min(42.0, CGFloat(min(outW, outH)) * 0.036))
+            let font = CTFontCreateWithName("Menlo-Bold" as CFString, fontSize, nil)
+            let margin = max(16.0, CGFloat(min(outW, outH)) * 0.03)
+            var frameCount = 0
+
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pb = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                frameCount += 1
+
+                let sec = max(0.0, CMTimeGetSeconds(pts))
+                let totalFramesAtPTS = Int((sec * Double(fpsInt)).rounded(.down))
+                let ff = totalFramesAtPTS % fpsInt
+                let totalSecInt = totalFramesAtPTS / fpsInt
+                let hh = totalSecInt / 3600
+                let mm = (totalSecInt % 3600) / 60
+                let ss = totalSecInt % 60
+                let tcString = String(format: "%02d:%02d:%02d:%02d", hh, mm, ss, ff)
+                let displayText = (cleanLabel?.isEmpty == false) ? "\(cleanLabel!) · \(tcString)" : tcString
+
+                var outputCI = uprightCIImage(from: pb, transform: preferredTransform, targetRect: canvasRect)
+                if let pillCG = renderTimecodePillCGImage(text: displayText, font: font) {
+                    let pillCI = CIImage(cgImage: pillCG)
+                    let pw = pillCI.extent.width
+                    let ph = pillCI.extent.height
+                    let posX: CGFloat
+                    let posY: CGFloat
+                    switch cleanCorner {
+                    case "topleft":
+                        posX = margin
+                        posY = CGFloat(outH) - ph - margin
+                    case "topright":
+                        posX = CGFloat(outW) - pw - margin
+                        posY = CGFloat(outH) - ph - margin
+                    case "bottomleft":
+                        posX = margin
+                        posY = margin
+                    default: // bottomRight
+                        posX = CGFloat(outW) - pw - margin
+                        posY = margin
+                    }
+                    let positioned = pillCI.transformed(by: CGAffineTransform(translationX: posX, y: posY))
+                    outputCI = positioned.composited(over: outputCI).cropped(to: canvasRect)
+                }
+
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                ciContext.render(outputCI, to: dstBuffer, bounds: canvasRect, colorSpace: CGColorSpaceCreateDeviceRGB())
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: pts)
+                onSubProgress?(min(0.95, max(0, sec / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return frameCount
+        }
+
+        let labelNote = (cleanLabel?.isEmpty == false) ? " + \(cleanLabel!)" : ""
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_timecode.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "CoreText SMPTE Timecode Burn-In\(labelNote) (\(frames) frames)"
+        )
+    }
+
+    private static func renderTimecodePillCGImage(text: String, font: CTFont) -> CGImage? {
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let whiteColor = CGColor(colorSpace: colorSpace, components: [1, 1, 1, 0.96]) ?? CGColor(gray: 1, alpha: 1)
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): whiteColor
+        ]
+        let attrStr = NSAttributedString(string: text, attributes: attrs)
+        let line = CTLineCreateWithAttributedString(attrStr)
+        var ascent: CGFloat = 0
+        var descent: CGFloat = 0
+        var leading: CGFloat = 0
+        let textW = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+        let padX: CGFloat = max(14, ascent * 0.65)
+        let padY: CGFloat = max(8, ascent * 0.38)
+        let pillW = max(64, Int(ceil(textW + padX * 2)))
+        let pillH = max(28, Int(ceil(ascent + descent + padY * 2)))
+
+        guard let ctx = CGContext(
+            data: nil,
+            width: pillW,
+            height: pillH,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        let rect = CGRect(x: 0, y: 0, width: pillW, height: pillH)
+        let radius = min(CGFloat(pillH) * 0.34, 12.0)
+        let bgPath = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        ctx.setFillColor(red: 0.05, green: 0.06, blue: 0.09, alpha: 0.76)
+        ctx.addPath(bgPath)
+        ctx.fillPath()
+
+        ctx.setStrokeColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.22)
+        ctx.setLineWidth(1.2)
+        ctx.addPath(bgPath)
+        ctx.strokePath()
+
+        ctx.textMatrix = .identity
+        ctx.textPosition = CGPoint(x: padX, y: padY + descent)
+        CTLineDraw(line, ctx)
+        return ctx.makeImage()
+    }
+
+    // MARK: - 31. Native AVAssetWriter + CoreImage Metal Ken Burns Pan & Zoom Photo-to-Video Generator
+
+    static func createKenBurnsVideo(
+        _ files: [IntentFile],
+        motionStyle: String = "auto",
+        secondsPerPhoto: Double = 4.0,
+        audioFile: IntentFile? = nil,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "an image file"))
+        }
+        let outputDir = try studioOutputDirectory()
+        let cappedFiles = Array(files.prefix(20))
+        let clipSec = max(1.5, min(secondsPerPhoto, 12.0))
+        let fps = 30
+        let outW = 1920
+        let outH = 1080
+        let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+        var images: [CIImage] = []
+        for (idx, file) in cappedFiles.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 2560
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            if let loadedCG {
+                images.append(CIImage(cgImage: loadedCG))
+            }
+            onSubProgress?(0.15 * Double(idx + 1) / Double(max(1, cappedFiles.count)))
+        }
+        guard !images.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let stem = safeStem(from: cappedFiles[0].filename, fallback: "kenburns")
+        let destURL = outputDir.appending(
+            path: "\(stem)_kenburns_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+        try? OutputPathUtilities.removeFileIfExists(at: destURL)
+
+        let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+        let videoSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoWidthKey: outW,
+            AVVideoHeightKey: outH,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: Double(fps))
+            ]
+        ]
+        let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        videoInput.expectsMediaDataInRealTime = false
+        let dstAttrs: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: outW,
+            kCVPixelBufferHeightKey as String: outH,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+        ]
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: videoInput,
+            sourcePixelBufferAttributes: dstAttrs
+        )
+        guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+        writer.add(videoInput)
+        guard writer.startWriting() else { throw StudioAdvancedEngineError.exportFailed }
+        writer.startSession(atSourceTime: .zero)
+
+        let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+        let framesPerSlide = max(30, Int((clipSec * Double(fps)).rounded()))
+        let dissolveFrames = images.count > 1 ? min(18, framesPerSlide / 4) : 0
+        let strideFrames = max(1, framesPerSlide - dissolveFrames)
+        let totalFrames = strideFrames * (images.count - 1) + framesPerSlide
+
+        let normalizedStyle = motionStyle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let autoCycle = ["zoomin", "panright", "zoomout", "panleft"]
+
+        func renderSlideFrame(_ image: CIImage, slideIndex: Int, progress rawT: Double) -> CIImage {
+            let t = max(0.0, min(1.0, rawT))
+            let ease = t * t * (3.0 - 2.0 * t)
+            let style = (normalizedStyle == "auto" || normalizedStyle.isEmpty)
+                ? autoCycle[slideIndex % autoCycle.count]
+                : normalizedStyle
+
+            let iw = max(1.0, image.extent.width)
+            let ih = max(1.0, image.extent.height)
+            let coverScale = max(CGFloat(outW) / iw, CGFloat(outH) / ih)
+
+            let zoom: CGFloat
+            let panXFraction: CGFloat
+            switch style {
+            case "zoomout":
+                zoom = CGFloat(1.14 - 0.14 * ease)
+                panXFraction = 0.0
+            case "panleft":
+                zoom = 1.12
+                panXFraction = CGFloat(0.045 - 0.09 * ease)
+            case "panright":
+                zoom = 1.12
+                panXFraction = CGFloat(-0.045 + 0.09 * ease)
+            default: // zoomIn
+                zoom = CGFloat(1.0 + 0.14 * ease)
+                panXFraction = 0.0
+            }
+
+            let finalScale = coverScale * zoom
+            let scaled = image.transformed(by: CGAffineTransform(scaleX: finalScale, y: finalScale))
+            let dx = (CGFloat(outW) - scaled.extent.width) * 0.5 - scaled.extent.origin.x + CGFloat(outW) * panXFraction
+            let dy = (CGFloat(outH) - scaled.extent.height) * 0.5 - scaled.extent.origin.y
+            return scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy)).cropped(to: canvasRect)
+        }
+
+        for f in 0..<totalFrames {
+            try Task.checkCancellation()
+            let slideIdx = min(images.count - 1, f / strideFrames)
+            let localFrame = f - slideIdx * strideFrames
+            let localT = Double(localFrame) / Double(max(1, framesPerSlide - 1))
+            var frameCI = renderSlideFrame(images[slideIdx], slideIndex: slideIdx, progress: localT)
+
+            // Cross-dissolve overlap with previous slide
+            if dissolveFrames > 0 && slideIdx > 0 && localFrame < dissolveFrames {
+                let prevIdx = slideIdx - 1
+                let prevLocalFrame = framesPerSlide - dissolveFrames + localFrame
+                let prevT = Double(prevLocalFrame) / Double(max(1, framesPerSlide - 1))
+                let prevCI = renderSlideFrame(images[prevIdx], slideIndex: prevIdx, progress: prevT)
+                let blendT = Double(localFrame) / Double(max(1, dissolveFrames))
+                if let dissolve = CIFilter(name: "CIDissolveTransition") {
+                    dissolve.setValue(prevCI, forKey: kCIInputImageKey)
+                    dissolve.setValue(frameCI, forKey: kCIInputTargetImageKey)
+                    dissolve.setValue(blendT, forKey: kCIInputTimeKey)
+                    frameCI = (dissolve.outputImage ?? frameCI).cropped(to: canvasRect)
+                }
+            }
+
+            let dstBuffer = try allocatePixelBuffer(from: dstPool)
+            ciContext.render(frameCI, to: dstBuffer, bounds: canvasRect, colorSpace: colorSpace)
+            let pts = CMTime(value: CMTimeValue(f), timescale: CMTimeScale(fps))
+            try await waitUntilReady(videoInput)
+            adaptor.append(dstBuffer, withPresentationTime: pts)
+            if f % 10 == 0 {
+                onSubProgress?(0.15 + 0.78 * Double(f + 1) / Double(max(1, totalFrames)))
+            }
+        }
+
+        videoInput.markAsFinished()
+        await writer.finishWriting()
+        guard writer.status == .completed else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        let styleLabel = normalizedStyle.isEmpty ? "auto" : normalizedStyle
+        if let audioFile {
+            let videoIntent = IntentFile(fileURL: destURL, filename: "\(stem)_kenburns.mp4", type: .mpeg4Movie)
+            let muxed = try await StudioNativeMediaOperations.muxVideo(videoIntent, withAudio: audioFile)
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            onSubProgress?(1.0)
+            return VideoEnhanceOutput(
+                output: muxed,
+                usedHardwareVTFrameProcessor: true,
+                detailLabel: "CoreImage Metal Ken Burns + Audio (\(images.count) photos, \(styleLabel), 1080p30)"
+            )
+        }
+
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_kenburns.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "CoreImage Metal Ken Burns (\(images.count) photos, \(styleLabel), 1080p30)"
+        )
+    }
+
+    // MARK: - 32. Native AVFoundation Highlight Preview Loop Generator (3–8 Evenly Sampled Clips → Muted Web Loop)
+
+    static func createVideoPreviewLoop(
+        _ file: IntentFile,
+        clipCount: Int = 5,
+        clipDurationSeconds: Double = 1.2,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let clampedCount = max(3, min(clipCount, 8))
+        let clampedClipDur = max(0.5, min(clipDurationSeconds, 3.0))
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_preview_loop_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let actualSlices: Int = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let duration = try await asset.load(.duration)
+            let totalSec = CMTimeGetSeconds(duration)
+            guard totalSec.isFinite, totalSec > 0.6 else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+
+            let composition = AVMutableComposition()
+            guard let compVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            compVideo.preferredTransform = preferredTransform
+
+            let effectiveSlices = min(clampedCount, max(1, Int(floor(totalSec / 0.6))))
+            let sliceDur = min(clampedClipDur, totalSec / Double(max(1, effectiveSlices)) * 0.85)
+            let startWindow = totalSec * 0.08
+            let endWindow = max(startWindow, totalSec * 0.90 - sliceDur)
+
+            var insertCursor: CMTime = .zero
+            for i in 0..<effectiveSlices {
+                let frac = effectiveSlices > 1 ? Double(i) / Double(effectiveSlices - 1) : 0.0
+                let startSec = max(0.0, min(totalSec - sliceDur, startWindow + (endWindow - startWindow) * frac))
+                let range = CMTimeRange(
+                    start: CMTime(seconds: startSec, preferredTimescale: 600),
+                    duration: CMTime(seconds: sliceDur, preferredTimescale: 600)
+                )
+                try compVideo.insertTimeRange(range, of: videoTrack, at: insertCursor)
+                insertCursor = CMTimeAdd(insertCursor, range.duration)
+            }
+            onSubProgress?(0.45)
+
+            guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.shouldOptimizeForNetworkUse = true
+            try await exporter.export(to: destURL, as: .mp4)
+            onSubProgress?(1.0)
+            return effectiveSlices
+        }
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_preview_loop.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "AVFoundation Highlight Preview Loop (\(actualSlices) clips × \(String(format: "%.1fs", clampedClipDur)))"
+        )
+    }
+
+    // MARK: - 33. Native AVFoundation + CoreImage Metal Freeze-Frame Highlight at Timestamp
+
+    static func freezeFrameHighlight(
+        _ file: IntentFile,
+        atSeconds: Double,
+        holdSeconds: Double = 2.5,
+        emphasize: Bool = true,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let clampedHold = max(1.0, min(holdSeconds, 6.0))
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_freeze_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let actualFreezeSec: Double = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let naturalSize = try await videoTrack.load(.naturalSize)
+            let preferredTransform = try await videoTrack.load(.preferredTransform)
+            let duration = try await asset.load(.duration)
+            let totalSec = max(0.3, CMTimeGetSeconds(duration))
+            let freezeAt = max(0.05, min(atSeconds, totalSec - 0.05))
+            let nominalFPS = max(15.0, min(60.0, Double(try await videoTrack.load(.nominalFrameRate))))
+            let uprightSize = orientedEvenSize(naturalSize: naturalSize, transform: preferredTransform)
+            let outW = uprightSize.width
+            let outH = uprightSize.height
+            guard outW >= 64, outH >= 64 else { throw StudioAdvancedEngineError.exportFailed }
+
+            let reader = try AVAssetReader(asset: asset)
+            let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            videoOutput.alwaysCopiesSampleData = false
+            guard reader.canAdd(videoOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(videoOutput)
+
+            // Build an audio composition with an empty silence gap matching the freeze duration so A/V stays synced
+            let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
+            var audioReader: AVAssetReader?
+            var audioOutput: AVAssetReaderTrackOutput?
+            if let audioTrack {
+                let audioComp = AVMutableComposition()
+                if let compAudio = audioComp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                    try compAudio.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: audioTrack, at: .zero)
+                    compAudio.insertEmptyTimeRange(CMTimeRange(
+                        start: CMTime(seconds: freezeAt, preferredTimescale: 600),
+                        duration: CMTime(seconds: clampedHold, preferredTimescale: 600)
+                    ))
+                    let ar = try AVAssetReader(asset: audioComp)
+                    let ao = AVAssetReaderTrackOutput(track: compAudio, outputSettings: [
+                        AVFormatIDKey: kAudioFormatLinearPCM,
+                        AVSampleRateKey: 48000,
+                        AVNumberOfChannelsKey: 2,
+                        AVLinearPCMBitDepthKey: 16,
+                        AVLinearPCMIsFloatKey: false,
+                        AVLinearPCMIsBigEndianKey: false,
+                        AVLinearPCMIsNonInterleaved: false
+                    ])
+                    ao.alwaysCopiesSampleData = false
+                    if ar.canAdd(ao) {
+                        ar.add(ao)
+                        audioReader = ar
+                        audioOutput = ao
+                    }
+                }
+            }
+
+            try? OutputPathUtilities.removeFileIfExists(at: destURL)
+            let writer = try AVAssetWriter(outputURL: destURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: outW,
+                AVVideoHeightKey: outH,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: estimatedTargetBitrate(width: outW, height: outH, fps: nominalFPS)
+                ]
+            ]
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput.expectsMediaDataInRealTime = false
+            let dstAttrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: dstAttrs
+            )
+            guard writer.canAdd(videoInput) else { throw StudioAdvancedEngineError.exportFailed }
+            writer.add(videoInput)
+
+            var audioInput: AVAssetWriterInput?
+            if audioOutput != nil {
+                let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC,
+                    AVSampleRateKey: 48000,
+                    AVNumberOfChannelsKey: 2,
+                    AVEncoderBitRateKey: 192_000
+                ])
+                ai.expectsMediaDataInRealTime = false
+                if writer.canAdd(ai) {
+                    writer.add(ai)
+                    audioInput = ai
+                }
+            }
+
+            guard reader.startReading(), writer.startWriting() else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            _ = audioReader?.startReading()
+            writer.startSession(atSourceTime: .zero)
+
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            let dstPool = try createPixelBufferPool(attributes: dstAttrs)
+            let canvasRect = CGRect(x: 0, y: 0, width: outW, height: outH)
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let holdDuration = CMTime(seconds: clampedHold, preferredTimescale: 6000)
+            let holdFrameCount = max(1, Int((clampedHold * nominalFPS).rounded()))
+            var didInsertFreeze = false
+
+            while let sample = videoOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let pb = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                let sec = CMTimeGetSeconds(pts)
+                let upright = uprightCIImage(from: pb, transform: preferredTransform, targetRect: canvasRect)
+
+                if !didInsertFreeze && sec >= freezeAt {
+                    didInsertFreeze = true
+                    let cx = CGFloat(outW) * 0.5
+                    let cy = CGFloat(outH) * 0.5
+                    for hf in 0..<holdFrameCount {
+                        try Task.checkCancellation()
+                        let t = Double(hf) / Double(max(1, holdFrameCount - 1))
+                        let bell = sin(t * .pi) // smooth zoom-in and ease-back
+                        var heldCI = upright
+                        if emphasize {
+                            let zoom = CGFloat(1.0 + 0.065 * bell)
+                            let xform = CGAffineTransform(translationX: -cx, y: -cy)
+                                .concatenating(CGAffineTransform(scaleX: zoom, y: zoom))
+                                .concatenating(CGAffineTransform(translationX: cx, y: cy))
+                            heldCI = heldCI.clampedToExtent().transformed(by: xform).cropped(to: canvasRect)
+                            if let ctrl = CIFilter(name: "CIColorControls") {
+                                ctrl.setValue(heldCI, forKey: kCIInputImageKey)
+                                ctrl.setValue(1.0 + 0.08 * bell, forKey: kCIInputContrastKey)
+                                ctrl.setValue(1.0 + 0.10 * bell, forKey: kCIInputSaturationKey)
+                                if let out = ctrl.outputImage { heldCI = out.cropped(to: canvasRect) }
+                            }
+                        }
+                        let holdPTS = CMTimeAdd(pts, CMTime(seconds: Double(hf) / nominalFPS, preferredTimescale: 6000))
+                        let holdBuf = try allocatePixelBuffer(from: dstPool)
+                        ciContext.render(heldCI, to: holdBuf, bounds: canvasRect, colorSpace: colorSpace)
+                        try await waitUntilReady(videoInput)
+                        adaptor.append(holdBuf, withPresentationTime: holdPTS)
+                    }
+                }
+
+                let writePTS = didInsertFreeze ? CMTimeAdd(pts, holdDuration) : pts
+                let dstBuffer = try allocatePixelBuffer(from: dstPool)
+                ciContext.render(upright, to: dstBuffer, bounds: canvasRect, colorSpace: colorSpace)
+                try await waitUntilReady(videoInput)
+                adaptor.append(dstBuffer, withPresentationTime: writePTS)
+                onSubProgress?(min(0.92, max(0, sec / totalSec)))
+            }
+            videoInput.markAsFinished()
+
+            if let ao = audioOutput, let ai = audioInput {
+                while let audioSample = ao.copyNextSampleBuffer() {
+                    try Task.checkCancellation()
+                    try await waitUntilReady(ai)
+                    ai.append(audioSample)
+                }
+                ai.markAsFinished()
+            }
+
+            await writer.finishWriting()
+            guard writer.status == .completed else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            onSubProgress?(1.0)
+            return freezeAt
+        }
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: destURL, filename: "\(stem)_freeze.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Freeze-Frame Highlight at \(String(format: "%.1fs", actualFreezeSec)) (\(String(format: "%.1fs", clampedHold)) hold)"
+        )
+    }
+
+    // MARK: - 34. Apple Native Offline AVAudioUnitEQ 5-Band Parametric Audio Equalizer
+
+    static func applyAudioEQ(
+        _ file: IntentFile,
+        preset: String = "vocalPresence",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        struct EQBandSpec { let type: AVAudioUnitEQFilterType; let freq: Float; let bw: Float; let gain: Float }
+        let normalized = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let (bands, presetLabel): ([EQBandSpec], String) = {
+            switch normalized {
+            case "bassboost", "bass":
+                return ([
+                    EQBandSpec(type: .lowShelf, freq: 85, bw: 1.0, gain: 6.5),
+                    EQBandSpec(type: .parametric, freq: 160, bw: 1.2, gain: 3.0),
+                    EQBandSpec(type: .parametric, freq: 500, bw: 1.5, gain: -1.5),
+                    EQBandSpec(type: .parametric, freq: 2500, bw: 1.2, gain: 0.5),
+                    EQBandSpec(type: .highShelf, freq: 10000, bw: 1.0, gain: 1.0)
+                ], "Bass Boost")
+            case "radiowarmth", "radio", "warm", "podcast":
+                return ([
+                    EQBandSpec(type: .highPass, freq: 75, bw: 0.7, gain: 0),
+                    EQBandSpec(type: .parametric, freq: 180, bw: 1.3, gain: 3.8),
+                    EQBandSpec(type: .parametric, freq: 650, bw: 1.4, gain: -2.0),
+                    EQBandSpec(type: .parametric, freq: 3200, bw: 1.2, gain: 2.5),
+                    EQBandSpec(type: .highShelf, freq: 11000, bw: 1.0, gain: -1.0)
+                ], "Radio Warmth")
+            case "brightair", "bright", "air", "clarity":
+                return ([
+                    EQBandSpec(type: .highPass, freq: 60, bw: 0.7, gain: 0),
+                    EQBandSpec(type: .parametric, freq: 250, bw: 1.2, gain: -1.5),
+                    EQBandSpec(type: .parametric, freq: 2800, bw: 1.2, gain: 2.0),
+                    EQBandSpec(type: .parametric, freq: 6500, bw: 1.2, gain: 3.5),
+                    EQBandSpec(type: .highShelf, freq: 12000, bw: 1.0, gain: 5.0)
+                ], "Bright Air")
+            case "deess", "deesser", "smooth":
+                return ([
+                    EQBandSpec(type: .highPass, freq: 70, bw: 0.7, gain: 0),
+                    EQBandSpec(type: .parametric, freq: 220, bw: 1.2, gain: 1.0),
+                    EQBandSpec(type: .parametric, freq: 3500, bw: 1.0, gain: -1.0),
+                    EQBandSpec(type: .parametric, freq: 6800, bw: 0.7, gain: -6.5),
+                    EQBandSpec(type: .highShelf, freq: 12500, bw: 1.0, gain: 1.5)
+                ], "De-Ess Smooth")
+            case "lowcut", "highpass", "rumblecut":
+                return ([
+                    EQBandSpec(type: .highPass, freq: 120, bw: 0.7, gain: 0),
+                    EQBandSpec(type: .lowShelf, freq: 180, bw: 1.0, gain: -3.5),
+                    EQBandSpec(type: .parametric, freq: 800, bw: 1.2, gain: 0.0),
+                    EQBandSpec(type: .parametric, freq: 3000, bw: 1.2, gain: 1.0),
+                    EQBandSpec(type: .highShelf, freq: 10000, bw: 1.0, gain: 0.0)
+                ], "Low-Cut Rumble Filter")
+            default: // vocalPresence
+                return ([
+                    EQBandSpec(type: .highPass, freq: 85, bw: 0.7, gain: 0),
+                    EQBandSpec(type: .parametric, freq: 240, bw: 1.3, gain: -2.5),
+                    EQBandSpec(type: .parametric, freq: 1200, bw: 1.2, gain: 1.0),
+                    EQBandSpec(type: .parametric, freq: 3400, bw: 1.1, gain: 4.5),
+                    EQBandSpec(type: .highShelf, freq: 10000, bw: 1.0, gain: 2.5)
+                ], "Vocal Presence")
+            }
+        }()
+
+        let outputDir = try studioOutputDirectory()
+        let isVideo = StudioWorkspaceModel.isVideoFile(file)
+        let src = try materialize(file, fallbackExtension: isVideo ? "mp4" : "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let slug = normalized.filter { $0.isLetter || $0.isNumber }
+        let wavURL = URL.temporaryDirectory.appending(
+            path: "studio_eq_in_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        let eqCAFURL = URL.temporaryDirectory.appending(
+            path: "studio_eq_out_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: wavURL)
+            try? OutputPathUtilities.removeFileIfExists(at: eqCAFURL)
+        }
+
+        let inputForEngineURL: URL = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            if !isVideo, (try? AVAudioFile(forReading: src.url)) != nil {
+                return src.url
+            }
+            let asset = AVURLAsset(url: src.url)
+            guard let audioTrack = try await asset.loadTracks(withMediaType: .audio).first else {
+                throw StudioAdvancedEngineError.noAudioTrackFound
+            }
+            let reader = try AVAssetReader(asset: asset)
+            let pcmSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: 48000,
+                AVNumberOfChannelsKey: 2,
+                AVLinearPCMBitDepthKey: 32,
+                AVLinearPCMIsFloatKey: true,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            let trackOut = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: pcmSettings)
+            guard reader.canAdd(trackOut) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(trackOut)
+            guard reader.startReading() else { throw StudioAdvancedEngineError.exportFailed }
+
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
+            let outFile = try AVAudioFile(forWriting: wavURL, settings: format.settings)
+            while let sb = trackOut.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+                let byteLen = CMBlockBufferGetDataLength(block)
+                let frameCount = AVAudioFrameCount(byteLen / (MemoryLayout<Float>.size * 2))
+                guard frameCount > 0, let pcmBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { continue }
+                pcmBuf.frameLength = frameCount
+                var interleaved = [Float](repeating: 0, count: Int(frameCount) * 2)
+                interleaved.withUnsafeMutableBytes { raw in
+                    if let base = raw.baseAddress {
+                        _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: byteLen, destination: base)
+                    }
+                }
+                if let ch = pcmBuf.floatChannelData {
+                    for i in 0..<Int(frameCount) {
+                        ch[0][i] = interleaved[i * 2]
+                        ch[1][i] = interleaved[i * 2 + 1]
+                    }
+                }
+                try outFile.write(from: pcmBuf)
+            }
+            return wavURL
+        }
+        onSubProgress?(0.25)
+
+        try SecurityScopedResourceAccess.withAccess(to: inputForEngineURL) {
+            let sourceFile = try AVAudioFile(forReading: inputForEngineURL)
+            let format = sourceFile.processingFormat
+            let totalFrames = sourceFile.length
+            guard totalFrames > 0 else { throw StudioAdvancedEngineError.noAudioTrackFound }
+
+            let engine = AVAudioEngine()
+            let player = AVAudioPlayerNode()
+            let eq = AVAudioUnitEQ(numberOfBands: bands.count)
+            for (idx, spec) in bands.enumerated() {
+                let b = eq.bands[idx]
+                b.filterType = spec.type
+                b.frequency = spec.freq
+                b.bandwidth = spec.bw
+                b.gain = spec.gain
+                b.bypass = false
+            }
+
+            engine.attach(player)
+            engine.attach(eq)
+            engine.connect(player, to: eq, format: format)
+            engine.connect(eq, to: engine.mainMixerNode, format: format)
+
+            let maxFrames: AVAudioFrameCount = 4096
+            try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: maxFrames)
+            try engine.start()
+
+            player.scheduleFile(sourceFile, at: nil)
+            player.play()
+
+            let outputFile = try AVAudioFile(forWriting: eqCAFURL, settings: format.settings)
+            guard let renderBuffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: maxFrames) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            while engine.manualRenderingSampleTime < totalFrames {
+                try Task.checkCancellation()
+                let remaining = totalFrames - engine.manualRenderingSampleTime
+                let framesToRender = min(maxFrames, AVAudioFrameCount(remaining))
+                let status = try engine.renderOffline(framesToRender, to: renderBuffer)
+                switch status {
+                case .success:
+                    try outputFile.write(from: renderBuffer)
+                case .insufficientDataFromInputNode:
+                    break
+                case .cannotDoInCurrentContext:
+                    continue
+                case .error:
+                    throw StudioAdvancedEngineError.exportFailed
+                @unknown default:
+                    break
+                }
+                let frac = Double(engine.manualRenderingSampleTime) / Double(max(1, totalFrames))
+                onSubProgress?(0.25 + 0.55 * min(1.0, frac))
+            }
+            player.stop()
+            engine.stop()
+        }
+
+        let m4aURL = outputDir.appending(
+            path: "\(stem)_eq_\(slug.isEmpty ? "vocal" : slug)_\(UUID().uuidString.prefix(6)).m4a",
+            directoryHint: .notDirectory
+        )
+        let eqAsset = AVURLAsset(url: eqCAFURL)
+        guard let exporter = AVAssetExportSession(asset: eqAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+
+        let label = "AVAudioUnitEQ 5-Band · \(presetLabel)"
+        if isVideo {
+            let eqIntent = IntentFile(fileURL: m4aURL, filename: "eq.m4a", type: .mpeg4Audio)
+            let muxed = try await StudioNativeMediaOperations.muxVideo(file, withAudio: eqIntent)
+            try? OutputPathUtilities.removeFileIfExists(at: m4aURL)
+            onSubProgress?(1.0)
+            return VideoEnhanceOutput(
+                output: muxed,
+                usedHardwareVTFrameProcessor: true,
+                detailLabel: label
+            )
+        }
+
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_eq_\(slug.isEmpty ? "vocal" : slug).m4a"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 35. FFmpeg Silence-Based Audio Track Splitter (Podcast / Lecture / Album Auto-Split)
+
+    struct AudioSilenceSplitOutput: Sendable {
+        let outputs: [StudioOutputFile]
+        let segmentCount: Int
+        let reportText: String
+    }
+
+    static func splitAudioBySilence(
+        _ file: IntentFile,
+        minSilenceSeconds: Double = 0.8,
+        noiseThresholdDB: Double = -35.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> AudioSilenceSplitOutput {
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+        let outputDir = try studioOutputDirectory()
+        let ext = URL(filePath: file.filename).pathExtension.lowercased()
+        let src = try materialize(file, fallbackExtension: ext.isEmpty ? "m4a" : ext)
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let clampedMinSil = max(0.25, min(minSilenceSeconds, 5.0))
+        let clampedDB = max(-60.0, min(noiseThresholdDB, -15.0))
+        let totalSec: Double = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let dur = try await asset.load(.duration)
+            let s = CMTimeGetSeconds(dur)
+            guard s.isFinite, s > 0.3 else { throw StudioAdvancedEngineError.noAudioTrackFound }
+            return s
+        }
+
+        let silenceLog: String = try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedURL in
+            let args = [
+                "-hide_banner", "-nostats",
+                "-i", stagedURL.path(percentEncoded: false),
+                "-af", String(format: "silencedetect=noise=%.1fdB:d=%.2f", clampedDB, clampedMinSil),
+                "-f", "null", "-"
+            ]
+            let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+            return res.output
+        }
+        onSubProgress?(0.3)
+
+        // Parse silence_start / silence_end pairs
+        var silences: [(start: Double, end: Double)] = []
+        let startRegex = try? NSRegularExpression(pattern: #"silence_start:\s*(-?\d+(?:\.\d+)?)"#)
+        let endRegex = try? NSRegularExpression(pattern: #"silence_end:\s*(-?\d+(?:\.\d+)?)"#)
+        var pendingStart: Double?
+        for line in silenceLog.split(whereSeparator: \.isNewline) {
+            let str = String(line)
+            if let r = startRegex,
+               let m = r.firstMatch(in: str, range: NSRange(str.startIndex..., in: str)),
+               let range = Range(m.range(at: 1), in: str),
+               let val = Double(str[range]) {
+                pendingStart = max(0.0, val)
+            }
+            if let r = endRegex,
+               let m = r.firstMatch(in: str, range: NSRange(str.startIndex..., in: str)),
+               let range = Range(m.range(at: 1), in: str),
+               let val = Double(str[range]) {
+                let s = pendingStart ?? 0.0
+                silences.append((start: s, end: min(totalSec, val)))
+                pendingStart = nil
+            }
+        }
+        if let openStart = pendingStart {
+            silences.append((start: openStart, end: totalSec))
+        }
+
+        // Invert silence ranges into active speech/music segments
+        var segments: [(start: Double, end: Double)] = []
+        var cursor = 0.0
+        for sil in silences {
+            if sil.start - cursor >= 0.35 {
+                segments.append((start: cursor, end: sil.start))
+            }
+            cursor = max(cursor, sil.end)
+        }
+        if totalSec - cursor >= 0.35 {
+            segments.append((start: cursor, end: totalSec))
+        }
+        if segments.isEmpty {
+            segments = [(start: 0.0, end: totalSec)]
+        }
+        segments = Array(segments.prefix(20))
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let audioEncoder = ffmpegContext.introspection.audioEncoders.contains("aac_at") ? "aac_at" : "aac"
+        var outputs: [StudioOutputFile] = []
+        var reportLines: [String] = []
+
+        try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedURL in
+            for (idx, seg) in segments.enumerated() {
+                try Task.checkCancellation()
+                let num = String(format: "%02d", idx + 1)
+                let segDur = max(0.2, seg.end - seg.start)
+                let destURL = outputDir.appending(
+                    path: "\(stem)_part_\(num)_\(UUID().uuidString.prefix(5)).m4a",
+                    directoryHint: .notDirectory
+                )
+                let args = [
+                    "-y", "-hide_banner", "-loglevel", "error",
+                    "-ss", String(format: "%.3f", seg.start),
+                    "-t", String(format: "%.3f", segDur),
+                    "-i", stagedURL.path(percentEncoded: false),
+                    "-vn",
+                    "-c:a", audioEncoder,
+                    "-b:a", "192k",
+                    destURL.path(percentEncoded: false)
+                ]
+                let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+                guard res.terminationStatus == 0 else {
+                    throw ConversionError.ffmpegFailed(res.terminationStatus, "Audio silence split failed on part \(num): \(res.output)")
+                }
+                let outName = "\(stem)_part_\(num).m4a"
+                outputs.append(makeOutputFile(url: destURL, filename: outName))
+                reportLines.append("- **\(outName)**: \(formatChapterTimestamp(seg.start)) → \(formatChapterTimestamp(seg.end)) (\(String(format: "%.1fs", segDur)))")
+                onSubProgress?(0.3 + 0.7 * Double(idx + 1) / Double(max(1, segments.count)))
+            }
+        }
+
+        onSubProgress?(1.0)
+        return AudioSilenceSplitOutput(
+            outputs: outputs,
+            segmentCount: outputs.count,
+            reportText: reportLines.joined(separator: "\n")
+        )
     }
 
     // MARK: - Vision Video Text Redaction, 3D LUT & Spatial MV-HEVC Implementations

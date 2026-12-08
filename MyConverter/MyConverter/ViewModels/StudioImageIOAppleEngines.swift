@@ -404,7 +404,7 @@ nonisolated enum StudioImageIOAppleEngines {
             let src = try materialize(file, fallbackExtension: "png")
             defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
-            let cgFrame: CGImage? = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let cgFrame: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
                 guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
                 let opts: [CFString: Any] = [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -1327,6 +1327,348 @@ nonisolated enum StudioImageIOAppleEngines {
             columns: cols,
             rows: rows,
             cellSize: "\(maxCellW)×\(maxCellH)"
+        )
+    }
+
+    // MARK: - 11. Accelerate vDSP Reinhard Photo Color Style Transfer (Reference Look → Target Photo)
+
+    struct ColorMatchResult: Sendable {
+        let outputs: [StudioOutputFile]
+        let referenceName: String
+        let strengthPercent: Int
+    }
+
+    static func matchPhotoColorStyle(
+        _ files: [IntentFile],
+        strength: Double = 0.85,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> ColorMatchResult {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+        let outputDir = try studioOutputDirectory()
+        let clampedStrength = Float(max(0.1, min(strength, 1.0)))
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+
+        let referenceFile = files.last!
+        let targetFiles = Array(files.dropLast())
+
+        func loadRGBA(_ file: IntentFile, maxSide: Int) throws -> (rgba: [UInt8], width: Int, height: Int) {
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let cg: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maxSide
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            guard let cg else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            let w = cg.width
+            let h = cg.height
+            var rgba = [UInt8](repeating: 0, count: w * h * 4)
+            rgba.withUnsafeMutableBytes { ptr in
+                guard let base = ptr.baseAddress else { return }
+                ciContext.render(
+                    CIImage(cgImage: cg),
+                    toBitmap: base,
+                    rowBytes: w * 4,
+                    bounds: CGRect(x: 0, y: 0, width: w, height: h),
+                    format: .RGBA8,
+                    colorSpace: colorSpace
+                )
+            }
+            return (rgba, w, h)
+        }
+
+        // Compute Reinhard opponent-space (L, A, B) channel mean & standard deviation using Accelerate vDSP
+        func opponentStats(rgba: [UInt8], pixelCount: Int) -> (mean: (Float, Float, Float), std: (Float, Float, Float)) {
+            var chL = [Float](repeating: 0, count: pixelCount)
+            var chA = [Float](repeating: 0, count: pixelCount)
+            var chB = [Float](repeating: 0, count: pixelCount)
+            let inv255: Float = 1.0 / 255.0
+            for p in 0..<pixelCount {
+                let i = p * 4
+                let r = Float(rgba[i]) * inv255
+                let g = Float(rgba[i + 1]) * inv255
+                let b = Float(rgba[i + 2]) * inv255
+                chL[p] = (r + g + b) * (1.0 / 3.0)
+                chA[p] = r - g
+                chB[p] = (r + g) * 0.5 - b
+            }
+            func meanStd(_ arr: [Float]) -> (Float, Float) {
+                var mean: Float = 0
+                var std: Float = 0
+                vDSP_normalize(arr, 1, nil, 1, &mean, &std, vDSP_Length(arr.count))
+                return (mean, max(std, 0.015))
+            }
+            let sL = meanStd(chL)
+            let sA = meanStd(chA)
+            let sB = meanStd(chB)
+            return ((sL.0, sA.0, sB.0), (sL.1, sA.1, sB.1))
+        }
+
+        let refData = try loadRGBA(referenceFile, maxSide: 1024)
+        let refStats = opponentStats(rgba: refData.rgba, pixelCount: refData.width * refData.height)
+        onSubProgress?(0.2)
+
+        var outputs: [StudioOutputFile] = []
+        for (idx, target) in targetFiles.enumerated() {
+            try Task.checkCancellation()
+            let tData = try loadRGBA(target, maxSide: 2560)
+            let w = tData.width
+            let h = tData.height
+            let count = w * h
+            let tStats = opponentStats(rgba: tData.rgba, pixelCount: count)
+
+            let scaleL = min(2.2, max(0.45, refStats.std.0 / tStats.std.0))
+            let scaleA = min(2.2, max(0.45, refStats.std.1 / tStats.std.1))
+            let scaleB = min(2.2, max(0.45, refStats.std.2 / tStats.std.2))
+
+            var outRGBA = tData.rgba
+            let inv255: Float = 1.0 / 255.0
+            for p in 0..<count {
+                let i = p * 4
+                let r = Float(tData.rgba[i]) * inv255
+                let g = Float(tData.rgba[i + 1]) * inv255
+                let b = Float(tData.rgba[i + 2]) * inv255
+
+                let l = (r + g + b) * (1.0 / 3.0)
+                let a = r - g
+                let bv = (r + g) * 0.5 - b
+
+                let nl = (l - tStats.mean.0) * scaleL + refStats.mean.0
+                let na = (a - tStats.mean.1) * scaleA + refStats.mean.1
+                let nb = (bv - tStats.mean.2) * scaleB + refStats.mean.2
+
+                // Inverse opponent transform
+                let nr = nl + 0.5 * na + (1.0 / 3.0) * nb
+                let ng = nl - 0.5 * na + (1.0 / 3.0) * nb
+                let nbRGB = nl - (2.0 / 3.0) * nb
+
+                let fr = r + (nr - r) * clampedStrength
+                let fg = g + (ng - g) * clampedStrength
+                let fb = b + (nbRGB - b) * clampedStrength
+
+                outRGBA[i] = UInt8(max(0, min(255, Int((fr * 255.0).rounded()))))
+                outRGBA[i + 1] = UInt8(max(0, min(255, Int((fg * 255.0).rounded()))))
+                outRGBA[i + 2] = UInt8(max(0, min(255, Int((fb * 255.0).rounded()))))
+            }
+
+            let provider = CGDataProvider(data: Data(outRGBA) as CFData)
+            guard let provider,
+                  let matchedCG = CGImage(
+                      width: w,
+                      height: h,
+                      bitsPerComponent: 8,
+                      bitsPerPixel: 32,
+                      bytesPerRow: w * 4,
+                      space: colorSpace,
+                      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                      provider: provider,
+                      decode: nil,
+                      shouldInterpolate: true,
+                      intent: .defaultIntent
+                  ) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+
+            let stem = safeStem(from: target.filename, fallback: "photo")
+            let destURL = outputDir.appending(
+                path: "\(stem)_color_matched_\(UUID().uuidString.prefix(6)).png",
+                directoryHint: .notDirectory
+            )
+            try writeCGImage(matchedCG, to: destURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_color_matched.png"))
+            onSubProgress?(0.2 + 0.8 * Double(idx + 1) / Double(max(1, targetFiles.count)))
+        }
+
+        return ColorMatchResult(
+            outputs: outputs,
+            referenceName: referenceFile.filename,
+            strengthPercent: Int((clampedStrength * 100).rounded())
+        )
+    }
+
+    // MARK: - 12. CoreImage Metal Seamless Tileable Texture Generator (Half-Tile Wrap + Radial Diamond Blend)
+
+    static func makeSeamlessTexture(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "an image file"))
+        }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+        var outputs: [StudioOutputFile] = []
+        for (idx, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cg: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 2048
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            guard let cg else { continue }
+
+            let w = cg.width
+            let h = cg.height
+            let rect = CGRect(x: 0, y: 0, width: w, height: h)
+            let orig = CIImage(cgImage: cg)
+
+            // Half-tile wrapped version places the original seams right through the center
+            let halfX = CGFloat(w) * 0.5
+            let halfY = CGFloat(h) * 0.5
+            let tiled = orig.applyingFilter("CIAffineTile")
+            let wrapped = tiled
+                .transformed(by: CGAffineTransform(translationX: halfX, y: halfY))
+                .cropped(to: rect)
+
+            // Radial gradient mask: white in center (keeps original seamless center), black at edges (reveals wrapped seamless edges)
+            let radius0 = min(halfX, halfY) * 0.42
+            let radius1 = min(halfX, halfY) * 0.96
+            var resultCI = wrapped
+            if let radial = CIFilter(name: "CIRadialGradient"),
+               let blend = CIFilter(name: "CIBlendWithMask") {
+                radial.setValue(CIVector(x: halfX, y: halfY), forKey: "inputCenter")
+                radial.setValue(radius0, forKey: "inputRadius0")
+                radial.setValue(radius1, forKey: "inputRadius1")
+                radial.setValue(CIColor(red: 1, green: 1, blue: 1, alpha: 1), forKey: "inputColor0")
+                radial.setValue(CIColor(red: 0, green: 0, blue: 0, alpha: 1), forKey: "inputColor1")
+                if let mask = radial.outputImage?.cropped(to: rect) {
+                    blend.setValue(orig, forKey: kCIInputImageKey)
+                    blend.setValue(wrapped, forKey: kCIInputBackgroundImageKey)
+                    blend.setValue(mask, forKey: kCIInputMaskImageKey)
+                    resultCI = (blend.outputImage ?? wrapped).cropped(to: rect)
+                }
+            }
+
+            guard let outCG = ciContext.createCGImage(resultCI, from: rect, format: .RGBA8, colorSpace: colorSpace) else {
+                continue
+            }
+            let stem = safeStem(from: file.filename, fallback: "texture")
+            let destURL = outputDir.appending(
+                path: "\(stem)_seamless_\(UUID().uuidString.prefix(6)).png",
+                directoryHint: .notDirectory
+            )
+            try writeCGImage(outCG, to: destURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_seamless.png"))
+            onSubProgress?(Double(idx + 1) / Double(max(1, files.count)))
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return outputs
+    }
+
+    // MARK: - 13. Apple Vision Multi-Face Portrait / Headshot Extractor (Group Photo → Individual Square Avatars)
+
+    struct FacePortraitExtractionResult: Sendable {
+        let outputs: [StudioOutputFile]
+        let faceCount: Int
+        let outputSizePx: Int
+    }
+
+    static func extractFacePortraits(
+        _ files: [IntentFile],
+        outputSizePx: Int = 512,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> FacePortraitExtractionResult {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "an image file"))
+        }
+        let outputDir = try studioOutputDirectory()
+        let targetPx = max(128, min(outputSizePx, 2048))
+        let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+
+        var outputs: [StudioOutputFile] = []
+        for (fileIdx, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cg: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imageSource = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 4096
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+            }
+            guard let cg else { continue }
+
+            let req = VNDetectFaceRectanglesRequest()
+            let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+            try? handler.perform([req])
+            guard let faces = req.results, !faces.isEmpty else { continue }
+
+            // Sort faces left-to-right for predictable numbering
+            let sortedFaces = faces.sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+            let imgW = CGFloat(cg.width)
+            let imgH = CGFloat(cg.height)
+            let stem = safeStem(from: file.filename, fallback: "portrait")
+
+            for (faceIdx, face) in sortedFaces.enumerated() {
+                try Task.checkCancellation()
+                let bb = face.boundingBox
+                // Convert Vision bottom-left normalized box to CGImage top-left pixel coordinates
+                let faceW = bb.width * imgW
+                let faceH = bb.height * imgH
+                let centerX = bb.midX * imgW
+                let centerYTopLeft = (1.0 - bb.midY) * imgH
+
+                // Expand into a portrait-friendly square with slight upward headroom for hair
+                let side = min(min(imgW, imgH), max(faceW, faceH) * 2.15)
+                let originX = max(0, min(imgW - side, centerX - side * 0.5))
+                let originY = max(0, min(imgH - side, centerYTopLeft - side * 0.56))
+                let cropRect = CGRect(x: originX, y: originY, width: side, height: side).integral
+                guard let cropped = cg.cropping(to: cropRect) else { continue }
+
+                guard let ctx = CGContext(
+                    data: nil,
+                    width: targetPx,
+                    height: targetPx,
+                    bitsPerComponent: 8,
+                    bytesPerRow: 0,
+                    space: colorSpace,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { continue }
+                ctx.interpolationQuality = .high
+                ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: targetPx, height: targetPx))
+                guard let avatarCG = ctx.makeImage() else { continue }
+
+                let num = String(format: "%02d", faceIdx + 1)
+                let destURL = outputDir.appending(
+                    path: "\(stem)_face_\(num)_\(UUID().uuidString.prefix(5)).png",
+                    directoryHint: .notDirectory
+                )
+                try writeCGImage(avatarCG, to: destURL, utType: UTType.png.identifier as CFString)
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_face_\(num).png"))
+            }
+            onSubProgress?(Double(fileIdx + 1) / Double(max(1, files.count)))
+        }
+
+        return FacePortraitExtractionResult(
+            outputs: outputs,
+            faceCount: outputs.count,
+            outputSizePx: targetPx
         )
     }
 
