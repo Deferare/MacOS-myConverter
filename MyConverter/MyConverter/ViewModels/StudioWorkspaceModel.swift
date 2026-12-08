@@ -275,7 +275,7 @@ final class StudioWorkspaceModel {
         let targetLang = expectedLanguage ?? Self.activeAppNLLanguage
         var seen = Set<String>()
         return raw.compactMap { line -> String? in
-            let clean = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            let clean = StudioAgentRunner.stripWrappingQuotesAndBullets(line)
             guard clean.count >= 4, clean.count <= 96 else { return nil }
             guard Self.matchesLanguage(clean, expected: targetLang) else { return nil }
             guard seen.insert(clean.lowercased()).inserted else { return nil }

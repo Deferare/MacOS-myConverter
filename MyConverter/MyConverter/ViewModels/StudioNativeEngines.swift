@@ -13823,7 +13823,12 @@ nonisolated extension StudioAdvancedEngines {
                     i += 2
                     continue
                 }
-                if (vc == "h264_videotoolbox" || vc == "hevc_videotoolbox") && pix == "p010le" {
+                if vc == "h264_videotoolbox" && pix == "p010le" {
+                    out += ["-pix_fmt", "yuv420p"]
+                    i += 2
+                    continue
+                }
+                if vc == "hevc_videotoolbox" && pix == "p010le" {
                     out += ["-pix_fmt", "yuv420p10le"]
                     i += 2
                     continue

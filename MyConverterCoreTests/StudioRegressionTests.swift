@@ -293,12 +293,22 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("if let self, !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey"))
         #expect(workspaceText.contains("if !self.activePromptQuery.isEmpty && !self.isRunning"))
 
+        #expect(registryText.contains("describedCoreToolNames"))
+        #expect(registryText.contains("estimatedSchemaTokens(forToolName:"))
+        #expect(registryText.contains("for key in properties.keys.sorted() where !anchorSet.contains(key)"))
+        #expect(agentText.contains("maxTier2ToolSchemaTokens:"))
+        #expect(agentText.contains("stripWrappingQuotesAndBullets("))
+        #expect(workspaceText.contains("StudioAgentRunner.stripWrappingQuotesAndBullets("))
+
         let profileText = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
         #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0"))
+        #expect(profileText.contains("let maxTier2ToolSchemaTokens: Int"))
+        #expect(profileText.contains("addIfFitsBudget("))
 
         let enginesText = try Self.readText(Self.viewModelsDir.appending(path: "StudioNativeEngines.swift"))
         #expect(enginesText.contains(#"return canSafelyCopyAudioStream ? "copy" : "aac_at""#))
         #expect(enginesText.contains(#"case "webm":"#))
+        #expect(enginesText.contains(#"if vc == "h264_videotoolbox" && pix == "p010le""#))
 
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
         #expect(toolsText.contains("GenerationSchema(root: root, dependencies: [])"))

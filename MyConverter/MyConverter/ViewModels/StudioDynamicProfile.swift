@@ -96,6 +96,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     let requireInitialToolCall: Bool
     let maxToolCalls: Int
     let maxTier2Tools: Int
+    let maxTier2ToolSchemaTokens: Int
     let maxActiveDomains: Int
     let reasoningLevel: ContextOptions.ReasoningLevel?
     let compactHistoryMaxChars: Int
@@ -243,66 +244,80 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
 
     /// Mounts newly activated native domain tools first (most recently activated prioritized),
     /// guarantees `activateMediaToolkit` stays available for stage switching, and strictly
-    /// enforces `maxTier2Tools` so on-device 4K/8K context budgets are never exceeded.
+    /// enforces both `maxTier2Tools` and `maxTier2ToolSchemaTokens` so on-device 4K/8K
+    /// context budgets are never exceeded even with rich multi-parameter tool schemas.
     private func buildExpandedTools(for orderedDomains: [StudioMediaDomain]) -> [any Tool] {
         var combined: [any Tool] = []
         var seen = Set<String>()
+        var usedSchemaTokens = 0
         let needsWorkspaceSelector = effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" })
-        func add(_ tool: any Tool) {
+        func addRequired(_ tool: any Tool) {
             if seen.insert(tool.name).inserted {
                 combined.append(tool)
+                usedSchemaTokens += StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
             }
+        }
+        @discardableResult
+        func addIfFitsBudget(_ tool: any Tool) -> Bool {
+            guard combined.count < maxTier2Tools, !seen.contains(tool.name) else { return false }
+            let cost = StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
+            guard usedSchemaTokens + cost <= maxTier2ToolSchemaTokens else { return false }
+            seen.insert(tool.name)
+            combined.append(tool)
+            usedSchemaTokens += cost
+            return true
         }
         // 1. Most recently activated domain's tools always take top priority
         if let latestDomain = orderedDomains.last {
             for tool in StudioAgentRunner.buildDomainTools(for: latestDomain, context: context) {
-                add(tool)
+                addRequired(tool)
             }
         }
         // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
-        add(makeLiveActivateToolkitTool())
+        addRequired(makeLiveActivateToolkitTool())
 
         // 3. On 4K multi-file workflows with a 2-tool domain, prioritize manageWorkspaceFiles so
         // the model never loses file-selection capability; otherwise mount transcodeMedia first
-        // when the live workspace contains transcodable media and the domain is transcode-adjacent.
+        // when the live workspace contains transcodable media, the domain is transcode-adjacent,
+        // and its schema fits within maxTier2ToolSchemaTokens.
         let latestSupportsTranscodeChaining = orderedDomains.last.map(StudioCapabilityRegistry.isTranscodeAdjacentDomain) ?? true
         let prioritizeSelectorOnConstrainedMultiFile = maxTier2Tools <= 4 && needsWorkspaceSelector && combined.count >= 3
-        if prioritizeSelectorOnConstrainedMultiFile && combined.count < maxTier2Tools && !seen.contains("manageWorkspaceFiles") {
+        if prioritizeSelectorOnConstrainedMultiFile {
             let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
                 ?? StudioWorkspaceFilesTool(context: context)
-            add(selector)
+            addIfFitsBudget(selector)
         }
-        if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining), combined.count < maxTier2Tools {
+        if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining) {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
-            add(transcodeTool)
+            addIfFitsBudget(transcodeTool)
         }
 
         // 4. Mount manageWorkspaceFiles in multi-file / previous-output workflows when budget allows
-        if needsWorkspaceSelector && combined.count < maxTier2Tools && !seen.contains("manageWorkspaceFiles") {
+        if needsWorkspaceSelector {
             let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
                 ?? StudioWorkspaceFilesTool(context: context)
-            add(selector)
+            addIfFitsBudget(selector)
         }
 
-        // 5. Mount older domain's tools (if 2 domains are active) while within maxTier2Tools
+        // 5. Mount older domain's tools (if 2+ domains are active) while within slot & token budgets
         if orderedDomains.count > 1 {
             for olderDomain in orderedDomains.dropLast().reversed() {
                 for tool in StudioAgentRunner.buildDomainTools(for: olderDomain, context: context) {
                     guard combined.count < maxTier2Tools else { break }
-                    add(tool)
+                    addIfFitsBudget(tool)
                 }
             }
         }
 
-        // 6. Fill remaining slots up to maxTier2Tools with live-aware secondary core tools
+        // 6. Fill remaining slots up to maxTier2Tools & maxTier2ToolSchemaTokens with live-aware secondary core tools
         let secondaryCoreOrder = ["inspectOrCompareMedia", "askUserClarification"]
         for preferredName in secondaryCoreOrder {
             guard combined.count < maxTier2Tools else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
-                add(coreTool)
+                addIfFitsBudget(coreTool)
             } else if preferredName == "inspectOrCompareMedia", effectiveFileCount > 0 {
-                add(StudioMediaInspectTool(context: context))
+                addIfFitsBudget(StudioMediaInspectTool(context: context))
             }
         }
         return combined

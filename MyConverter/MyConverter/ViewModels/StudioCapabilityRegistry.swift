@@ -531,6 +531,27 @@ enum StudioCapabilityRegistry {
         stepDisplayNamesByToolName[toolName] ?? humanizedToolName(toolName)
     }
 
+    /// Cached per-tool schema token weights derived from live compiled `FoundationModels.Tool`
+    /// metadata (description + JSON Schema signature) so `StudioCodexDynamicProfile` can
+    /// synchronously enforce Tier-2 token budgets on 4K/8K devices without exceeding context size.
+    private nonisolated static let estimatedSchemaTokensByToolName: [String: Int] = {
+        var map: [String: Int] = [
+            "activateMediaToolkit": 180,
+            "askUserClarification": 140
+        ]
+        #if canImport(FoundationModels)
+        for tool in liveToolCatalogSnapshot {
+            let rawChars = tool.name.count + tool.description.count + tool.parameterSchemaSignature.count
+            map[tool.name] = max(120, Int((Double(rawChars) / 3.6).rounded()))
+        }
+        #endif
+        return map
+    }()
+
+    nonisolated static func estimatedSchemaTokens(forToolName toolName: String) -> Int {
+        estimatedSchemaTokensByToolName[toolName] ?? 240
+    }
+
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
     /// autocomplete, follow-up, and prompt-enhancement sessions strictly from live compiled
     /// `FoundationModels.Tool` metadata with per-tool fair budgeting, ensuring any tool
@@ -603,11 +624,14 @@ enum StudioCapabilityRegistry {
             }
         }
         let describedDomains = Set(descriptors.compactMap(\.domain))
+        let describedCoreToolNames = Set(descriptors.filter { $0.domain == nil }.flatMap(\.toolNames))
         let relevantDomainSet = Set(matching.compactMap(\.domain))
         for liveTool in liveSnapshot {
             guard !coveredToolNames.contains(liveTool.name) else { continue }
             guard liveTool.name != "manageWorkspaceFiles" else { continue }
             if liveTool.name == "transcodeMedia" && (!effectiveTranscodable || effectiveCount == 0) { continue }
+            if liveTool.domain == nil && describedCoreToolNames.contains(liveTool.name) { continue }
+            if liveTool.domain == nil && effectiveCount == 0 { continue }
             if let domain = liveTool.domain, describedDomains.contains(domain), !relevantDomainSet.contains(domain) { continue }
             lines.append(formatLiveTool(liveTool))
         }
@@ -659,8 +683,15 @@ enum StudioCapabilityRegistry {
                     }
                 }
             }
+            let anchorSet = Set(anchorCandidates)
             for anchor in anchorCandidates {
                 if let prop = properties[anchor] as? [String: Any] {
+                    appendEnums(from: prop)
+                    if ops.count >= 28 { return ops }
+                }
+            }
+            for key in properties.keys.sorted() where !anchorSet.contains(key) {
+                if let prop = properties[key] as? [String: Any] {
                     appendEnums(from: prop)
                     if ops.count >= 28 { return ops }
                 }
@@ -962,10 +993,8 @@ actor StudioAgentContext {
     }
 
     func markRecoverableToolFailure(_ diagnostic: String) -> String {
-        if recoverableToolFailureCount < 2 {
-            recoverableToolFailureCount += 1
-            lastToolStepWasRecoverableFailure = true
-        }
+        recoverableToolFailureCount += 1
+        lastToolStepWasRecoverableFailure = true
         return diagnostic
     }
 

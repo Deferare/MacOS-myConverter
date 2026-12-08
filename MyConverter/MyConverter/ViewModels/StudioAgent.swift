@@ -382,6 +382,7 @@ enum StudioAgentRunner {
             requireInitialToolCall: requireInitialToolCall,
             maxToolCalls: 8,
             maxTier2Tools: maxTier2Tools,
+            maxTier2ToolSchemaTokens: hasExpandedOnDeviceBudget ? 4_200 : 1_850,
             maxActiveDomains: maxActiveDomains,
             reasoningLevel: reasoningLevel,
             compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260,
@@ -589,6 +590,7 @@ enum StudioAgentRunner {
                 requireInitialToolCall: !workingFiles.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
                 maxToolCalls: 4,
                 maxTier2Tools: workingFiles.count >= 2 ? 4 : 3,
+                maxTier2ToolSchemaTokens: 1_400,
                 maxActiveDomains: 2,
                 reasoningLevel: nil,
                 compactHistoryMaxChars: 180,
@@ -1787,7 +1789,7 @@ extension StudioAgentRunner {
         ) else {
             return nil
         }
-        let refined = response.content.enhancedPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let refined = stripWrappingQuotesAndBullets(response.content.enhancedPrompt)
         return refined.isEmpty ? nil : refined
     }
 }
@@ -1859,3 +1861,21 @@ extension StudioAgentRunner {
     }
 }
 #endif
+
+extension StudioAgentRunner {
+    /// Removes accidental leading bullet/number prefixes and wrapping quotes emitted by small on-device models.
+    nonisolated static func stripWrappingQuotesAndBullets(_ raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = text.range(of: #"^(?:[-*•·]+|\d+[.)])\s+"#, options: .regularExpression) {
+            text.removeSubrange(range)
+            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let quotePairs: [(Character, Character)] = [("\"", "\""), ("'", "'"), ("“", "”"), ("‘", "’")]
+        for (open, close) in quotePairs {
+            if text.count >= 2, text.first == open, text.last == close {
+                text = String(text.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return text
+    }
+}
