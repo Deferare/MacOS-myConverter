@@ -284,12 +284,13 @@ enum StudioAgentRunner {
             coreSystemPrompt = """
             \(Self.sharedAgentSystemHeader)
             Current date: \(currentDateLine)
-            Workspace files: none attached.\(memoryBlock)
+            Workspace files: none attached.\(planHint)\(memoryBlock)
 
             Rules:
             1. For questions about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter, answer clearly and concisely in the user's language without calling tools.
             2. When the user asks to CREATE or GENERATE something file-free (QR code, voice TTS audio, gradient poster, Markdown/PDF/HTML/Office note or document), call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and finish with one crisp sentence in the user's language.
-            3. Only when a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
+            3. If previous turn outputs are available and the user asks to convert, edit, or inspect them, call `manageWorkspaceFiles(operation: "usePreviousOutputs")` first to load them into the active workspace.
+            4. Only when a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
             """
         } else {
             coreSystemPrompt = """
@@ -634,10 +635,14 @@ enum StudioAgentRunner {
             .map(\.rawValue)
 
         if fileCount == 0 {
-            return [
-                StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains),
-                StudioClarificationTool(context: context)
+            var fileFreeTools: [any Tool] = [
+                StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains)
             ]
+            if hasPreviousOutputs {
+                fileFreeTools.append(StudioWorkspaceFilesTool(context: context))
+            }
+            fileFreeTools.append(StudioClarificationTool(context: context))
+            return fileFreeTools
         }
 
         var tools: [any Tool] = []
@@ -1690,6 +1695,7 @@ extension StudioAgentRunner {
         hasPDFs: Bool,
         hasZIPs: Bool = false,
         hasTextDocuments: Bool,
+        attachedExtensions: [String] = [],
         richFileContext: String? = nil
     ) async -> String? {
         nil

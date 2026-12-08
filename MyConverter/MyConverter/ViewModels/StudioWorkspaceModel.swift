@@ -168,6 +168,8 @@ final class StudioWorkspaceModel {
     var aiFollowUpPrompts: [String] = []
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
     var suggestionRotationSeed: Int = 0
+    var isRefreshingSuggestions: Bool = false
+    var isLoadingLiveTypingSuggestions: Bool = false
     var isImportingFiles: Bool = false
     var isImportingPhotos: Bool = false
     var isEnhancingPrompt: Bool = false
@@ -282,7 +284,7 @@ final class StudioWorkspaceModel {
     func cycleSuggestions() {
         let previousSuggestions = aiInitialSuggestions.map(\.prompt)
         suggestionRotationSeed &+= 1
-        refreshFileSignalsAndSuggestions(avoiding: previousSuggestions)
+        refreshFileSignalsAndSuggestions(avoiding: previousSuggestions, preserveExisting: true)
     }
 
     /// Debounced on-device Apple Intelligence (`FoundationModels`) live completion while typing.
@@ -290,6 +292,7 @@ final class StudioWorkspaceModel {
         liveSuggestionTask?.cancel()
         let query = activePromptQuery
         guard !isRunning, query.count >= 2, SmartPresetAssistant.availability == .available else {
+            isLoadingLiveTypingSuggestions = false
             if query.count < 2 {
                 aiLiveTypingSuggestions = []
                 liveTypingQueryKey = ""
@@ -315,11 +318,13 @@ final class StudioWorkspaceModel {
         let workspaceSig = "\(count):\(attachedExts.joined(separator: ",")):\(richMeta.hashValue)"
         let cacheKey = "\(StudioCapabilityRegistry.capabilityFingerprint)|\(workspaceSig)|\(normalizedKey)"
         if let cached = aiLiveTypingCache[cacheKey], !cached.isEmpty {
+            isLoadingLiveTypingSuggestions = false
             liveTypingQueryKey = normalizedKey
             aiLiveTypingSuggestions = cached
             return
         }
         if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
+            isLoadingLiveTypingSuggestions = false
             return
         }
         let recentSnapshot = recentExecutedPrompts
@@ -328,8 +333,14 @@ final class StudioWorkspaceModel {
             return "\(res.actionLabel) (\(res.outputFiles.count) output file(s)\(exts.isEmpty ? "" : ": " + exts))"
         }
         let expectedTypingLang = Self.resolvedTypingNLLanguage(for: query)
+        isLoadingLiveTypingSuggestions = true
 
         liveSuggestionTask = Task { [weak self] in
+            defer {
+                if let self, self.activePromptQuery.lowercased() == normalizedKey || Task.isCancelled {
+                    self.isLoadingLiveTypingSuggestions = false
+                }
+            }
             try? await Task.sleep(for: .milliseconds(240))
             guard !Task.isCancelled, let self else { return }
             guard self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
@@ -592,6 +603,8 @@ final class StudioWorkspaceModel {
             resultHistory.removeAll()
         }
         aiInitialSuggestions.removeAll()
+        isRefreshingSuggestions = false
+        isLoadingLiveTypingSuggestions = false
         aiLiveTypingSuggestions.removeAll()
         aiLiveTypingCache.removeAll()
         liveTypingQueryKey = ""
@@ -641,22 +654,33 @@ final class StudioWorkspaceModel {
     /// Probes real metadata & Vision signals (orientation, duration, file size, EXIF/GPS, faces,
     /// QR/barcodes, documents, scanned/locked PDF, document language) and feeds them into both
     /// instant categorized suggestions and on-device Apple Intelligence.
-    private func refreshFileSignalsAndSuggestions(avoiding extraAvoidPrompts: [String] = []) {
+    private func refreshFileSignalsAndSuggestions(
+        avoiding extraAvoidPrompts: [String] = [],
+        preserveExisting: Bool = false
+    ) {
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
         liveSuggestionTask?.cancel()
-        aiInitialSuggestions = []
+        if !preserveExisting {
+            aiInitialSuggestions = []
+        }
         aiLiveTypingSuggestions = []
         aiLiveTypingCache.removeAll()
         liveTypingQueryKey = ""
+        isLoadingLiveTypingSuggestions = false
         let combinedAvoidPrompts = extraAvoidPrompts + recentExecutedPrompts
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
-            guard SmartPresetAssistant.availability == .available else { return }
+            guard SmartPresetAssistant.availability == .available else {
+                isRefreshingSuggestions = false
+                return
+            }
+            isRefreshingSuggestions = true
             initialSuggestionTask = Task { [weak self] in
                 defer {
                     if !Task.isCancelled {
                         self?.initialSuggestionTask = nil
+                        self?.isRefreshingSuggestions = false
                     }
                 }
                 let generated = await StudioAgentRunner.suggestInitialPrompts(
@@ -716,12 +740,17 @@ final class StudioWorkspaceModel {
             self.attachedFileSignals = probed
             self.aiLiveTypingCache.removeAll()
 
-            guard SmartPresetAssistant.availability == .available else { return }
+            guard SmartPresetAssistant.availability == .available else {
+                self.isRefreshingSuggestions = false
+                return
+            }
+            self.isRefreshingSuggestions = true
             self.initialSuggestionTask?.cancel()
             self.initialSuggestionTask = Task { [weak self] in
                 defer {
                     if !Task.isCancelled {
                         self?.initialSuggestionTask = nil
+                        self?.isRefreshingSuggestions = false
                     }
                 }
                 let generated = await StudioAgentRunner.suggestInitialPrompts(
@@ -780,12 +809,10 @@ final class StudioWorkspaceModel {
         if let sourcePrompt = result.sourcePrompt, !sourcePrompt.isEmpty {
             lastExecutedPrompt = sourcePrompt
         }
-        if !result.outputFiles.isEmpty {
-            latestOutputFiles = result.outputFiles.map { out in
-                let ext = out.url.pathExtension
-                let type = UTType(filenameExtension: ext) ?? .item
-                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
-            }
+        latestOutputFiles = result.outputFiles.map { out in
+            let ext = out.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .item
+            return IntentFile(fileURL: out.url, filename: out.filename, type: type)
         }
         aiFollowUpPrompts = []
         aiLiveTypingCache.removeAll()
@@ -836,6 +863,7 @@ final class StudioWorkspaceModel {
         runningTask = nil
         stopProgressPulse()
         isRunning = false
+        isLoadingLiveTypingSuggestions = false
         statusMessage = nil
         livePlanSummary = nil
         liveReasoningWhisper = nil
@@ -1149,19 +1177,14 @@ final class StudioWorkspaceModel {
             return []
         }
 
+        // Pinned recipes render in their own Liquid Glass bar above this list; avoid duplicating them here.
+        let pinnedSet = Set(pinnedPrompts.map { $0.lowercased() })
         var items: [StudioSuggestionItem] = []
         var seen = Set<String>()
-        func appendUnique(_ item: StudioSuggestionItem) {
-            if seen.insert(item.prompt.lowercased()).inserted {
-                items.append(item)
-            }
-        }
-
-        if let pinned = pinnedPrompts.first {
-            appendUnique(StudioSuggestionItem(id: "pin-\(pinned.hashValue)", prompt: pinned, siriHint: pinned))
-        }
         for item in aiInitialSuggestions {
-            appendUnique(item)
+            let key = item.prompt.lowercased()
+            guard !pinnedSet.contains(key), seen.insert(key).inserted else { continue }
+            items.append(item)
             if items.count >= 4 { return items }
         }
         return items

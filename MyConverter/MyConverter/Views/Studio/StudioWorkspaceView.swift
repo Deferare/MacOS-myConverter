@@ -547,6 +547,25 @@ struct StudioWorkspaceView: View {
 
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
+                    if !model.isRunning && trimmedDraftCount > 0 {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
+                                model.promptText = ""
+                                model.scheduleLiveTypingSuggestions()
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.05, pressedScale: 0.90))
+                        .help("Clear prompt")
+                        .accessibilityLabel(Text("Clear prompt"))
+                        .transition(.opacity.combined(with: .scale(scale: 0.82)))
+                    }
+
                     if !model.isRunning
                         && trimmedDraftCount >= 3
                         && SmartPresetAssistant.availability == .available {
@@ -570,6 +589,7 @@ struct StudioWorkspaceView: View {
                     runActionButton
                 }
             }
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80), value: trimmedDraftCount > 0)
             .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80), value: trimmedDraftCount >= 3)
         }
     }
@@ -851,9 +871,15 @@ struct StudioWorkspaceView: View {
 
                 if !intermediateURLs.isEmpty {
                     HStack(spacing: 8) {
-                        Text("Ready")
+                        Label("Ready", systemImage: "checkmark.circle.fill")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.green)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .glassEffect(
+                                .regular.tint(Color.green.opacity(colorScheme == .dark ? 0.18 : 0.10)),
+                                in: Capsule()
+                            )
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
@@ -1286,34 +1312,46 @@ struct StudioWorkspaceView: View {
         return VStack(alignment: .leading, spacing: 2) {
             if !model.pinnedPrompts.isEmpty && !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(model.pinnedPrompts, id: \.self) { savedPrompt in
-                            Button {
-                                #if os(iOS)
-                                hapticRunCount += 1
-                                #endif
-                                isPromptFocused = false
-                                model.runFollowUpPrompt(savedPrompt)
-                            } label: {
-                                Text(savedPrompt)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(activeTint)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(activeTint.opacity(0.12), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
+                    GlassEffectContainer(spacing: 6) {
+                        HStack(spacing: 6) {
+                            ForEach(model.pinnedPrompts, id: \.self) { savedPrompt in
                                 Button {
+                                    #if os(iOS)
+                                    hapticRunCount += 1
+                                    #endif
+                                    isPromptFocused = false
                                     model.runFollowUpPrompt(savedPrompt)
                                 } label: {
-                                    Label("Run Recipe", systemImage: "play.fill")
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "bookmark.fill")
+                                            .font(.system(size: 9.5, weight: .semibold))
+                                            .foregroundStyle(activeTint.opacity(0.85))
+                                        Text(savedPrompt)
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(activeTint)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .glassEffect(
+                                        .regular
+                                            .tint(activeTint.opacity(colorScheme == .dark ? 0.18 : 0.11))
+                                            .interactive(),
+                                        in: Capsule()
+                                    )
                                 }
-                                Button(role: .destructive) {
-                                    model.togglePinPrompt(savedPrompt)
-                                } label: {
-                                    Label("Remove Recipe", systemImage: "bookmark.slash")
+                                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.96))
+                                .contextMenu {
+                                    Button {
+                                        model.runFollowUpPrompt(savedPrompt)
+                                    } label: {
+                                        Label("Run Recipe", systemImage: "play.fill")
+                                    }
+                                    Button(role: .destructive) {
+                                        model.togglePinPrompt(savedPrompt)
+                                    } label: {
+                                        Label("Remove Recipe", systemImage: "bookmark.slash")
+                                    }
                                 }
                             }
                         }
@@ -1370,15 +1408,17 @@ struct StudioWorkspaceView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.trianglehead.2.clockwise")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text("More ideas")
+                                .symbolEffect(.rotate, options: .repeating, isActive: model.isRefreshingSuggestions && !reduceMotion)
+                            Text(model.isRefreshingSuggestions ? "Refreshing…" : "More ideas")
                                 .font(.caption2.weight(.medium))
                         }
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(model.isRefreshingSuggestions ? activeTint : .secondary)
                         .padding(.horizontal, 10)
                         .frame(height: 24)
                         .glassEffect(.regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(TactileGlassButtonStyle())
+                    .disabled(model.isRefreshingSuggestions)
                     .help("Show different suggestions")
                     .accessibilityLabel(Text("Show different suggestions"))
                 }
@@ -2057,6 +2097,8 @@ struct StudioWorkspaceView: View {
                                 }
                             }
                         )
+                        .id(singleFile.url)
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                     } else {
                         AnyView(VStack(spacing: 12) {
                             if activeMultiMode == 0, let stems = dualStemPair {

@@ -41609,6 +41609,9 @@
         }
       }
     },
+    "Clear prompt" : {
+
+    },
     "Cleared %lld file(s) across MyConverter." : {
 
     },
@@ -97104,6 +97107,9 @@
     "Generating chart or card" : {
 
     },
+    "Generating chart or template" : {
+
+    },
     "Generating high-res barcode…" : {
       "localizations" : {
         "de" : {
@@ -134987,6 +134993,9 @@
           }
         }
       }
+    },
+    "Refreshing…" : {
+
     },
     "Regex Lab · %@ · %lld live matches verified" : {
       "localizations" : {

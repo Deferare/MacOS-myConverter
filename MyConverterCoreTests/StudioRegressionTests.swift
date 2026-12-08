@@ -166,6 +166,7 @@ struct StudioRegressionTests {
         #expect(agentText.contains("streamFinalText(from: session"))
         #expect(agentText.contains("attachedExtensions: [String] = []"))
         #expect(agentText.contains("resetTransientFailureState()"))
+        #expect(agentText.contains("fileFreeTools.append(StudioWorkspaceFilesTool(context: context))"))
         #expect(profileText.contains("let maxActiveDomains: Int"))
         #expect(profileText.contains("studioLiveHasTranscodableMedia"))
         #expect(profileText.contains("friendlyToolStepName(toolName:"))
@@ -182,6 +183,8 @@ struct StudioRegressionTests {
         #expect(toolsText.contains("markRecoverableToolFailure"))
         #expect(registryText.contains("isTranscodableMediaFilename"))
         #expect(registryText.contains("static let capabilityFingerprint: String"))
+        #expect(registryText.contains("let toolNames: [String]"))
+        #expect(registryText.contains("stepDisplayNamesByToolName"))
         #expect(registryText.contains("mix(desc.agentCatalogSummary)"))
         #expect(registryText.contains("hasTranscodableMedia: Bool? = nil"))
         #expect(registryText.contains("func markRecoverableToolFailure"))
@@ -194,6 +197,8 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("func selectResultFromHistory"))
         #expect(workspaceText.contains("preserveHistory: true"))
         #expect(workspaceText.contains("lastExecutedPrompt = sourcePrompt"))
+        #expect(workspaceText.contains("isRefreshingSuggestions"))
+        #expect(workspaceText.contains("preserveExisting: true"))
     }
 
     @Test

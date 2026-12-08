@@ -193,11 +193,14 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         } else {
             dynamicMenu = tier1DomainMenu
         }
+        let liveFilesNote = (fileCount == 0 && effectiveFileCount > 0)
+            ? "\nWorkspace now holds \(effectiveFileCount) active file(s) ready for processing or chaining."
+            : ""
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
         return """
-        \(coreSystemPrompt)\(recoveryNote)
+        \(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)
 
         On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
         \(dynamicMenu)
