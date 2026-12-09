@@ -1433,7 +1433,7 @@ nonisolated enum StudioPolarisAppleEngines {
             throw StudioPolarisEngineError.exifForensicsFailed
         }
         // Re-encoding from a fresh CGImage already strips all EXIF, GPS, IPTC, and Apple MakerNotes.
-        // Passing kCFNull dictionaries to CGImageDestinationAddImage corrupts JPEG/PNG output on macOS 27.
+        // Passing null metadata dictionaries to CGImageDestinationAddImage corrupts JPEG/PNG output on macOS 27.
         var cleanProps: [CFString: Any] = [:]
         if outExt != "png" {
             cleanProps[kCGImageDestinationLossyCompressionQuality] = 0.94

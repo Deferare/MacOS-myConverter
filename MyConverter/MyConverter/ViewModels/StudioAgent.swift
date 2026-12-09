@@ -417,10 +417,10 @@ enum StudioAgentRunner {
             Workspace files: none attached.\(planHint)\(memoryBlock)
 
             Rules:
-            1. For questions about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter, answer clearly and concisely in the user's language without calling tools.
-            2. When the user asks to CREATE or GENERATE something file-free using any toolkit listed below, call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and finish with one crisp sentence in the user's language.
+            1. For questions about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter, answer clearly and thoroughly in the user's language without calling tools.
+            2. When the user asks to CREATE or GENERATE something file-free using any toolkit listed below, call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and reply clearly in the user's language (concisely for simple creations, or structured detail when helpful).
             3. If previous turn outputs are available and the user asks to convert, edit, or inspect them, call `manageWorkspaceFiles(operation: "usePreviousOutputs")` first to load them into the active workspace.
-            4. Only when a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
+            4. Whenever a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
             """
         } else {
             coreSystemPrompt = """
@@ -433,8 +433,8 @@ enum StudioAgentRunner {
             1. IMMEDIATELY call `activateMediaToolkit(domains: [...])` for ANY request to process, convert, compress, package, edit, extract, export, or generate files — NEVER ask for permission or confirmation in plain text (such as "Would you like to proceed?"), and never claim a file task was completed without calling a tool. Answer directly without calling tools ONLY for pure questions answerable from the attached visual preview, already-provided metadata, or general media knowledge.
             2. Workspace file metadata (names, formats, codecs, dimensions, durations, sizes) is already provided above — do NOT call inspection tools unless the user explicitly asks to inspect/analyze/compare metadata or pick a specific stream index. Execute ONLY the exact steps requested by the user; never add unrequested side-steps and never repeat an already-completed step.
             3. Select the best-fitting toolkit domain(s) strictly from the on-demand domain menu below via `activateMediaToolkit(domains: [...])`, and leave unmentioned optional tool parameters nil for Auto. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Tool outputs are added to the workspace pool WITHOUT changing active files — before running a next step on a newly produced output, call `manageWorkspaceFiles(operation: "useLatestOutputs")` FIRST (or `selectByIndices`, `selectByNames`, `useAllProducedOutputs`, `restoreOriginalFiles` to branch or combine).
-            4. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any requested step remains unfinished or mismatches, immediately run the next or corrective step; as soon as all requested outputs are verified, stop calling tools and reply with one crisp sentence in the user's language.
-            5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
+            4. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any requested step remains unfinished or mismatches, immediately run the next or corrective step; as soon as all requested outputs are verified, stop calling tools and reply in the user's language — concisely for simple file conversions/edits, or with clear structured detail when the user asked for analysis, inspection, comparison, or explanation.
+            5. Whenever a critical parameter, track, or target file is genuinely ambiguous (before or after inspecting files), call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
             """
         }
         let tier1Instructions = """
@@ -462,7 +462,7 @@ enum StudioAgentRunner {
         )
         coreTools = await trimToolsToFitContextBudget(
             tools: coreTools,
-            instructions: tier1Instructions,
+            instructions: Instructions(tier1Instructions),
             prompt: prompt,
             contextSize: contextWindowTokens,
             visionAttachmentCount: visualAttachments.count
@@ -484,7 +484,7 @@ enum StudioAgentRunner {
             maxTier2Tools: maxTier2Tools,
             maxTier2ToolSchemaTokens: maxTier2ToolSchemaTokens,
             maxActiveDomains: maxActiveDomains,
-            reasoningLevel: nil,
+            reasoningLevel: .deep,
             compactHistoryMaxChars: budget.compactHistoryMaxChars,
             onReasoningWhisper: onReasoningWhisper,
             onPlanReady: onPlanReady,
@@ -601,7 +601,7 @@ enum StudioAgentRunner {
                         \(Self.sharedAgentSystemHeader)
                         Completed step(s): \(completedLines)
                         Current workspace files (\(contState.fileCount)): \(activeNames).\(contPoolNote)
-                        Continue ONLY the remaining unfinished part(s) of the user's request. Do NOT repeat completed steps. If every part of the user's request is already complete, reply with one crisp sentence in the user's language without calling tools.
+                        Continue ONLY the remaining unfinished part(s) of the user's request. Do NOT repeat completed steps. If every part of the user's request is already complete, reply clearly in the user's language without calling tools.
                         """
                         let contModel: any LanguageModel = isGuardrailOrRefusalError(primaryError)
                             ? StudioOnDeviceModelProvider.permissiveLocalLanguageModel
@@ -614,12 +614,12 @@ enum StudioAgentRunner {
                             context: context,
                             attachedKinds: contState.kinds,
                             fileCount: contState.fileCount,
-                            requireInitialToolCall: !snapshot.pendingDomains.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
-                            maxToolCalls: max(4, budget.maxToolCalls / 2),
+                            requireInitialToolCall: false,
+                            maxToolCalls: max(6, budget.maxToolCalls / 2),
                             maxTier2Tools: max(3, min(budget.maxTier2Tools, contState.fileCount >= 2 ? 4 : 3)),
                             maxTier2ToolSchemaTokens: budget.continuationSchemaTokens,
                             maxActiveDomains: 2,
-                            reasoningLevel: nil,
+                            reasoningLevel: .moderate,
                             compactHistoryMaxChars: budget.recoveryHistoryMaxChars,
                             initialActiveDomains: snapshot.pendingDomains,
                             initialPendingDomains: snapshot.pendingDomains,
@@ -721,7 +721,7 @@ enum StudioAgentRunner {
             } else {
                 compactSystemPrompt = """
                 \(Self.sharedAgentSystemHeader) Files (\(workingFiles.count)): \(shortNames).
-                Immediately call `activateMediaToolkit(domains: [...])` to execute any file edit/conversion/export request (never ask for confirmation in text), run the tool, then reply with one short sentence in the user's language. Answer directly without tools only for pure questions.
+                Immediately call `activateMediaToolkit(domains: [...])` to execute any file edit/conversion/export request (never ask for confirmation in text), run the tool, then reply clearly in the user's language. Answer directly without tools only for pure questions.
                 """
             }
             let relevantRecoveryDomains = StudioCapabilityRegistry.relevantDomains(
@@ -754,11 +754,11 @@ enum StudioAgentRunner {
                 attachedKinds: attachedKinds,
                 fileCount: workingFiles.count,
                 requireInitialToolCall: false,
-                maxToolCalls: max(4, budget.maxToolCalls / 2),
+                maxToolCalls: max(6, budget.maxToolCalls / 2),
                 maxTier2Tools: max(3, min(budget.maxTier2Tools, workingFiles.count >= 2 ? 4 : 3)),
                 maxTier2ToolSchemaTokens: budget.recoverySchemaTokens,
                 maxActiveDomains: 2,
-                reasoningLevel: nil,
+                reasoningLevel: .moderate,
                 compactHistoryMaxChars: budget.recoveryHistoryMaxChars,
                 onReasoningWhisper: onReasoningWhisper,
                 onPlanReady: onPlanReady,
@@ -1113,14 +1113,14 @@ enum StudioAgentRunner {
     @available(iOS 26.4, macOS 26.4, *)
     private nonisolated static func trimToolsToFitContextBudget(
         tools: [any Tool],
-        instructions: String,
+        instructions: Instructions,
         prompt: String,
         contextSize: Int,
         visionAttachmentCount: Int = 0
     ) async -> [any Tool] {
         guard tools.count > 2 else { return tools }
         let maxInputBudget = max(1_800, Int(Double(contextSize) * 0.66))
-        let baseInstructions = await StudioOnDeviceModelProvider.tokenCount(for: Instructions(instructions)) ?? 420
+        let baseInstructions = await StudioOnDeviceModelProvider.tokenCount(for: instructions) ?? 420
         let promptTokens = await StudioOnDeviceModelProvider.tokenCount(for: prompt) ?? 120
         let visionTokens = max(0, visionAttachmentCount) * 380
         var candidate = tools

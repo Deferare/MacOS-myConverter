@@ -104,13 +104,14 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 393)
+        #expect(actions.count == 404)
 
         for removedLegacy in [
             "convertStructuredData",
             "shiftSubtitleTiming",
             "stripSubtitleTimestamps",
-            "compareTextDocuments"
+            "compareTextDocuments",
+            "smartConvert"
         ] {
             #expect(!actions.contains(removedLegacy), "Superseded legacy action \(removedLegacy) should remain removed")
         }
@@ -211,7 +212,9 @@ struct StudioRegressionTests {
         #expect(profileText.contains("prioritizedActiveDomains(for:"))
         #expect(profileText.contains("StudioCapabilityRegistry.compactDomainHint(for:)"))
         #expect(profileText.contains("StudioCapabilityRegistry.domain(forToolName: toolCall.toolName)"))
-        #expect(profileText.contains("workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0"))
+        #expect(profileText.contains(".toolCallingMode((supportsTools && !expandedTools.isEmpty) ? .allowed : .disallowed)"))
+        #expect(profileText.contains(".toolCallingMode((supportsTools && !mountedTier1Tools.isEmpty) ? .allowed : .disallowed)"))
+        #expect(agentText.contains("reasoningLevel: .deep"))
         #expect(toolsText.contains("let maxActiveDomains: Int"))
         #expect(toolsText.contains("studioPendingDomainQueue"))
         #expect(toolsText.contains("updateMirroredPendingDomains"))
@@ -324,7 +327,7 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("if !self.activePromptQuery.isEmpty && !self.isRunning"))
 
         #expect(registryText.contains("describedCoreToolNames"))
-        #expect(registryText.contains("estimatedSchemaTokens(forToolName:"))
+        #expect(registryText.contains("func estimatedSchemaTokens(forToolName"))
         #expect(registryText.contains("for key in properties.keys.sorted() where !anchorSet.contains(key)"))
         #expect(registryText.contains("StudioActivateToolkitTool(context: probeContext"))
         #expect(registryText.contains("suggest only file-free creation workflows from the live tools listed above"))
@@ -598,7 +601,11 @@ struct StudioRegressionTests {
             "colorCorrectVideo", "correctVideoLensDistortion", "splitVideoByScenes",
             "addSafeZoneGuide", "addVideoAudioSpectrumOverlay", "applyAudioDeEsser",
             "removeAudioMainsHum", "applyVocalEffect", "analyzeAudioBPMAndKey",
-            "recoverPhotoShadowsHighlights", "replacePhotoColorHue", "analyzeImageHistogramQC"
+            "recoverPhotoShadowsHighlights", "replacePhotoColorHue", "analyzeImageHistogramQC",
+            "autoWhiteBalanceVideo", "recoverVideoShadowsHighlights", "dehazeVideo",
+            "cropVideoMargins", "applyAudioModulation", "repairAudioDCOffsetAndClicks",
+            "enhanceAudioSubBass", "analyzeAudioDynamicRangeQC", "correctPhotoLensAberration",
+            "sharpenPhotoClarity", "applyPhotoSplitToning", "analyzePhotoSharpnessAndGamutQC"
         ]
         for action in expectedActions {
             #expect(actionsSrc.contains("case \(action)"), "Missing action case \(action)")
@@ -609,14 +616,21 @@ struct StudioRegressionTests {
             "colorCorrect", "correctLensDistortion", "splitByScenes",
             "addSafeZoneGuide", "addAudioSpectrumOverlay", "deEssAudio",
             "removeMainsHum", "applyVocalEffect", "analyzeAudioBPMAndKey",
-            "recoverShadowsHighlights", "replaceColorHue", "analyzeImageHistogramQC"
+            "recoverShadowsHighlights", "replaceColorHue", "analyzeImageHistogramQC",
+            "autoWhiteBalance", "dehaze", "cropMargins",
+            "audioModulation", "repairClicksAndDC", "enhanceSubBass",
+            "analyzeAudioDynamicRangeQC", "correctLensAberration", "sharpenClarity",
+            "splitToning", "analyzePhotoSharpnessGamutQC"
         ]
         for op in expectedOps {
             #expect(toolsSrc.contains("\"\(op)\""), "Missing tool operation \(op)")
             #expect(skillDoc.contains(op), "Missing SKILL.md entry for \(op)")
         }
 
-        #expect(skillDoc.contains("393 `StudioResolvedAction`"))
+        #expect(skillDoc.contains("404 `StudioResolvedAction`"))
+        #expect(toolsSrc.contains("cropMargins requires at least one positive margin percentage"))
+        #expect(toolsSrc.contains("highlightKeywords requires at least one keyword in textOrPassword"))
+        #expect(toolsSrc.contains("addHeaderFooter requires header and/or footer text in textOrPassword"))
         #expect(imageEngineSrc.contains("private static func loadOrientedCGImage("))
         #expect(imageEngineSrc.contains("applyOrientationProperty: true"))
     }
@@ -633,10 +647,13 @@ struct StudioRegressionTests {
         #expect(registrySrc.contains("consumeDuplicateBlockFlag"))
         #expect(registrySrc.contains("Unknown manageWorkspaceFiles operation"))
         #expect(profileSrc.contains("studioConsecutiveDuplicateBlocks"))
-        #expect(profileSrc.contains("consecutiveDuplicateBlocks.wrappedValue >= 2"))
+        #expect(profileSrc.contains("consecutiveDuplicateBlocks.wrappedValue >= 3"))
+        #expect(!profileSrc.contains("tools.removeAll { $0.name == \"askUserClarification\" }"))
+        #expect(profileSrc.contains(".maximumResponseTokens(clarificationAsked.wrappedValue ? 128 : nil)"))
         #expect(!profileSrc.contains("studioConsecutiveSameDomainCalls"))
         #expect(!profileSrc.contains("sameDomainCheckpoint"))
-        #expect(profileSrc.contains("toolCallCount.wrappedValue > 0"))
+        #expect(registrySrc.contains("outputFiles: finalFiles"))
+        #expect(agentSrc.contains("reasoningLevel: .moderate"))
         #expect(profileSrc.contains("activeDomainQueue.wrappedValue.removeAll { $0 == executedDomain }"))
         #expect(profileSrc.contains("if totalTokens > maxTier2ToolSchemaTokens || (activeDomainTools.count + 2) > effectiveSlotCap"))
         #expect(registrySrc.contains("let maxToolCalls: Int"))
@@ -740,7 +757,7 @@ struct StudioRegressionTests {
         #expect(profileSrc.contains("studioHasUnselectedLatestOutput"))
         #expect(profileSrc.contains("private var hasSelectableWorkspacePool: Bool"))
         #expect(profileSrc.contains("addRequired(selector)"))
-        #expect(profileSrc.contains("private var maxWorkspaceSwitches: Int { max(8, maxToolCalls + 2) }"))
+        #expect(profileSrc.contains("private var maxWorkspaceSwitches: Int { max(12, maxToolCalls + 4) }"))
         #expect(!profileSrc.contains("private let maxWorkspaceSwitches = 4"))
 
         // 3. Tool schema & prompts instruct autonomous file selection via manageWorkspaceFiles

@@ -6492,6 +6492,210 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .autoWhiteBalanceVideo(strength):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.autoWhiteBalanceVideo(
+                videoFile,
+                strength: strength,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Balanced white point for \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Video Auto White Balance"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .recoverVideoShadowsHighlights(shadowBoost, highlightRecovery):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.recoverVideoShadowsHighlights(
+                videoFile,
+                shadowBoost: shadowBoost,
+                highlightRecovery: highlightRecovery,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Recovered shadows & highlights for \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Video Shadows & Highlights"),
+                systemImage: "sun.and.horizon.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .dehazeVideo(strength):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.dehazeVideo(
+                videoFile,
+                strength: strength,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Dehazed & enhanced clarity for \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Video Dehaze"),
+                systemImage: "sun.haze.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .cropVideoMargins(topPercent, bottomPercent, leftPercent, rightPercent):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.cropVideoMargins(
+                videoFile,
+                topPercent: topPercent,
+                bottomPercent: bottomPercent,
+                leftPercent: leftPercent,
+                rightPercent: rightPercent,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Cropped margins on \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Crop Video Margins"),
+                systemImage: "crop",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioModulation(effect, rateHz, depth):
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioModulation(
+                mediaFile,
+                effect: effect,
+                rateHz: rateHz,
+                depth: depth,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied audio modulation to \(mediaFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Audio Modulation"),
+                systemImage: "waveform.path",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .repairAudioDCOffsetAndClicks(sensitivity):
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.repairAudioDCOffsetAndClicks(
+                mediaFile,
+                sensitivity: sensitivity,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Repaired DC offset & clicks in \(mediaFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Audio De-Click & DC Repair"),
+                systemImage: "waveform.badge.minus",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .enhanceAudioSubBass(boostDB, cutoffHz):
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.enhanceAudioSubBass(
+                mediaFile,
+                boostDB: boostDB,
+                cutoffHz: cutoffHz,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Enhanced sub-bass on \(mediaFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Sub-Bass Enhancer"),
+                systemImage: "speaker.wave.3.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeAudioDynamicRangeQC:
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeAudioDynamicRangeQC(
+                mediaFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Measured DR\(res.drScore) (Crest Factor \(String(format: "%.1f dB", res.crestFactorDB))) for \(mediaFile.filename)."),
+                actionLabel: String(localized: "Audio Dynamic Range QC"),
+                systemImage: "chart.bar.xaxis",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .correctPhotoLensAberration(chromaticShiftPx, vignetteCorrection):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.correctPhotoLensAberration(
+                targetFiles,
+                chromaticShiftPx: chromaticShiftPx,
+                vignetteCorrection: vignetteCorrection,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Corrected chromatic aberration & lens vignette for \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Lens Aberration Fix"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .sharpenPhotoClarity(amount, radius):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.sharpenPhotoClarity(
+                targetFiles,
+                amount: amount,
+                radius: radius,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Sharpened luminance detail & clarity for \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Luminance Sharpen & Clarity"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyPhotoSplitToning(highlightHex, shadowHex, balance):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.applyPhotoSplitToning(
+                targetFiles,
+                highlightHex: highlightHex,
+                shadowHex: shadowHex,
+                balance: balance,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied dual-color split toning (\(highlightHex) / \(shadowHex)) to \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Split Toning"),
+                systemImage: "paintpalette.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzePhotoSharpnessAndGamutQC:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioImageIOAppleEngines.analyzePhotoSharpnessAndGamutQC(
+                imageFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Scored focus sharpness \(String(format: "%.1f/100", res.sharpnessScore)) (wide-gamut \(String(format: "%.1f%%", res.wideGamutPercent))) for \(imageFile.filename)."),
+                actionLabel: String(localized: "Sharpness & Gamut QC"),
+                systemImage: "viewfinder",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()
@@ -6522,22 +6726,6 @@ extension StudioWorkspaceModel {
                 summary: String(localized: "Converted \(saved.count) file(s) (\(specSummary))."),
                 actionLabel: "FFmpeg · \(extLabel)",
                 systemImage: "terminal.fill",
-                textOutput: nil,
-                outputFiles: saved,
-                completedAt: .now
-            )
-
-        case .smartConvert:
-            let intent = SmartConvertMediaIntent()
-            intent.inputFiles = files
-            intent.request = originalPrompt
-            let result = try await intent.perform()
-            donate(intent)
-            let saved = try persistIntentFiles(result.value ?? [])
-            return StudioExecutionResult(
-                summary: String(localized: "Converted \(saved.count) file(s) using Smart Convert."),
-                actionLabel: String(localized: "Smart Convert"),
-                systemImage: "sparkles",
                 textOutput: nil,
                 outputFiles: saved,
                 completedAt: .now

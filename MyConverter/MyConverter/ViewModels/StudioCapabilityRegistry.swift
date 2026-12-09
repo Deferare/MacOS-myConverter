@@ -123,7 +123,7 @@ nonisolated struct StudioOnDeviceBudget: Sendable, Equatable {
         self.recoveryHistoryMaxChars = max(160, Int((Double(clamped) * 0.045).rounded()))
         self.textOutputCharBudget = max(2_000, Int((Double(clamped) * 0.60).rounded()))
         self.mapReduceChunkChars = max(2_000, Int((Double(clamped) * 0.52).rounded()))
-        self.maxToolCalls = max(8, min(16, Int((Double(clamped) / 512.0).rounded())))
+        self.maxToolCalls = max(12, min(24, Int((Double(clamped) / 384.0).rounded())))
     }
 }
 
@@ -1613,27 +1613,27 @@ actor StudioAgentContext {
     }
 
     func buildFinalResult(agentSummary: String?) -> StudioExecutionResult? {
+        let latestStepFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
+        let leafOutputs = producedOutputPool.filter { !consumedOutputURLs.contains($0.url.standardizedFileURL) }
+        let finalFiles = leafOutputs.isEmpty
+            ? (latestStepFiles.isEmpty ? producedOutputPool : latestStepFiles)
+            : leafOutputs
+
         if let clarification = pendingClarification {
             return StudioExecutionResult(
                 summary: clarification.question,
                 actionLabel: String(localized: "Needs Clarification"),
                 systemImage: "questionmark.bubble.fill",
                 textOutput: nil,
-                outputFiles: [],
+                outputFiles: finalFiles,
                 completedAt: .now,
-                executedSteps: [String(localized: "Needs Clarification")],
+                executedSteps: steps.isEmpty ? [String(localized: "Needs Clarification")] : steps.map(\.actionLabel),
                 stepTrace: stepTrace,
                 totalDurationSeconds: max(0.05, Date().timeIntervalSince(startedAt)),
                 clarification: clarification
             )
         }
         guard let lastStep = steps.last else { return nil }
-
-        let latestStepFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
-        let leafOutputs = producedOutputPool.filter { !consumedOutputURLs.contains($0.url.standardizedFileURL) }
-        let finalFiles = leafOutputs.isEmpty
-            ? (latestStepFiles.isEmpty ? producedOutputPool : latestStepFiles)
-            : leafOutputs
 
         let cleanAgentSummary = agentSummary?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1675,7 +1675,7 @@ actor StudioAgentContext {
         let resolvedSummary: String
         if useDirectAgentAnswer {
             resolvedSummary = String(localized: "Analyzed with Apple Intelligence.")
-        } else if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 360 {
+        } else if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 2_400 {
             resolvedSummary = cleanAgentSummary
         } else if steps.count > 1 {
             resolvedSummary = steps.map(\.summary).joined(separator: " ")

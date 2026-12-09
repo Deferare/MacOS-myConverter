@@ -157,8 +157,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private let didSeedInitialDomains = SessionProperty(\.studioDidSeedInitialDomains)
     private let consecutiveDuplicateBlocks = SessionProperty(\.studioConsecutiveDuplicateBlocks)
     private let lastToolWasDuplicate = SessionProperty(\.studioLastToolWasDuplicate)
-    private var maxToolkitSwaps: Int { maxActiveDomains >= 3 ? 8 : 6 }
-    private var maxWorkspaceSwitches: Int { max(8, maxToolCalls + 2) }
+    private var maxToolkitSwaps: Int { max(10, maxToolCalls) }
+    private var maxWorkspaceSwitches: Int { max(12, maxToolCalls + 4) }
 
     private var effectiveActiveDomainQueue: [StudioMediaDomain] {
         if !didSeedInitialDomains.wrappedValue && activeDomainQueue.wrappedValue.isEmpty && !initialActiveDomains.isEmpty {
@@ -221,11 +221,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         if workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches {
             tools.removeAll { $0.name == "manageWorkspaceFiles" }
         }
-        // Clarification is only valid before media execution starts; once outputs exist, never
-        // allow askUserClarification to hijack or discard completed work.
-        if toolCallCount.wrappedValue > 0 {
-            tools.removeAll { $0.name == "askUserClarification" }
-        }
+        // Keep askUserClarification mounted across stages so the model can disambiguate mid-pipeline
+        // (e.g. after inspecting tracks/pages) without discarding already-produced outputs.
         // Dynamically mount manageWorkspaceFiles as soon as multiple files or any produced output exist.
         if hasSelectableWorkspacePool,
            workspaceSwitchCount.wrappedValue < maxWorkspaceSwitches,
@@ -283,7 +280,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         }
         return """
         \(coreSystemPrompt)
-        Tool execution is complete. Reply with one crisp final sentence in the same language as the user's prompt.
+        Tool execution is complete. Reply clearly in the same language as the user's prompt — concisely for simple file transforms, or with structured detail when the user asked for analysis, comparison, or explanation.
         """
     }
 
@@ -361,9 +358,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             }
         }
 
-        // 5. Keep askUserClarification available only before media execution starts when budget allows.
-        if toolCallCount.wrappedValue == 0,
-           let clarification = coreTools.first(where: { $0.name == "askUserClarification" }) {
+        // 5. Keep askUserClarification available across all stages when budget allows so the model
+        // can ask the user to disambiguate mid-pipeline (e.g. after inspecting streams/pages).
+        if let clarification = coreTools.first(where: { $0.name == "askUserClarification" }) {
             addIfFitsBudget(clarification, toolCap: maxTier2Tools)
         }
         return combined
@@ -409,9 +406,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             : ""
         let actionDirective: String
         if toolCallCount.wrappedValue == 0 || effectiveAwaitingMountedToolExecution || lastToolCallFailed.wrappedValue {
-            actionDirective = "Call the mounted tool(s) now. \(stageHint)"
+            actionDirective = "Call the mounted tool(s) to execute the requested step, switch toolkits, ask for clarification, or reply directly if the request cannot be fulfilled. \(stageHint)"
         } else {
-            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). Check `Verified outputs:` against the user's request: if every requested part is done, STOP calling tools and reply in one crisp sentence in the user's language. Never add unrequested effects or side-steps. Only call another tool if an explicit part of the user's request is still unfinished (\(stageHint.isEmpty ? "switch toolkits if needed" : stageHint.trimmingCharacters(in: .whitespaces)))."
+            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). Check `Verified outputs:` against the user's request: if every requested part is done, STOP calling tools and reply clearly in the user's language (concisely for simple file edits, or structured detail for analysis/comparison). Never add unrequested effects or side-steps. Only call another tool if an explicit part of the user's request is still unfinished (\(stageHint.isEmpty ? "switch toolkits if needed" : stageHint.trimmingCharacters(in: .whitespaces)))."
         }
         return """
         \(coreSystemPrompt)\(liveFilesNote)\(pendingNote)\(chainingCue)\(recoveryNote)\(duplicateNote)
@@ -594,7 +591,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             || (workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches && !awaitingMounted)
         if clarificationAsked.wrappedValue
             || toolCallCount.wrappedValue >= maxToolCalls
-            || consecutiveDuplicateBlocks.wrappedValue >= 2
+            || consecutiveDuplicateBlocks.wrappedValue >= 3
             || swapBudgetExhausted
             || workspaceBudgetExhausted {
             Profile {
@@ -603,7 +600,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveFinalizeReasoningLevel)
-            .maximumResponseTokens(clarificationAsked.wrappedValue ? 96 : (toolCallCount.wrappedValue > 0 ? 384 : nil))
+            .maximumResponseTokens(clarificationAsked.wrappedValue ? 128 : nil)
             .toolCallingMode(.disallowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
@@ -619,7 +616,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((supportsTools && !expandedTools.isEmpty && (toolCallCount.wrappedValue == 0 || awaitingMounted || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
+            .toolCallingMode((supportsTools && !expandedTools.isEmpty) ? .allowed : .disallowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -636,9 +633,6 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         } else {
             let mountedTier1Tools = tier1ToolsLive
             let supportsTools = model.capabilities.contains(.toolCalling)
-            let mustExecuteTool = (toolCallCount.wrappedValue == 0 && (requireInitialToolCall || (workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0)))
-                || awaitingMounted
-                || lastToolCallFailed.wrappedValue
             Profile {
                 Instructions(tier1InstructionsText(mountedTools: mountedTier1Tools))
                 mountedTier1Tools
@@ -646,7 +640,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((supportsTools && !mountedTier1Tools.isEmpty && mustExecuteTool) ? .required : .allowed)
+            .toolCallingMode((supportsTools && !mountedTier1Tools.isEmpty) ? .allowed : .disallowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)

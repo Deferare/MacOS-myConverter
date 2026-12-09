@@ -406,8 +406,19 @@ nonisolated enum StudioResolvedAction: Sendable {
     case recoverPhotoShadowsHighlights(shadowBoost: Double, highlightRecovery: Double)
     case replacePhotoColorHue(targetHueDegrees: Double, hueShiftDegrees: Double, saturationScale: Double)
     case analyzeImageHistogramQC
+    case autoWhiteBalanceVideo(strength: Double)
+    case recoverVideoShadowsHighlights(shadowBoost: Double, highlightRecovery: Double)
+    case dehazeVideo(strength: Double)
+    case cropVideoMargins(topPercent: Double, bottomPercent: Double, leftPercent: Double, rightPercent: Double)
+    case applyAudioModulation(effect: String, rateHz: Double, depth: Double)
+    case repairAudioDCOffsetAndClicks(sensitivity: Double)
+    case enhanceAudioSubBass(boostDB: Double, cutoffHz: Double)
+    case analyzeAudioDynamicRangeQC
+    case correctPhotoLensAberration(chromaticShiftPx: Double, vignetteCorrection: Double)
+    case sharpenPhotoClarity(amount: Double, radius: Double)
+    case applyPhotoSplitToning(highlightHex: String, shadowHex: String, balance: Double)
+    case analyzePhotoSharpnessAndGamutQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
-    case smartConvert
 
     /// Returns `false` for standalone creation actions that work with zero attached files.
     nonisolated var requiresInputFiles: Bool {
@@ -908,8 +919,19 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .recoverPhotoShadowsHighlights: String(localized: "Recovering shadows & highlights with Metal CoreImage…")
         case .replacePhotoColorHue: String(localized: "Replacing selective color hue with 3D Metal ColorCube…")
         case .analyzeImageHistogramQC: String(localized: "Computing vImage RGB/Luminance histogram & clipping QC…")
+        case .autoWhiteBalanceVideo: String(localized: "Balancing video white point with vDSP & Metal GPU…")
+        case .recoverVideoShadowsHighlights: String(localized: "Recovering video shadows & highlights on Metal GPU…")
+        case .dehazeVideo: String(localized: "Dehazing & clarifying video on Metal GPU…")
+        case .cropVideoMargins: String(localized: "Cropping custom video margins on Metal GPU…")
+        case .applyAudioModulation: String(localized: "Applying stereo LFO audio modulation with Accelerate…")
+        case .repairAudioDCOffsetAndClicks: String(localized: "Removing DC offset & repairing audio clicks with vDSP…")
+        case .enhanceAudioSubBass: String(localized: "Enhancing sub-bass & harmonic warmth with Accelerate…")
+        case .analyzeAudioDynamicRangeQC: String(localized: "Measuring audio dynamic range & spectral balance with vDSP…")
+        case .correctPhotoLensAberration: String(localized: "Correcting lens chromatic aberration & vignette on Metal GPU…")
+        case .sharpenPhotoClarity: String(localized: "Sharpening photo luminance & clarity on Metal GPU…")
+        case .applyPhotoSplitToning: String(localized: "Applying dual-color split toning on Metal GPU…")
+        case .analyzePhotoSharpnessAndGamutQC: String(localized: "Analyzing photo focus sharpness & P3 wide-gamut QC with vDSP…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
-        case .smartConvert: String(localized: "Running smart conversion…")
         }
     }
 
@@ -1468,6 +1490,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "paintpalette.fill"
         case .analyzeImageHistogramQC:
             "chart.bar.xaxis"
+        case .autoWhiteBalanceVideo:
+            "camera.filters"
+        case .recoverVideoShadowsHighlights:
+            "sun.and.horizon.fill"
+        case .dehazeVideo:
+            "sun.haze.fill"
+        case .cropVideoMargins:
+            "crop"
+        case .applyAudioModulation:
+            "waveform.path"
+        case .repairAudioDCOffsetAndClicks:
+            "waveform.badge.minus"
+        case .enhanceAudioSubBass:
+            "speaker.wave.3.fill"
+        case .analyzeAudioDynamicRangeQC:
+            "chart.bar.xaxis"
+        case .correctPhotoLensAberration:
+            "camera.aperture"
+        case .sharpenPhotoClarity:
+            "wand.and.stars"
+        case .applyPhotoSplitToning:
+            "paintpalette.fill"
+        case .analyzePhotoSharpnessAndGamutQC:
+            "viewfinder"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

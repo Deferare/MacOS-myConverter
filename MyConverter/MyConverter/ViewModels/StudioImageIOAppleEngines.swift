@@ -2749,6 +2749,443 @@ nonisolated enum StudioImageIOAppleEngines {
         )
     }
 
+    // MARK: - 21. Metal CoreImage Photo Lens Chromatic Aberration & Vignette Correction
+
+    static func correctPhotoLensAberration(
+        _ files: [IntentFile],
+        chromaticShiftPx: Double = 1.8,
+        vignetteCorrection: Double = 0.45,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let shiftPx = max(0.0, min(chromaticShiftPx, 8.0))
+        let vigLift = max(0.0, min(vignetteCorrection, 1.0))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            var img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+            let cx = extent.midX
+            let cy = extent.midY
+            let maxDim = max(100.0, Double(max(extent.width, extent.height)))
+
+            // 1. Lateral Chromatic Aberration (R/B radial realignment around optical center)
+            if shiftPx > 0.05 {
+                let scaleDelta = shiftPx / (maxDim * 0.5)
+                func centeredScale(_ input: CIImage, factor: CGFloat) -> CIImage {
+                    let t = CGAffineTransform(translationX: cx, y: cy)
+                        .scaledBy(x: factor, y: factor)
+                        .translatedBy(x: -cx, y: -cy)
+                    return input.clampedToExtent().transformed(by: t).cropped(to: extent)
+                }
+
+                let rOnly = CIFilter.colorMatrix()
+                rOnly.inputImage = centeredScale(img, factor: CGFloat(1.0 - scaleDelta))
+                rOnly.rVector = CIVector(x: 1, y: 0, z: 0, w: 0)
+                rOnly.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+                rOnly.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+                rOnly.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+                let gOnly = CIFilter.colorMatrix()
+                gOnly.inputImage = img
+                gOnly.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+                gOnly.gVector = CIVector(x: 0, y: 1, z: 0, w: 0)
+                gOnly.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+                gOnly.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+                let bOnly = CIFilter.colorMatrix()
+                bOnly.inputImage = centeredScale(img, factor: CGFloat(1.0 + scaleDelta))
+                bOnly.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+                bOnly.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+                bOnly.bVector = CIVector(x: 0, y: 0, z: 1, w: 0)
+                bOnly.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+                if let rImg = rOnly.outputImage, let gImg = gOnly.outputImage, let bImg = bOnly.outputImage {
+                    let rg = CIFilter.additionCompositing()
+                    rg.inputImage = rImg
+                    rg.backgroundImage = gImg
+                    if let rgOut = rg.outputImage {
+                        let rgb = CIFilter.additionCompositing()
+                        rgb.inputImage = bImg
+                        rgb.backgroundImage = rgOut
+                        if let merged = rgb.outputImage?.cropped(to: extent) {
+                            img = merged
+                        }
+                    }
+                }
+            }
+
+            // 2. Inverse Radial Vignette Illumination Lift
+            if vigLift > 0.02 {
+                let lifted = CIFilter.exposureAdjust()
+                lifted.inputImage = img
+                lifted.ev = Float(vigLift * 0.85)
+
+                let rad = CIFilter.radialGradient()
+                rad.center = CGPoint(x: cx, y: cy)
+                rad.radius0 = Float(min(extent.width, extent.height) * 0.34)
+                rad.radius1 = Float(hypot(extent.width, extent.height) * 0.52)
+                rad.color0 = CIColor(red: 0, green: 0, blue: 0, alpha: 1)
+                rad.color1 = CIColor(red: 1, green: 1, blue: 1, alpha: 1)
+
+                if let liftedOut = lifted.outputImage?.cropped(to: extent),
+                   let maskOut = rad.outputImage?.cropped(to: extent) {
+                    let blend = CIFilter.blendWithMask()
+                    blend.inputImage = liftedOut
+                    blend.backgroundImage = img
+                    blend.maskImage = maskOut
+                    if let out = blend.outputImage?.cropped(to: extent) {
+                        img = out
+                    }
+                }
+            }
+
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_lens_fixed_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let outCG = ciContext.createCGImage(img, from: extent),
+                  let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: outURL.lastPathComponent))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 22. Metal CoreImage Luminance-Targeted Sharpen & Clarity
+
+    static func sharpenPhotoClarity(
+        _ files: [IntentFile],
+        amount: Double = 0.55,
+        radius: Double = 1.6,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let amt = Float(max(0.1, min(amount, 2.0)))
+        let rad = Float(max(0.4, min(radius, 8.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            var img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+
+            // 1. Luminance-only detail sharpening (avoids amplifying chroma color noise)
+            let sharp = CIFilter.sharpenLuminance()
+            sharp.inputImage = img
+            sharp.sharpness = amt * 0.72
+            sharp.radius = rad
+            if let out = sharp.outputImage?.cropped(to: extent) { img = out }
+
+            // 2. Subtle local clarity micro-contrast
+            let clarity = CIFilter.unsharpMask()
+            clarity.inputImage = img
+            clarity.radius = max(8.0, rad * 8.0)
+            clarity.intensity = min(0.65, amt * 0.25)
+            if let out = clarity.outputImage?.cropped(to: extent) { img = out }
+
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_sharpened_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let outCG = ciContext.createCGImage(img, from: extent),
+                  let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: outURL.lastPathComponent))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 23. Metal CoreImage Highlight/Shadow Dual-Color Split Toning
+
+    static func applyPhotoSplitToning(
+        _ files: [IntentFile],
+        highlightHex: String = "#FFD28A",
+        shadowHex: String = "#1D4E89",
+        balance: Double = 0.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let bal = max(-1.0, min(balance, 1.0))
+
+        func parseHex(_ hex: String, fallback: (CGFloat, CGFloat, CGFloat)) -> CIColor {
+            let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+            guard cleaned.count == 6, let val = UInt32(cleaned, radix: 16) else {
+                return CIColor(red: fallback.0, green: fallback.1, blue: fallback.2, alpha: 0.42)
+            }
+            let r = CGFloat((val >> 16) & 0xFF) / 255.0
+            let g = CGFloat((val >> 8) & 0xFF) / 255.0
+            let b = CGFloat(val & 0xFF) / 255.0
+            return CIColor(red: r, green: g, blue: b, alpha: 0.42)
+        }
+
+        let hiColor = parseHex(highlightHex, fallback: (1.0, 0.82, 0.54))
+        let shColor = parseHex(shadowHex, fallback: (0.11, 0.31, 0.54))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+
+            // Build luminance mask shifted by balance pivot
+            let gray = CIFilter.colorControls()
+            gray.inputImage = img
+            gray.saturation = 0.0
+            var lumaMask = gray.outputImage?.cropped(to: extent) ?? img
+            let pivot = 0.5 - bal * 0.25
+            let curve = CIFilter.toneCurve()
+            curve.inputImage = lumaMask
+            curve.point0 = CGPoint(x: 0.0, y: 0.0)
+            curve.point1 = CGPoint(x: max(0.08, pivot * 0.5), y: 0.15)
+            curve.point2 = CGPoint(x: pivot, y: 0.50)
+            curve.point3 = CGPoint(x: min(0.92, pivot + (1.0 - pivot) * 0.5), y: 0.85)
+            curve.point4 = CGPoint(x: 1.0, y: 1.0)
+            if let cOut = curve.outputImage?.cropped(to: extent) { lumaMask = cOut }
+
+            let hiOverlay = CIImage(color: hiColor).cropped(to: extent)
+            let shOverlay = CIImage(color: shColor).cropped(to: extent)
+
+            let tintMap = CIFilter.blendWithMask()
+            tintMap.inputImage = hiOverlay
+            tintMap.backgroundImage = shOverlay
+            tintMap.maskImage = lumaMask
+
+            var graded = img
+            if let mapImg = tintMap.outputImage?.cropped(to: extent) {
+                let soft = CIFilter.softLightBlendMode()
+                soft.inputImage = mapImg
+                soft.backgroundImage = img
+                if let out = soft.outputImage?.cropped(to: extent) {
+                    graded = out
+                }
+            }
+
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_split_tone_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let outCG = ciContext.createCGImage(graded, from: extent),
+                  let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: outURL.lastPathComponent))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 24. Accelerate vDSP Photo Sharpness Focus Heatmap & Wide-Gamut QC
+
+    struct PhotoSharpnessGamutQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let sharpnessScore: Double
+        let wideGamutPercent: Double
+    }
+
+    static func analyzePhotoSharpnessAndGamutQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PhotoSharpnessGamutQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        onSubProgress?(0.20)
+
+        let origW = cgImage.width
+        let origH = cgImage.height
+        let bpc = cgImage.bitsPerComponent
+        let spaceName = (cgImage.colorSpace?.name as String?) ?? "RGB"
+        let isWideGamutSpace = spaceName.localizedCaseInsensitiveContains("P3")
+            || spaceName.localizedCaseInsensitiveContains("2020")
+            || spaceName.localizedCaseInsensitiveContains("AdobeRGB")
+            || spaceName.localizedCaseInsensitiveContains("Extended")
+
+        // Downsample to analysis canvas (max 512px) for fast Laplacian variance & wide-gamut scan
+        let scale = min(1.0, 512.0 / Double(max(1, max(origW, origH))))
+        let w = max(32, Int(Double(origW) * scale))
+        let h = max(32, Int(Double(origH) * scale))
+
+        let p3Space = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        var rgba = [UInt8](repeating: 0, count: w * h * 4)
+        guard let scanCtx = CGContext(
+            data: &rgba,
+            width: w,
+            height: h,
+            bitsPerComponent: 8,
+            bytesPerRow: w * 4,
+            space: p3Space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        scanCtx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+        // Build luminance array + estimate out-of-sRGB Display P3 wide-gamut pixel coverage
+        var luma = [Float](repeating: 0, count: w * h)
+        var wideGamutPixels = 0
+        for p in 0..<(w * h) {
+            let r = Float(rgba[p * 4]) / 255.0
+            let g = Float(rgba[p * 4 + 1]) / 255.0
+            let b = Float(rgba[p * 4 + 2]) / 255.0
+            luma[p] = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            if isWideGamutSpace {
+                // Convert Display P3 linear approximation to sRGB matrix to detect pixels outside [0, 1] sRGB cube
+                let sr = 1.2249 * r - 0.2247 * g
+                let sg = -0.0420 * r + 1.0419 * g
+                let sb = -0.0197 * r - 0.0786 * g + 1.0979 * b
+                if sr < -0.01 || sr > 1.01 || sg < -0.01 || sg > 1.01 || sb < -0.01 || sb > 1.01 {
+                    wideGamutPixels += 1
+                }
+            }
+        }
+        let wideGamutPct = (Double(wideGamutPixels) / Double(max(1, w * h))) * 100.0
+
+        // Compute 3x3 Laplacian response magnitude per pixel & 8x6 spatial focus grid
+        let gridCols = 8, gridRows = 6
+        var cellEnergy = [Double](repeating: 0, count: gridCols * gridRows)
+        var cellCount = [Int](repeating: 0, count: gridCols * gridRows)
+        var lapVals = [Float](repeating: 0, count: w * h)
+
+        for y in 1..<(h - 1) {
+            let rowOff = y * w
+            let gr = min(gridRows - 1, (y * gridRows) / h)
+            for x in 1..<(w - 1) {
+                let lap = -4.0 * luma[rowOff + x]
+                    + luma[rowOff + x - 1] + luma[rowOff + x + 1]
+                    + luma[rowOff - w + x] + luma[rowOff + w + x]
+                let sq = lap * lap
+                lapVals[rowOff + x] = abs(lap)
+                let gc = min(gridCols - 1, (x * gridCols) / w)
+                cellEnergy[gr * gridCols + gc] += Double(sq)
+                cellCount[gr * gridCols + gc] += 1
+            }
+        }
+        var meanLap: Float = 0
+        var rmsLap: Float = 0
+        vDSP_meanv(lapVals, 1, &meanLap, vDSP_Length(w * h))
+        vDSP_rmsqv(lapVals, 1, &rmsLap, vDSP_Length(w * h))
+        // Normalize Laplacian RMS to an intuitive 0–100 sharpness score
+        let sharpnessScore = max(0.0, min(100.0, Double(rmsLap) * 520.0))
+        onSubProgress?(0.65)
+
+        // Render 1200x720 Focus Sharpness Heatmap Overlay PNG
+        let outW = 1200
+        let outH = max(480, min(900, Int((Double(outW) * Double(origH) / Double(max(1, origW))).rounded())))
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(data: nil, width: outW, height: outH, bitsPerComponent: 8, bytesPerRow: outW * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: outW, height: outH))
+
+        let cellAvg = (0..<(gridCols * gridRows)).map { idx -> Double in
+            cellCount[idx] > 0 ? (cellEnergy[idx] / Double(cellCount[idx])) : 0.0
+        }
+        let maxCell = max(1e-6, cellAvg.max() ?? 1e-6)
+        let tileW = CGFloat(outW) / CGFloat(gridCols)
+        let tileH = CGFloat(outH) / CGFloat(gridRows)
+
+        for r in 0..<gridRows {
+            for c in 0..<gridCols {
+                let norm = min(1.0, sqrt(cellAvg[r * gridCols + c] / maxCell))
+                // Flip Y for CoreGraphics bottom-left coordinates
+                let cgRow = (gridRows - 1) - r
+                let rect = CGRect(x: CGFloat(c) * tileW, y: CGFloat(cgRow) * tileH, width: tileW, height: tileH)
+                let fill: CGColor
+                if norm >= 0.65 {
+                    fill = CGColor(red: 0.16, green: 0.92, blue: 0.45, alpha: CGFloat(0.18 + 0.28 * norm))
+                } else if norm >= 0.35 {
+                    fill = CGColor(red: 0.98, green: 0.78, blue: 0.18, alpha: CGFloat(0.14 + 0.20 * norm))
+                } else {
+                    fill = CGColor(red: 0.95, green: 0.28, blue: 0.32, alpha: 0.16)
+                }
+                ctx.setFillColor(fill)
+                ctx.fill(rect)
+                ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.18))
+                ctx.setLineWidth(1.0)
+                ctx.stroke(rect)
+            }
+        }
+
+        guard let outCG = ctx.makeImage() else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let stem = safeStem(from: file.filename, fallback: "photo")
+        let outURL = outputDir.appending(path: "\(stem)_sharpness_qc_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+        guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        CGImageDestinationAddImage(dest, outCG, nil)
+        guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        onSubProgress?(1.0)
+
+        let focusVerdict: String
+        if sharpnessScore >= 65.0 {
+            focusVerdict = "Tack-sharp critical focus"
+        } else if sharpnessScore >= 35.0 {
+            focusVerdict = "Acceptable sharpness (moderate detail or shallow depth of field)"
+        } else {
+            focusVerdict = "Soft focus or motion blur detected — consider sharpenClarity"
+        }
+        let report = """
+        ### Photo Focus Sharpness & Wide-Gamut QC (Accelerate vDSP)
+        - **File**: `\(file.filename)` (\(origW)×\(origH) px · \(bpc)-bit/channel)
+        - **Color Space**: `\(spaceName)`
+        - **Focus Sharpness Score**: **\(String(format: "%.1f / 100", sharpnessScore))** (\(focusVerdict))
+        - **Display P3 Wide-Gamut Coverage (out-of-sRGB)**: **\(String(format: "%.2f%%", wideGamutPct))**
+        - **Heatmap Overlay**: Green = peak crisp focus zones · Amber = mid detail · Red = soft / bokeh regions
+        """
+        return PhotoSharpnessGamutQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            sharpnessScore: sharpnessScore,
+            wideGamutPercent: wideGamutPct
+        )
+    }
+
     private static func makeCIContext() -> CIContext {
         CIContext(options: [.useSoftwareRenderer: false])
     }

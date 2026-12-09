@@ -21406,6 +21406,70 @@
     "Analyzing OpenAPI 3.1 & zero-trust config spec…" : {
 
     },
+    "Analyzing photo focus sharpness & P3 wide-gamut QC with vDSP…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusschärfe und P3-Farbraum-QC des Fotos mit vDSP analysieren…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing photo focus sharpness & P3 wide-gamut QC with vDSP…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizando nitidez de enfoque y gama amplia P3 de la foto con vDSP…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse de la netteté et du contrôle gamut large P3 avec vDSP…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi della nitidezza di messa a fuoco e QC gamut P3 con vDSP…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSPで写真のピント鮮明度とP3広色域QCを分析中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSP로 사진 초점 선명도 및 P3 광색역 QC 분석 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisando nitidez de foco e QC de gama ampla P3 com vDSP…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 分析照片对焦锐度与 P3 广色域 QC…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 分析照片對焦銳利度與 P3 廣色域 QC…"
+          }
+        }
+      }
+    },
     "Analyzing section %lld of %lld with Apple Intelligence…" : {
       "localizations" : {
         "en" : {
@@ -23626,6 +23690,70 @@
         }
       }
     },
+    "Applied audio modulation to %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audiomodulation auf %1$@ angewendet (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applied audio modulation to %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulación de audio aplicada a %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulation audio appliquée à %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulazione audio applicata a %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@にオーディオ変調を適用しました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@에 오디오 모듈레이션을 적용했습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulação de áudio aplicada a %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %1$@ 应用音频调制（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %1$@ 套用音訊調變（%2$@）。"
+          }
+        }
+      }
+    },
     "Applied cinematic depth bokeh to %lld photo(s)." : {
       "localizations" : {
         "de" : {
@@ -23766,6 +23894,70 @@
     },
     "Applied diagonal repeating proof watermark to %lld image(s)." : {
 
+    },
+    "Applied dual-color split toning (%@ / %@) to %lld photo(s) on Metal GPU." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zweifarbiges Split-Toning (%1$@ / %2$@) auf %3$lld Foto(s) auf der Metal-GPU angewendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applied dual-color split toning (%@ / %@) to %lld photo(s) on Metal GPU."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tono dividido bicolor (%1$@ / %2$@) aplicado a %3$lld foto(s) en GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virage partiel bicolore (%1$@ / %2$@) appliqué à %3$lld photo(s) sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split toning bicolore (%1$@ / %2$@) applicato a %3$lld foto su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで写真%3$lld枚に2色スプリットトーニング（%1$@ / %2$@）を適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 사진 %3$lld장에 듀얼 컬러 스플릿 토닝(%1$@ / %2$@)을 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonalização dividida bicolor (%1$@ / %2$@) aplicada a %3$lld foto(s) na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上为 %3$lld 张照片应用双色分离色调（%1$@ / %2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上為 %3$lld 張照片套用雙色分離色調（%1$@ / %2$@）。"
+          }
+        }
+      }
     },
     "Applied offline Apple AudioUnit reverb to %lld files (%@)." : {
       "localizations" : {
@@ -25285,6 +25477,70 @@
         }
       }
     },
+    "Applying dual-color split toning on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zweifarbiges Split-Toning auf der Metal-GPU anwenden…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applying dual-color split toning on Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando tono dividido bicolor en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application du virage partiel bicolore sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione dello split toning bicolore su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで2色スプリットトーニングを適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 듀얼 컬러 스플릿 토닝 적용 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando tonalização dividida bicolor na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上应用双色分离色调…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上套用雙色分離色調…"
+          }
+        }
+      }
+    },
     "Applying editorial duotone color grade…" : {
       "localizations" : {
         "de" : {
@@ -25645,6 +25901,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 套用局部留色效果…"
+          }
+        }
+      }
+    },
+    "Applying stereo LFO audio modulation with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereo-LFO-Audiomodulation mit Accelerate anwenden…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applying stereo LFO audio modulation with Accelerate…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando modulación de audio LFO estéreo con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application de la modulation audio LFO stéréo avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione della modulazione audio LFO stereo con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AccelerateでステレオLFOオーディオ変調を適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 스테레오 LFO 오디오 모듈레이션 적용 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando modulação de áudio LFO estéreo com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 应用立体声 LFO 音频调制…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 套用立體聲 LFO 音訊調變…"
           }
         }
       }
@@ -27749,6 +28069,70 @@
         }
       }
     },
+    "Audio De-Click & DC Repair" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio-De-Click & DC-Reparatur"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio De-Click & DC Repair"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparación de clics y DC de audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression clics & DC audio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione clic e DC audio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオクリック・DC修復"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 클릭·DC 오프셋 복구"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparo de cliques e DC de áudio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频去爆音与直流修复"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊去爆音與直流修復"
+          }
+        }
+      }
+    },
     "Audio De-Esser" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27881,6 +28265,70 @@
     },
     "Audio Denoise" : {
 
+    },
+    "Audio Dynamic Range QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio-Dynamikumfang-QC"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio Dynamic Range QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de rango dinámico de audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôle plage dynamique audio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC gamma dinamica audio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオダイナミックレンジQC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 다이내믹 레인지 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de faixa dinâmica de áudio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频动态范围 QC"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊動態範圍 QC"
+          }
+        }
+      }
     },
     "Audio Encoder" : {
       "localizations" : {
@@ -28164,6 +28612,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音訊模式"
+          }
+        }
+      }
+    },
+    "Audio Modulation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audiomodulation"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio Modulation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulación de audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulation audio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulazione audio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオ変調"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 모듈레이션"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modulação de áudio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频调制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊調變"
           }
         }
       }
@@ -32419,6 +32931,70 @@
         }
       }
     },
+    "Balanced white point for %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weißpunkt für %1$@ korrigiert (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanced white point for %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance de blancos ajustado para %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point blanc équilibré pour %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto di bianco bilanciato per %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のホワイトバランスを補正しました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 화이트 밸런스를 보정했습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponto branco equilibrado para %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已校正 %1$@ 的白平衡（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已校正 %1$@ 的白平衡（%2$@）。"
+          }
+        }
+      }
+    },
     "balanced, bassDrop, crispUI, or cinema." : {
 
     },
@@ -32482,6 +33058,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 vDSP 與 Metal GPU 自動校正照片白平衡…"
+          }
+        }
+      }
+    },
+    "Balancing video white point with vDSP & Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weißabgleich des Videos mit vDSP & Metal-GPU…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balancing video white point with vDSP & Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrando el balance de blancos del vídeo con vDSP y GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équilibrage de la balance des blancs vidéo avec vDSP et GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilanciamento del bianco video con vDSP e GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSPとMetal GPUで動画のホワイトバランスを補正中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSP 및 Metal GPU로 동영상 화이트 밸런스 자동 보정 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrando o balanço de branco do vídeo com vDSP e GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 和 Metal GPU 自动校正视频白平衡…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 與 Metal GPU 自動校正影片白平衡…"
           }
         }
       }
@@ -57468,9 +58108,6 @@
         }
       }
     },
-    "Converted %lld file(s) using Smart Convert." : {
-
-    },
     "Converted %lld file(s) using the selected preset." : {
 
     },
@@ -62086,6 +62723,70 @@
         }
       }
     },
+    "Corrected chromatic aberration & lens vignette for %lld photo(s) on Metal GPU." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromatische Aberration und Vignettierung für %lld Foto(s) auf der Metal-GPU korrigiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrected chromatic aberration & lens vignette for %lld photo(s) on Metal GPU."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aberración cromática y viñeteado corregidos en %lld foto(s) con GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aberration chromatique et vignettage corrigés pour %lld photo(s) sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aberrazione cromatica e vignettatura corrette per %lld foto su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで写真%lld枚の色収差と周辺減光を補正しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 사진 %lld장의 렌즈 색수차와 비네팅을 보정했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aberração cromática e vinheta corrigidas em %lld foto(s) na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上为 %lld 张照片校正色差与暗角。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上為 %lld 張照片校正色差與暗角。"
+          }
+        }
+      }
+    },
     "Corrected lens distortion on %@ (%@)." : {
       "localizations" : {
         "en" : {
@@ -62157,6 +62858,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已校正 %1$@ 的鏡頭畸變（%2$@）。"
+          }
+        }
+      }
+    },
+    "Correcting lens chromatic aberration & vignette on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromatische Aberration und Vignettierung auf der Metal-GPU korrigieren…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correcting lens chromatic aberration & vignette on Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigiendo aberración cromática y viñeteado en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction de l'aberration chromatique et du vignettage sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correzione dell'aberrazione cromatica e della vignettatura su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUでレンズ色収差と周辺減光を補正中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 렌즈 색수차 및 비네팅 보정 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigindo aberração cromática e vinheta da lente na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上校正镜头色差与暗角…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上校正鏡頭色差與暗角…"
           }
         }
       }
@@ -72313,8 +73078,200 @@
         }
       }
     },
+    "Crop Video Margins" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoränder zuschneiden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop Video Margins"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar márgenes de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recadrer les marges vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ritaglia margini video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の余白クロップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 여백 자르기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar margens do vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁剪视频边距"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁切影片邊距"
+          }
+        }
+      }
+    },
     "Cropped Image Files" : {
 
+    },
+    "Cropped margins on %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ränder von %1$@ zugeschnitten (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cropped margins on %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Márgenes recortados en %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marges recadrées sur %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margini ritagliati su %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の余白をクロップしました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 여백을 잘라냈습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margens recortadas em %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已裁剪 %1$@ 的边距（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已裁切 %1$@ 的邊距（%2$@）。"
+          }
+        }
+      }
+    },
+    "Cropping custom video margins on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benutzerdefinierte Videoränder auf der Metal-GPU zuschneiden…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cropping custom video margins on Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortando márgenes personalizados del vídeo en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recadrage des marges vidéo personnalisées sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ritaglio dei margini video personalizzati su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで動画のカスタム余白をクロップ中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 동영상 사용자 지정 여백 자르기 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortando margens personalizadas do vídeo na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上裁剪自定义视频边距…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上裁切自訂影片邊距…"
+          }
+        }
+      }
     },
     "Cropping video to aspect ratio on GPU…" : {
       "localizations" : {
@@ -75166,6 +76123,70 @@
         }
       }
     },
+    "Dehazed & enhanced clarity for %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ entnebelt und Klarheit erhöht (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dehazed & enhanced clarity for %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neblina eliminada y claridad mejorada para %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désembuage et clarté améliorés pour %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foschia rimossa e chiarezza migliorata per %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のかすみを除去し明瞭度を向上しました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 안개를 제거하고 선명도를 높였습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Névoa removida e clareza aprimorada para %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %1$@ 去雾并增强清晰度（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %1$@ 去霧並增強清晰度（%2$@）。"
+          }
+        }
+      }
+    },
     "Dehazed and enhanced local clarity on %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -75292,6 +76313,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已在 Metal GPU 上對 %lld 張照片完成去霧與局部清晰度增強。"
+          }
+        }
+      }
+    },
+    "Dehazing & clarifying video on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video auf der Metal-GPU entnebeln und schärfen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dehazing & clarifying video on Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando neblina y mejorando claridad del vídeo en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désembuage et amélioration de la clarté vidéo sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione foschia e chiarezza video su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで動画のかすみ除去と明瞭度補正を実行中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 동영상 안개 제거 및 선명도 보정 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removendo névoa e aumentando a clareza do vídeo na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上对视频去雾并增强清晰度…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上對影片去霧並增強清晰度…"
           }
         }
       }
@@ -83083,6 +84168,70 @@
     "Enhanced spoken voice clarity and normalized loudness (%@)." : {
 
     },
+    "Enhanced sub-bass on %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subbass für %1$@ verstärkt (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enhanced sub-bass on %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subgraves realzados en %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-graves renforcés sur %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sub-bassi potenziati su %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のサブベースを強化しました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 서브베이스를 강화했습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subgraves realçados em %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已增强 %1$@ 的超低音（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已增強 %1$@ 的超低音（%2$@）。"
+          }
+        }
+      }
+    },
     "Enhanced voice clarity and normalized loudness (%@) to %@." : {
       "localizations" : {
         "en" : {
@@ -83147,6 +84296,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在裝置端增強人聲清晰度…"
+          }
+        }
+      }
+    },
+    "Enhancing sub-bass & harmonic warmth with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subbass und harmonische Wärme mit Accelerate verstärken…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enhancing sub-bass & harmonic warmth with Accelerate…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realzando subgraves y calidez armónica con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renforcement des sous-graves et de la chaleur harmonique avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potenziamento di sub-bassi e calore armonico con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerateでサブベースと倍音の温かみを強化中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 서브베이스 및 배음 저역 강화 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realçando subgraves e calor harmônico com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 增强超低音与谐波温暖感…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 增強超低音與諧波溫暖感…"
           }
         }
       }
@@ -111425,6 +112638,70 @@
         }
       }
     },
+    "Lens Aberration Fix" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objektivaberration-Korrektur"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lens Aberration Fix"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrección de aberración de lente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction d'aberration optique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correzione aberrazione lente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レンズ収差補正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "렌즈 색수차·비네팅 보정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correção de aberração da lente"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜头像差校正"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鏡頭像差校正"
+          }
+        }
+      }
+    },
     "Lens Distortion Correction" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -114352,6 +115629,70 @@
     "lufs" : {
 
     },
+    "Luminance Sharpen & Clarity" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminanzschärfe & Klarheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminance Sharpen & Clarity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfoque de luminancia y claridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Netteté luminance et clarté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidezza luminanza e chiarezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輝度シャープ・明瞭度"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휘도 선명도·명료도 강화"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidez de luminância e clareza"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "亮度锐化与清晰度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "亮度銳化與清晰度"
+          }
+        }
+      }
+    },
     "lut" : {
 
     },
@@ -116629,6 +117970,70 @@
     "mb" : {
 
     },
+    "Measured DR%lld (Crest Factor %@) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DR%1$lld (Crest-Faktor %2$@) für %3$@ gemessen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measured DR%lld (Crest Factor %@) for %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medido DR%1$lld (factor de cresta %2$@) para %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DR%1$lld mesuré (facteur de crête %2$@) pour %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misurato DR%1$lld (fattore di cresta %2$@) per %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@のDR%1$lld（クレストファクター %2$@）を測定しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@의 다이내믹 레인지 DR%1$lld(크레스트 팩터 %2$@)을 측정했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medido DR%1$lld (fator de crista %2$@) para %3$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已测得 %3$@ 的 DR%1$lld（波峰因数 %2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已測得 %3$@ 的 DR%1$lld（波峰因數 %2$@）。"
+          }
+        }
+      }
+    },
     "Measured EBU R128 loudness & True Peak for %lld file(s)." : {
 
     },
@@ -116650,6 +118055,70 @@
     },
     "Measures LUFS loudness, peak headroom, dynamics, and builds an adaptive 5-band Vocal EQ profile (.vocaliq.json) using Accelerate vDSP." : {
 
+    },
+    "Measuring audio dynamic range & spectral balance with vDSP…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dynamikumfang und Spektralbalance des Audios mit vDSP messen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measuring audio dynamic range & spectral balance with vDSP…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midiendo el rango dinámico y balance espectral del audio con vDSP…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesure de la plage dynamique et de l'équilibre spectral audio avec vDSP…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misurazione della gamma dinamica e del bilanciamento spettrale con vDSP…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSPでオーディオのダイナミックレンジと帯域バランスを測定中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSP로 오디오 다이내믹 레인지 및 스펙트럼 밸런스 측정 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medindo faixa dinâmica e equilíbrio espectral do áudio com vDSP…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 测量音频动态范围与频谱平衡…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 測量音訊動態範圍與頻譜平衡…"
+          }
+        }
+      }
     },
     "Measuring audio LUFS & 5-band vDSP EQ spectrum…" : {
       "localizations" : {
@@ -139464,6 +140933,70 @@
     "Recording or Document" : {
 
     },
+    "Recovered shadows & highlights for %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefen und Lichter für %1$@ wiederhergestellt (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovered shadows & highlights for %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras y altas luces recuperadas para %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres et hautes lumières récupérées pour %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombre e alte luci recuperate per %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のシャドウとハイライトを復元しました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 암부와 하이라이트를 복원했습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras e realces recuperados para %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复 %1$@ 的阴影与高光（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已還原 %1$@ 的陰影與亮部（%2$@）。"
+          }
+        }
+      }
+    },
     "Recovered shadows & highlights for %lld photo(s) on Metal GPU." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -139590,6 +141123,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Metal CoreImage 恢復陰影與高光細節…"
+          }
+        }
+      }
+    },
+    "Recovering video shadows & highlights on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefen und Lichter des Videos auf der Metal-GPU wiederherstellen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovering video shadows & highlights on Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperando sombras y altas luces del vídeo en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupération des ombres et hautes lumières vidéo sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupero di ombre e alte luci video su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで動画のシャドウとハイライトを復元中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 동영상 암부 및 하이라이트 복원 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperando sombras e realces do vídeo na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上恢复视频阴影与高光…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上還原影片陰影與亮部…"
           }
         }
       }
@@ -142902,6 +144499,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 移除背景…"
+          }
+        }
+      }
+    },
+    "Removing DC offset & repairing audio clicks with vDSP…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DC-Offset entfernen und Audioklicks mit vDSP reparieren…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing DC offset & repairing audio clicks with vDSP…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando desplazamiento DC y reparando clics de audio con vDSP…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression du décalage DC et réparation des clics audio avec vDSP…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione dell'offset DC e riparazione dei clic audio con vDSP…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSPでDCオフセット除去とオーディオクリック修復を実行中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSP로 오디오 DC 오프셋 제거 및 클릭 잡음 복구 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removendo deslocamento DC e reparando cliques de áudio com vDSP…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 消除直流偏移并修复音频爆音…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 消除直流偏移並修復音訊爆音…"
           }
         }
       }
@@ -147442,6 +149103,70 @@
         }
       }
     },
+    "Repaired DC offset & clicks in %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DC-Offset und Klicks in %1$@ repariert (%2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repaired DC offset & clicks in %@ (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desplazamiento DC y clics reparados en %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décalage DC et clics réparés dans %1$@ (%2$@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offset DC e clic riparati in %1$@ (%2$@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のDCオフセットとクリックノイズを修復しました（%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 DC 오프셋 및 클릭 잡음을 복구했습니다(%2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslocamento DC e cliques reparados em %1$@ (%2$@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修复 %1$@ 中的直流偏移与爆音（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修復 %1$@ 中的直流偏移與爆音（%2$@）。"
+          }
+        }
+      }
+    },
     "Replace background with a clean studio white backdrop" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -151145,6 +152870,7 @@
       }
     },
     "Running smart conversion…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -157844,6 +159570,70 @@
         }
       }
     },
+    "Scored focus sharpness %@ (wide-gamut %@) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusschärfe %1$@ (weiter Farbraum %2$@) für %3$@ bewertet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scored focus sharpness %@ (wide-gamut %@) for %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidez de enfoque %1$@ (gama amplia %2$@) evaluada para %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Netteté évaluée à %1$@ (gamut large %2$@) pour %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidezza valutata %1$@ (wide-gamut %2$@) per %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@のピント鮮明度 %1$@（広色域 %2$@）を計測しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@의 초점 선명도 %1$@(광색역 %2$@)를 측정했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidez de foco %1$@ (gama ampla %2$@) medida para %3$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已测得 %3$@ 的对焦锐度 %1$@（广色域 %2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已測得 %3$@ 的對焦銳利度 %1$@（廣色域 %2$@）。"
+          }
+        }
+      }
+    },
     "Scores a batch of photos on-device using Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown." : {
 
     },
@@ -162129,6 +163919,134 @@
         }
       }
     },
+    "Sharpened luminance detail & clarity for %lld photo(s) on Metal GPU." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminanzdetails und Klarheit für %lld Foto(s) auf der Metal-GPU geschärft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharpened luminance detail & clarity for %lld photo(s) on Metal GPU."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalle de luminancia y claridad enfocados en %lld foto(s) con GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails de luminance et clarté accentués pour %lld photo(s) sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dettagli di luminanza e chiarezza migliorati per %lld foto su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで写真%lld枚の輝度ディテールと明瞭度を強化しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 사진 %lld장의 휘도 디테일과 선명도를 강화했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalhes de luminância e clareza aprimorados em %lld foto(s) na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上为 %lld 张照片增强亮度细节与清晰度。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上為 %lld 張照片增強亮度細節與清晰度。"
+          }
+        }
+      }
+    },
+    "Sharpening photo luminance & clarity on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto-Luminanzschärfe und Klarheit auf der Metal-GPU verbessern…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharpening photo luminance & clarity on Metal GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfocando luminancia y claridad de la foto en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accentuation de la luminance et de la clarté photo sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidezza della luminanza e chiarezza della foto su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで写真の輝度シャープネスと明瞭度を補正中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 사진 휘도 선명도 및 디테일 강화 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aumentando nitidez de luminância e clareza da foto na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上锐化照片亮度细节与清晰度…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 Metal GPU 上銳化照片亮度細節與清晰度…"
+          }
+        }
+      }
+    },
     "Sharpness" : {
       "localizations" : {
         "en" : {
@@ -162141,6 +164059,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선명도"
+          }
+        }
+      }
+    },
+    "Sharpness & Gamut QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schärfe- & Farbraum-QC"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharpness & Gamut QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de nitidez y gama cromática"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôle netteté et gamut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC nitidezza e gamut"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鮮明度・広色域QC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선명도·광색역 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de nitidez e gama de cores"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锐度与色域 QC"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "銳利度與色域 QC"
           }
         }
       }
@@ -168064,6 +170046,70 @@
         }
       }
     },
+    "Split Toning" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split-Toning"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split Toning"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tono dividido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virage partiel"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split Toning"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スプリットトーニング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스플릿 토닝"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonalização dividida"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分离色调"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分離色調"
+          }
+        }
+      }
+    },
     "Split Video" : {
       "localizations" : {
         "de" : {
@@ -171675,6 +173721,70 @@
     },
     "Style Lab · Readability %lld/100 · 4 live tone rewrites" : {
 
+    },
+    "Sub-Bass Enhancer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subbass-Verstärker"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sub-Bass Enhancer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realzador de subgraves"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amplificateur de sous-graves"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potenziatore sub-bassi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サブベースエンハンサー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서브베이스 인핸서"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realçador de subgraves"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超低音增强器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超低音增強器"
+          }
+        }
+      }
     },
     "subject" : {
 
@@ -191938,6 +194048,70 @@
     "Video 3D LUT Grade" : {
 
     },
+    "Video Auto White Balance" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video-Auto-Weißabgleich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Auto White Balance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance de blancos automático de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance des blancs auto vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilanciamento bianco auto video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画オートホワイトバランス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 자동 화이트 밸런스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanço de branco automático de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频自动白平衡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片自動白平衡"
+          }
+        }
+      }
+    },
     "Video Bit Rate" : {
       "localizations" : {
         "de" : {
@@ -192075,6 +194249,70 @@
     },
     "Video Deflicker" : {
 
+    },
+    "Video Dehaze" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video entnebeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Dehaze"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desempañar vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désembuage vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione foschia video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画かすみ除去"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 안개 제거"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover névoa do vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频去雾"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片去霧"
+          }
+        }
+      }
     },
     "Video Encoder" : {
       "localizations" : {
@@ -192775,6 +195013,70 @@
     },
     "Video settings updated" : {
 
+    },
+    "Video Shadows & Highlights" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video-Tiefen & Lichter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Shadows & Highlights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras y luces de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres et hautes lumières vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombre e alte luci video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画シャドウ・ハイライト復元"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 암부·하이라이트 복원"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras e realces de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频阴影与高光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片陰影與亮部"
+          }
+        }
+      }
     },
     "Video Speed" : {
       "localizations" : {

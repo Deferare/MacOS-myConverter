@@ -353,7 +353,7 @@ struct StripImageMetadataIntent: AppIntent, ProgressReportingIntent {
                     return nil
                 }
                 // Re-encoding from a fresh CGImage already omits all EXIF, GPS, TIFF, and IPTC metadata.
-                // Passing kCFNull dictionaries to CGImageDestinationAddImage corrupts JPEG/PNG output on macOS 27.
+                // Passing null metadata dictionaries to CGImageDestinationAddImage corrupts JPEG/PNG output on macOS 27.
                 var props: [CFString: Any] = [:]
                 if format != .png {
                     props[kCGImageDestinationLossyCompressionQuality] = 0.94
