@@ -883,6 +883,9 @@ actor StudioAgentContext {
     private(set) var customFFmpegFailureCount: Int = 0
     private(set) var recoverableToolFailureCount: Int = 0
     private var lastToolStepWasRecoverableFailure: Bool = false
+    private var executedActionSignatures: Set<String> = []
+    private var lastExecutedActionKind: String? = nil
+    private var lastToolStepWasDuplicateBlock: Bool = false
     private var isExecutingToolAction: Bool = false
     private var toolActionWaiters: [CheckedContinuation<Void, Never>] = []
     private var mirroredPendingDomains: [StudioMediaDomain] = []
@@ -1071,6 +1074,7 @@ actor StudioAgentContext {
             activeProducedOutputs = unified
             branchCollectedOutputs = []
             didSwitchFileBranch = false
+            lastExecutedActionKind = nil
             let names = currentFiles.map(\.filename).joined(separator: ", ")
             return "Active working files (\(currentFiles.count) unified outputs): \(names)"
         case "restoreOriginalFiles":
@@ -1094,6 +1098,7 @@ actor StudioAgentContext {
             activeProducedOutputs = []
         }
         currentFiles = resolvedSelection
+        lastExecutedActionKind = nil
 
         let names = currentFiles.map(\.filename).joined(separator: ", ")
         return "Active working files (\(currentFiles.count)): \(names)"
@@ -1105,10 +1110,34 @@ actor StudioAgentContext {
         return value
     }
 
+    func consumeDuplicateBlockFlag() -> Bool {
+        let value = lastToolStepWasDuplicateBlock
+        lastToolStepWasDuplicateBlock = false
+        return value
+    }
+
     func resetTransientFailureState() {
         lastToolStepWasRecoverableFailure = false
+        lastToolStepWasDuplicateBlock = false
         recoverableToolFailureCount = 0
         customFFmpegFailureCount = 0
+    }
+
+    private static func actionKindKey(for action: StudioResolvedAction) -> String {
+        let mirror = Mirror(reflecting: action)
+        if let label = mirror.children.first?.label, !label.isEmpty {
+            return label
+        }
+        let raw = String(describing: action)
+        if let paren = raw.firstIndex(of: "(") {
+            return String(raw[..<paren])
+        }
+        return raw
+    }
+
+    private static func actionSignature(for action: StudioResolvedAction, files: [IntentFile]) -> String {
+        let fileKey = files.map { $0.filename.lowercased() }.sorted().joined(separator: "|")
+        return "\(String(describing: action))::\(fileKey)"
     }
 
     func markRecoverableToolFailure(_ diagnostic: String) -> String {
@@ -1217,6 +1246,16 @@ actor StudioAgentContext {
         await beginSerializedToolAction()
         defer { endSerializedToolAction() }
         try Task.checkCancellation()
+
+        let kindKey = Self.actionKindKey(for: action)
+        let signature = Self.actionSignature(for: action, files: currentFiles)
+        if executedActionSignatures.contains(signature) || lastExecutedActionKind == kindKey {
+            lastToolStepWasDuplicateBlock = true
+            lastToolStepWasRecoverableFailure = false
+            return "Duplicate step skipped: '\(action.shortLabel)' was already completed on the current workspace file(s). Do NOT repeat completed steps. If another part of the user's request requires a different toolkit, call activateMediaToolkit(domains: [...], replaceExisting: true) now; otherwise stop calling tools and reply to the user."
+        }
+        lastToolStepWasDuplicateBlock = false
+
         let inputBytesBeforeStep = totalBytes(of: currentFiles)
         onStepStarted(action.progressLabel, action.stepSymbol)
         let stepStart = Date()
@@ -1266,6 +1305,9 @@ actor StudioAgentContext {
             outputCount: result.outputFiles.count,
             outputURLs: result.outputFiles.map(\.url)
         )
+        executedActionSignatures.insert(signature)
+        lastExecutedActionKind = kindKey
+        lastToolStepWasDuplicateBlock = false
         steps.append(result)
         stepTrace.append(liveStep)
         onStepCompleted(liveStep)

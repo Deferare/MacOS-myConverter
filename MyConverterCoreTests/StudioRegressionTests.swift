@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 381)
+        #expect(actions.count == 393)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -586,5 +586,63 @@ struct StudioRegressionTests {
         let chainedPaths = ["nested/dir/photo_cutout.png", "/tmp/out/clip.mkv", "plain.jpg"]
         let sanitized = chainedPaths.map { URL(filePath: $0).lastPathComponent }
         #expect(sanitized == ["photo_cutout.png", "clip.mkv", "plain.jpg"])
+    }
+
+    @Test
+    func expandedAtomicMediaCapabilitiesAndExifOrientationFixAreSynchronized() throws {
+        let actionsSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioResolvedAction.swift"))
+        let toolsSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
+        let executorSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioActionExecutor.swift"))
+        let imageEngineSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
+        let skillDoc = try Self.readText(Self.skillMarkdownURL)
+
+        let expectedActions = [
+            "colorCorrectVideo", "correctVideoLensDistortion", "splitVideoByScenes",
+            "addSafeZoneGuide", "addVideoAudioSpectrumOverlay", "applyAudioDeEsser",
+            "removeAudioMainsHum", "applyVocalEffect", "analyzeAudioBPMAndKey",
+            "recoverPhotoShadowsHighlights", "replacePhotoColorHue", "analyzeImageHistogramQC"
+        ]
+        for action in expectedActions {
+            #expect(actionsSrc.contains("case \(action)"), "Missing action case \(action)")
+            #expect(executorSrc.contains(".\(action)"), "Missing executor handler for \(action)")
+        }
+
+        let expectedOps = [
+            "colorCorrect", "correctLensDistortion", "splitByScenes",
+            "addSafeZoneGuide", "addAudioSpectrumOverlay", "deEssAudio",
+            "removeMainsHum", "applyVocalEffect", "analyzeAudioBPMAndKey",
+            "recoverShadowsHighlights", "replaceColorHue", "analyzeImageHistogramQC"
+        ]
+        for op in expectedOps {
+            #expect(toolsSrc.contains("\"\(op)\""), "Missing tool operation \(op)")
+            #expect(skillDoc.contains(op), "Missing SKILL.md entry for \(op)")
+        }
+
+        #expect(skillDoc.contains("393 `StudioResolvedAction`"))
+        #expect(imageEngineSrc.contains("private static func loadOrientedCGImage("))
+        #expect(imageEngineSrc.contains("applyOrientationProperty: true"))
+    }
+
+    @Test
+    func dynamicProfileHasDomainAgnosticLoopBreakerAndStageAutoRetirement() throws {
+        let registrySrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let profileSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
+        let agentSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
+
+        #expect(registrySrc.contains("executedActionSignatures"))
+        #expect(registrySrc.contains("lastExecutedActionKind"))
+        #expect(registrySrc.contains("consumeDuplicateBlockFlag"))
+        #expect(profileSrc.contains("studioConsecutiveDuplicateBlocks"))
+        #expect(profileSrc.contains("consecutiveDuplicateBlocks.wrappedValue >= 2"))
+        #expect(profileSrc.contains("studioConsecutiveSameDomainCalls"))
+        #expect(profileSrc.contains("toolCallCount.wrappedValue > 0"))
+        #expect(profileSrc.contains("activeDomainQueue.wrappedValue.removeAll { $0 == executedDomain }"))
+        #expect(agentSrc.contains("do NOT call inspection tools unless the user explicitly asks"))
+
+        // Prevent macOS 27 ImageIO 20-byte JPEG/PNG corruption from kCFNull in CGImageDestinationAddImage
+        let stripIntentSrc = try Self.readText(Self.intentsDir.appending(path: "SiriSpeechPDFAndCompositionIntents.swift"))
+        let polarisSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioPolarisAppleEngines.swift"))
+        #expect(!stripIntentSrc.contains("kCFNull"))
+        #expect(!polarisSrc.contains("kCFNull"))
     }
 }

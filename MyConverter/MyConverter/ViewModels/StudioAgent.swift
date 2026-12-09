@@ -427,11 +427,11 @@ enum StudioAgentRunner {
 
             Rules:
             1. ALWAYS call tools to process, convert, inspect, analyze, or edit attached files — never claim a task was completed without calling a tool.
-            2. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
-            3. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
-            4. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any step remains unfinished or mismatches, immediately run the next or corrective step before finishing.
-            5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
-            6. ONLY after ALL requested tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
+            2. Workspace file metadata (names, formats, codecs, dimensions, durations, sizes) is already provided above — do NOT call inspection tools unless the user explicitly asks to inspect/analyze/compare metadata or pick a specific stream index. Execute ONLY the exact steps requested by the user; never add unrequested side-steps and never repeat an already-completed step.
+            3. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
+            4. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
+            5. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any requested step remains unfinished or mismatches, immediately run the next or corrective step; as soon as all requested outputs are verified, stop calling tools and reply with one crisp sentence in the user's language.
+            6. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
             """
         }
         let tier1Instructions = """
@@ -919,7 +919,7 @@ enum StudioAgentRunner {
         ]
     }
 
-    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 19 Tier-2 domains),
+    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 20 Tier-2 domains),
     /// including each tool's compiled `GenerationSchema` signature, so `StudioCapabilityRegistry`
     /// automatically reflects any tool addition, rename, description edit, or `@Guide`/parameter change
     /// across Tier-1 agent menus, recommended prompts, live autocomplete, and cache fingerprints.

@@ -300,15 +300,15 @@ nonisolated struct StudioTranscodeMediaTool: Tool {
 /// Media Inspection, Stream Indices, SSIM/PSNR Quality, EXIF & Checksum Tool
 nonisolated struct StudioMediaInspectTool: Tool {
     let name = "inspectOrCompareMedia"
-    let description = "Inspect codecs/HDR/duration (inspectBatch), streams/chapters (inspectStreams), EBU R128 LUFS QC (measureLoudnessLUFS), Waveform/Parade/Vectorscope PNG (generateColorScopes), bitrate/GOP profile PNG (analyzeBitrateProfile), stereo phase/clipping QC PNG (analyzeAudioPhaseQC), blackout/freeze QC (detectBlackAndFreezeFrames), 2-image diff heatmap/PSNR (compareImageDiffHeatmap), SSIM/PSNR (compareQualitySSIM), EXIF/GPS (inspectPhotoEXIF), tags (tagContent), compareFiles, checkCompatibility, or SHA-256 (computeChecksums)."
+    let description = "Inspect codecs/HDR (inspectBatch), streams (inspectStreams), LUFS QC (measureLoudnessLUFS), color scopes PNG (generateColorScopes), bitrate/GOP PNG (analyzeBitrateProfile), audio phase/clipping QC (analyzeAudioPhaseQC), BPM & musical key (analyzeAudioBPMAndKey), RGB histogram QC PNG (analyzeImageHistogramQC), blackout/freeze QC (detectBlackAndFreezeFrames), 2-image diff heatmap (compareImageDiffHeatmap), SSIM/PSNR (compareQualitySSIM), EXIF/GPS (inspectPhotoEXIF), tags (tagContent), compareFiles, checkCompatibility, or SHA-256 (computeChecksums)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Inspection operation.", .anyOf([
             "inspectBatch", "inspectStreams", "measureLoudnessLUFS", "generateColorScopes",
-            "analyzeBitrateProfile", "analyzeAudioPhaseQC", "detectBlackAndFreezeFrames",
-            "compareImageDiffHeatmap", "compareQualitySSIM", "inspectPhotoEXIF",
+            "analyzeBitrateProfile", "analyzeAudioPhaseQC", "analyzeAudioBPMAndKey", "analyzeImageHistogramQC",
+            "detectBlackAndFreezeFrames", "compareImageDiffHeatmap", "compareQualitySSIM", "inspectPhotoEXIF",
             "tagContent", "compareFiles", "checkCompatibility", "computeChecksums"
         ]))
         var operation: String
@@ -330,6 +330,10 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .analyzeVideoBitrateProfile
         case "analyzeAudioPhaseQC":
             action = .analyzeAudioPhaseAndClipping
+        case "analyzeAudioBPMAndKey":
+            action = .analyzeAudioBPMAndKey
+        case "analyzeImageHistogramQC":
+            action = .analyzeImageHistogramQC
         case "detectBlackAndFreezeFrames":
             action = .detectVideoBlackAndFreezeFrames(blackDuration: 0.5, freezeDuration: 1.5)
         case "compareImageDiffHeatmap":
@@ -486,7 +490,8 @@ nonisolated struct StudioImageTransformTool: Tool {
                 flipHorizontal: arguments.flipHorizontal ?? false
             )
         case "stripMetadata":
-            action = .stripMetadata(format: .jpeg)
+            let fmt: ThumbnailImageFormatChoice = arguments.outputFormat?.lowercased() == "jpeg" ? .jpeg : .png
+            action = .stripMetadata(format: fmt)
         case "proAutoEnhance":
             action = .proAutoEnhanceImages
         case "extractAnimatedFrames":
@@ -611,14 +616,15 @@ nonisolated struct StudioImageDesignTool: Tool {
 // 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
 nonisolated struct StudioProColorAndRAWTool: Tool {
     let name = "proColorAndRAW"
-    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW: developCameraRAW, extractAuxiliaryMaps, convertHDRGainMap, mergeExposureHDR, mergeFocusStack, matchColorStyle, autoWhiteBalance (vDSP cast fix), dehazeAndClarity, simulateColorBlindness (CVD), editPhotoMetadata (lossless EXIF/GPS), extract/apply 3D .cube LUT, inspectOrConvertICC, dynamicWallpaperHEIC, computationalLongExposure, cinematicDepthBokeh, adjustColor, selectiveColorPop, studioPortraitBackdrop, productPackshot, extractColorPalette, vectorizeToSVG, or artistic filters."
+    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW: developCameraRAW, extractAuxiliaryMaps, convertHDRGainMap, mergeExposureHDR, mergeFocusStack, matchColorStyle, autoWhiteBalance, recoverShadowsHighlights, replaceColorHue (3D ColorCube), dehazeAndClarity, simulateColorBlindness (CVD), editPhotoMetadata (lossless EXIF/GPS), extract/apply 3D .cube LUT, inspectOrConvertICC, dynamicWallpaperHEIC, computationalLongExposure, cinematicDepthBokeh, adjustColor, selectiveColorPop, studioPortraitBackdrop, productPackshot, extractColorPalette, vectorizeToSVG, or artistic filters."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Pro color/RAW/HDR/Metal operation.", .anyOf([
             "developCameraRAW", "extractAuxiliaryMaps", "convertHDRGainMap", "mergeExposureHDR", "mergeFocusStack",
-            "matchColorStyle", "autoWhiteBalance", "dehazeAndClarity", "simulateColorBlindness", "editPhotoMetadata",
+            "matchColorStyle", "autoWhiteBalance", "recoverShadowsHighlights", "replaceColorHue",
+            "dehazeAndClarity", "simulateColorBlindness", "editPhotoMetadata",
             "extractCinematicLUT", "applyColorLUT", "inspectOrConvertICC",
             "dynamicWallpaperHEIC", "computationalLongExposure", "cinematicDepthBokeh",
             "adjustColor", "selectiveColorPop", "studioPortraitBackdrop", "productPackshot",
@@ -674,6 +680,24 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
             let raw = arguments.primaryValue ?? 0.85
             let norm = raw > 1.0 ? (raw / 100.0) : raw
             action = .autoWhiteBalancePhoto(strength: max(0.1, min(norm, 1.0)))
+        case "recoverShadowsHighlights":
+            let rawShadow = arguments.primaryValue ?? 0.45
+            let shadowBoost = rawShadow > 1.0 ? (rawShadow / 100.0) : rawShadow
+            let rawHighlight = arguments.contrast ?? 0.45
+            let highlightRec = rawHighlight > 1.0 ? (rawHighlight / 100.0) : rawHighlight
+            action = .recoverPhotoShadowsHighlights(
+                shadowBoost: max(0.0, min(shadowBoost, 1.0)),
+                highlightRecovery: max(0.0, min(highlightRec, 1.0))
+            )
+        case "replaceColorHue":
+            let targetHue = arguments.primaryValue ?? Self.parseHueDegrees(from: arguments.styleOrMode) ?? 0.0
+            let shiftDeg = arguments.contrast ?? 120.0
+            let satScale = arguments.saturation ?? 1.05
+            action = .replacePhotoColorHue(
+                targetHueDegrees: targetHue.truncatingRemainder(dividingBy: 360.0),
+                hueShiftDegrees: max(-180.0, min(shiftDeg, 180.0)),
+                saturationScale: max(0.2, min(satScale, 2.0))
+            )
         case "dehazeAndClarity":
             let raw = arguments.primaryValue ?? 0.65
             let norm = raw > 1.0 ? (raw / 100.0) : raw
@@ -731,6 +755,22 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
             action = .createColoringPageLineArt
         }
         return try await context.executeAction(action)
+    }
+
+    private static func parseHueDegrees(from raw: String?) -> Double? {
+        guard let lower = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !lower.isEmpty else {
+            return nil
+        }
+        if let direct = Double(lower) { return direct }
+        if lower.contains("red") { return 0.0 }
+        if lower.contains("orange") { return 30.0 }
+        if lower.contains("yellow") { return 60.0 }
+        if lower.contains("green") { return 120.0 }
+        if lower.contains("cyan") || lower.contains("teal") { return 180.0 }
+        if lower.contains("blue") { return 240.0 }
+        if lower.contains("purple") || lower.contains("violet") { return 280.0 }
+        if lower.contains("magenta") || lower.contains("pink") { return 315.0 }
+        return nil
     }
 }
 
@@ -894,13 +934,13 @@ nonisolated struct StudioImageComposeTool: Tool {
 // 5a. Video Timeline, Speed, Compression & Packaging Tool (`videoEdit`)
 nonisolated struct StudioVideoTimelineTool: Tool {
     let name = "editVideoTimeline"
-    let description = "AVFoundation/VideoToolbox/FFmpeg video timeline & delivery: trim, splitEqualClips, losslessSegmentSplit, removeSilence, changeSpeed (0.25-4x), speedRamp (time-window slow-mo/fast-forward), fixAVSyncOffset (lossless lip-sync ms offset), createTimelapse (4x-60x), createPreviewLoop, freezeFrame, loopVideo, reverseVideo, createBoomerang, fadeInOut, compressToTargetMB, remux, packageHLSStream (.m3u8 ZIP), embedVideoChapters, createGIF, mergeClips, crossfadeMerge, or mute."
+    let description = "AVFoundation/VideoToolbox/FFmpeg video timeline & delivery: trim, splitEqualClips, splitByScenes (Vision auto-cut clips), losslessSegmentSplit, removeSilence, changeSpeed (0.25-4x), speedRamp, fixAVSyncOffset (lossless lip-sync ms), createTimelapse (4x-60x), createPreviewLoop, freezeFrame, loopVideo, reverseVideo, createBoomerang, fadeInOut, compressToTargetMB, remux, packageHLSStream (.m3u8 ZIP), embedVideoChapters, createGIF, mergeClips, crossfadeMerge, or mute."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Video timeline operation.", .anyOf([
-            "trim", "splitEqualClips", "losslessSegmentSplit", "removeSilence",
+            "trim", "splitEqualClips", "splitByScenes", "losslessSegmentSplit", "removeSilence",
             "changeSpeed", "speedRamp", "fixAVSyncOffset", "createTimelapse", "createPreviewLoop", "freezeFrame", "loopVideo",
             "reverseVideo", "createBoomerang", "fadeInOut", "compressToTargetMB", "remux",
             "packageHLSStream", "embedVideoChapters", "createGIF", "mergeClips", "crossfadeMerge", "mute"
@@ -951,6 +991,10 @@ nonisolated struct StudioVideoTimelineTool: Tool {
             action = .trimVideo(startSeconds: start, endSeconds: end)
         case "splitEqualClips":
             action = .splitVideoIntoEqualClips(segmentCount: max(2, min(arguments.segmentCount ?? 2, 6)))
+        case "splitByScenes":
+            let rawSens = arguments.fadeInSeconds ?? 0.65
+            let normSens = rawSens > 1.0 ? (rawSens / 100.0) : rawSens
+            action = .splitVideoByScenes(sensitivity: Float(max(0.2, min(normSens, 0.95))))
         case "changeSpeed":
             let speed = StudioAgentParsing.nearestVideoSpeed(arguments.speedMultiplier ?? 2.0)
             action = .changeVideoSpeed(speed: speed)
@@ -1024,13 +1068,14 @@ nonisolated struct StudioVideoTimelineTool: Tool {
 // 5b. Video Framing, GPU Overlays & Audio Mixing Tool (`videoEdit`)
 nonisolated struct StudioVideoFrameAndMixTool: Tool {
     let name = "styleAndMixVideo"
-    let description = "CoreImage/AVFoundation video framing, overlays & mixing: autoCropBlackBars, applyFilter, applyFilmGrainVignette (35mm/16mm/noir), addTextOverlay, addProgressBar (top/bottom bar), addLetterboxBars (2.39:1/2.35:1/1.85:1), burnLowerThird, burnTimecode (SMPTE), burnSubtitles, overlayLogo, rotate, flipHorizontal, reframeAspectRatio, cropAspectRatio, splitScreenCompare, videoGridWall, pictureInPicture, muxWithAudio, mixBackgroundMusic, autoDuckBGM, kenBurnsVideo, or depthParallaxVideo."
+    let description = "CoreImage/AVFoundation video framing, overlays & mixing: autoCropBlackBars, applyFilter, applyFilmGrainVignette (35mm/16mm/noir), addTextOverlay, addProgressBar, addLetterboxBars (2.39:1/1.85:1), addSafeZoneGuide (Reels/TikTok/Shorts/Broadcast QC), addAudioSpectrumOverlay (vDSP FFT visualizer), burnLowerThird, burnTimecode (SMPTE), burnSubtitles, overlayLogo, rotate, flipHorizontal, reframeAspectRatio, cropAspectRatio, splitScreenCompare, videoGridWall, pictureInPicture, muxWithAudio, mixBackgroundMusic, autoDuckBGM, kenBurnsVideo, or depthParallaxVideo."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Video framing, styling, or mixing operation.", .anyOf([
-            "autoCropBlackBars", "applyFilter", "applyFilmGrainVignette", "addTextOverlay", "addProgressBar", "addLetterboxBars", "burnLowerThird",
+            "autoCropBlackBars", "applyFilter", "applyFilmGrainVignette", "addTextOverlay", "addProgressBar", "addLetterboxBars",
+            "addSafeZoneGuide", "addAudioSpectrumOverlay", "burnLowerThird",
             "burnTimecode", "burnSubtitles", "overlayLogo", "rotate", "flipHorizontal", "reframeAspectRatio",
             "cropAspectRatio", "splitScreenCompare", "videoGridWall", "pictureInPicture",
             "muxWithAudio", "mixBackgroundMusic", "autoDuckBGM", "kenBurnsVideo", "depthParallaxVideo"
@@ -1148,6 +1193,13 @@ nonisolated struct StudioVideoFrameAndMixTool: Tool {
                 aspectRatio: arguments.aspectRatio ?? arguments.filterStyle ?? "2.39:1",
                 colorHex: arguments.overlayText?.hasPrefix("#") == true ? (arguments.overlayText ?? "#000000") : "#000000"
             )
+        case "addSafeZoneGuide":
+            action = .addSafeZoneGuide(platform: arguments.filterStyle ?? arguments.motionStyle ?? "reels")
+        case "addAudioSpectrumOverlay":
+            action = .addVideoAudioSpectrumOverlay(
+                position: arguments.overlayPosition ?? "bottom",
+                colorHex: arguments.overlayText?.hasPrefix("#") == true ? (arguments.overlayText ?? "#38BDF8") : "#38BDF8"
+            )
         case "depthParallaxVideo":
             action = .createDepthParallaxVideo(motionStyle: arguments.motionStyle ?? "dolly")
         default:
@@ -1221,14 +1273,15 @@ nonisolated struct StudioVideoVisualTool: Tool {
 // 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration & Intelligence Tool (`videoEnhance`)
 nonisolated struct StudioVideoEnhanceTool: Tool {
     let name = "enhanceVideo"
-    let description = "Apple Silicon VideoToolbox/Vision/CoreImage video lab: superResolution (2x/4x), frameInterpolation (60/120fps/slow-mo), temporalDenoise, deflicker, deinterlace (bwdif), motionBlur, stabilize, autoEnhance, toneMapHDRToSDR (Metal HDR→Rec.709 SDR), generateEditProxy (ProRes Proxy/720p H.264), blurFaces, redactText (PII/plates), blurBackground, replaceBackground, removeBackgroundAlpha (.mov), chromaKey (green/blue screen), smartTrackReframe (9:16/1:1/4:5), colorGradeLUT, or convertSpatialVideo (MV-HEVC)."
+    let description = "Apple Silicon VideoToolbox/Vision/CoreImage video lab: superResolution (2x/4x), frameInterpolation (60/120fps/slow-mo), temporalDenoise, deflicker, deinterlace, motionBlur, stabilize, autoEnhance, colorCorrect (EV/temp/contrast/sat), correctLensDistortion (fisheye/action-cam), toneMapHDRToSDR, generateEditProxy, blurFaces, redactText (PII), blurBackground, replaceBackground, removeBackgroundAlpha (.mov), chromaKey, smartTrackReframe, colorGradeLUT, or convertSpatialVideo (MV-HEVC)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Video restoration, HDR tone-mapping, NLE proxy, privacy, matting, chroma-key, LUT grading, Spatial MV-HEVC, or subject-tracking operation.", .anyOf([
+        @Guide(description: "Video restoration, color/lens correction, HDR tone-mapping, NLE proxy, privacy, matting, chroma-key, LUT grading, Spatial MV-HEVC, or subject-tracking operation.", .anyOf([
             "superResolution", "frameInterpolation", "temporalDenoise", "deflicker", "deinterlace",
-            "motionBlur", "stabilize", "autoEnhance", "toneMapHDRToSDR", "generateEditProxy",
+            "motionBlur", "stabilize", "autoEnhance", "colorCorrect", "correctLensDistortion",
+            "toneMapHDRToSDR", "generateEditProxy",
             "blurFaces", "redactText", "blurBackground", "replaceBackground",
             "removeBackgroundAlpha", "chromaKey", "smartTrackReframe", "colorGradeLUT", "convertSpatialVideo"
         ]))
@@ -1309,6 +1362,17 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
                 preset: arguments.aspectOrBackdrop ?? "tealOrange",
                 intensity: max(0.1, min(normalized, 1.0))
             )
+        case "colorCorrect":
+            let spec = (arguments.aspectOrBackdrop ?? "").lowercased()
+            let ev = max(-2.5, min(arguments.strength ?? 0.25, 2.5))
+            let tempShift: Double = spec.contains("warm") ? 900.0 : (spec.contains("cool") ? -900.0 : 0.0)
+            let contrast: Double = spec.contains("punch") || spec.contains("high") ? 1.15 : 1.05
+            let sat: Double = spec.contains("vivid") ? 1.22 : (spec.contains("muted") ? 0.85 : 1.08)
+            action = .colorCorrectVideo(exposureEV: ev, temperatureShift: tempShift, contrast: contrast, saturation: sat)
+        case "correctLensDistortion":
+            let raw = arguments.strength ?? -0.22
+            let k = abs(raw) > 1.0 ? -(raw / 100.0) : raw
+            action = .correctVideoLensDistortion(strength: max(-0.65, min(k, 0.65)))
         case "toneMapHDRToSDR":
             action = .toneMapHDRVideo(
                 targetPeakNits: max(80.0, min(arguments.strength ?? 100.0, 400.0)),
@@ -1445,13 +1509,14 @@ nonisolated struct StudioAudioEditTool: Tool {
 // 8. Pro Audio DSP, Spatial Audio, Stems, MIDI & CoreHaptics Tool (`proAudioDSP`)
 nonisolated struct StudioProAudioDSPTool: Tool {
     let name = "proAudioDSP"
-    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: masterAudio (LUFS), compressAndLimit (broadcast/podcast compressor+limiter), applyNoiseGate (vDSP envelope gate), stereoProcessor (vDSP widen/mono/swap/karaoke), applyDelayEcho (AVAudioUnitDelay), pitchShiftAudio (-12..+12), applyAudioEQ (5-band), applyReverb, separateStems, spatial3DAudio (HRTF), spectrogram PNG, beatVisualizerVideo, audioToMIDI, midiToAudio, generateHapticsAHAP, syncedLyricVideo, or convertToLRC."
+    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: masterAudio (LUFS), compressAndLimit, applyNoiseGate, deEssAudio (vDSP sibilance), removeMainsHum (50/60Hz notch), applyVocalEffect (telephone/megaphone/radio/deepVoice/chipmunk/robot), stereoProcessor (widen/mono/karaoke), applyDelayEcho, pitchShiftAudio (-12..+12), applyAudioEQ, applyReverb, separateStems, spatial3DAudio (HRTF), spectrogram PNG, beatVisualizerVideo, audioToMIDI, midiToAudio, generateHapticsAHAP, syncedLyricVideo, or convertToLRC."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Pro audio DSP operation.", .anyOf([
-            "masterAudio", "compressAndLimit", "applyNoiseGate", "stereoProcessor", "applyDelayEcho",
+            "masterAudio", "compressAndLimit", "applyNoiseGate", "deEssAudio", "removeMainsHum", "applyVocalEffect",
+            "stereoProcessor", "applyDelayEcho",
             "pitchShiftAudio", "applyAudioEQ", "applyReverb", "separateStems", "spatial3DAudio", "spectrogram",
             "beatVisualizerVideo", "audioToMIDI", "midiToAudio",
             "generateHapticsAHAP", "syncedLyricVideo", "convertToLRC"
@@ -1484,6 +1549,16 @@ nonisolated struct StudioProAudioDSPTool: Tool {
                 attackMs: 10.0,
                 releaseMs: 150.0
             )
+        case "deEssAudio":
+            action = .applyAudioDeEsser(
+                thresholdDB: max(-42.0, min(arguments.targetLUFS ?? -20.0, -6.0)),
+                frequencyHz: 6800.0
+            )
+        case "removeMainsHum":
+            let hz = (arguments.presetOrMode?.contains("50") == true || arguments.targetLUFS == 50.0) ? 50 : 60
+            action = .removeAudioMainsHum(frequencyHz: hz)
+        case "applyVocalEffect":
+            action = .applyVocalEffect(preset: arguments.presetOrMode ?? "radio")
         case "stereoProcessor":
             action = .applyAudioStereoProcessor(
                 mode: arguments.presetOrMode ?? "widen",

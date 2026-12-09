@@ -81,6 +81,22 @@ extension SessionPropertyValues {
     /// continuation sessions) have been seeded into the live `@SessionProperty` queues.
     @SessionPropertyEntry
     nonisolated var studioDidSeedInitialDomains: Bool = false
+
+    /// Counts consecutive duplicate-action blocks so a looping on-device model releases
+    /// `.required` immediately and terminates cleanly instead of spinning to `maxToolCalls`.
+    @SessionPropertyEntry
+    nonisolated var studioConsecutiveDuplicateBlocks: Int = 0
+
+    /// Set true when the immediately preceding tool call was skipped as a duplicate step.
+    @SessionPropertyEntry
+    nonisolated var studioLastToolWasDuplicate: Bool = false
+
+    /// Tracks consecutive tool executions inside the same domain to prevent unrequested wandering.
+    @SessionPropertyEntry
+    nonisolated var studioConsecutiveSameDomainCalls: Int = 0
+
+    @SessionPropertyEntry
+    nonisolated var studioLastExecutedDomainRaw: String = ""
 }
 
 /// Declarative macOS 27 `LanguageModelSession.DynamicProfile` orchestrating 3 distinct
@@ -139,6 +155,10 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private let lastToolCallFailed = SessionProperty(\.studioLastToolCallFailed)
     private let plannedStepLabels = SessionProperty(\.studioPlannedStepLabels)
     private let didSeedInitialDomains = SessionProperty(\.studioDidSeedInitialDomains)
+    private let consecutiveDuplicateBlocks = SessionProperty(\.studioConsecutiveDuplicateBlocks)
+    private let lastToolWasDuplicate = SessionProperty(\.studioLastToolWasDuplicate)
+    private let consecutiveSameDomainCalls = SessionProperty(\.studioConsecutiveSameDomainCalls)
+    private let lastExecutedDomainRaw = SessionProperty(\.studioLastExecutedDomainRaw)
     private var maxToolkitSwaps: Int { maxActiveDomains >= 3 ? 8 : 6 }
     private let maxWorkspaceSwitches = 4
 
@@ -201,6 +221,11 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         }
         if workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches {
             tools.removeAll { $0.name == "manageWorkspaceFiles" }
+        }
+        // Clarification is only valid before media execution starts; once outputs exist, never
+        // allow askUserClarification to hijack or discard completed work.
+        if toolCallCount.wrappedValue > 0 {
+            tools.removeAll { $0.name == "askUserClarification" }
         }
         // Respect trimToolsToFitContextBudget on turn 0; dynamically mount/unmount
         // core tools once a prior step mutates the workspace (e.g., 0 files -> generated file,
@@ -390,8 +415,11 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             addIfFitsBudget(selector, toolCap: maxTier2Tools)
         }
 
-        // 6. Fill remaining slots up to maxTier2Tools & maxTier2ToolSchemaTokens with live-aware secondary core tools
-        let secondaryCoreOrder = ["inspectOrCompareMedia", "askUserClarification"]
+        // 6. Fill remaining slots up to maxTier2Tools & maxTier2ToolSchemaTokens with live-aware secondary core tools.
+        // Unmount askUserClarification once any media step has executed so completed outputs can never be discarded.
+        let secondaryCoreOrder = toolCallCount.wrappedValue > 0
+            ? ["inspectOrCompareMedia"]
+            : ["inspectOrCompareMedia", "askUserClarification"]
         for preferredName in secondaryCoreOrder {
             guard combined.count < maxTier2Tools else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
@@ -445,11 +473,23 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
+        let duplicateNote = lastToolWasDuplicate.wrappedValue
+            ? "\nYour previous call repeated an already-completed step and was skipped. Do NOT call that operation again — switch to another needed toolkit via `activateMediaToolkit(domains: [...], replaceExisting: true)` or finish now without calling tools."
+            : ""
+        let sameDomainCheckpoint = (consecutiveSameDomainCalls.wrappedValue >= 2 && !effectiveAwaitingMountedToolExecution)
+            ? "\nCheckpoint: \(consecutiveSameDomainCalls.wrappedValue) step(s) already ran in '\(activeNames)'. Do NOT run extra unrequested operations in this toolkit — switch to another needed domain via `activateMediaToolkit(domains: [...], replaceExisting: true)` or finish now."
+            : ""
+        let actionDirective: String
+        if toolCallCount.wrappedValue == 0 || effectiveAwaitingMountedToolExecution || lastToolCallFailed.wrappedValue {
+            actionDirective = "Call the mounted tool(s) now. \(transcodeHint)"
+        } else {
+            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). Check `Verified outputs:` against the user's request: if every requested part is done, STOP calling tools and reply in one crisp sentence in the user's language. Do NOT invoke unrequested extra operations in the current toolkit. Only call another tool if an explicit part of the user's request is still unfinished (\(transcodeHint.isEmpty ? "switch toolkits if needed" : transcodeHint.trimmingCharacters(in: .whitespaces)))."
+        }
         return """
-        \(coreSystemPrompt)\(liveFilesNote)\(pendingNote)\(recoveryNote)
+        \(coreSystemPrompt)\(liveFilesNote)\(pendingNote)\(recoveryNote)\(duplicateNote)\(sameDomainCheckpoint)
 
         Active toolkits: \(activeNames).
-        Call the mounted tool(s) now. \(transcodeHint)Before replying, check EVERY part of the user's request against `Verified outputs:` — if any requested step remains unfinished, call the next tool or switch stages instead of stopping; reply with one crisp sentence in the user's language ONLY after all requested steps are complete.
+        \(actionDirective)
         """
     }
 
@@ -508,6 +548,10 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             if lastToolkitSwapApplied.wrappedValue {
                 awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty || effectiveFileCount > 0
                 lastToolCallFailed.wrappedValue = false
+                lastToolWasDuplicate.wrappedValue = false
+                consecutiveDuplicateBlocks.wrappedValue = 0
+                consecutiveSameDomainCalls.wrappedValue = 0
+                lastExecutedDomainRaw.wrappedValue = ""
             } else if wasInvalidDomain {
                 lastToolCallFailed.wrappedValue = true
                 awaitingMountedToolExecution.wrappedValue = false
@@ -546,9 +590,23 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 awaitingMountedToolExecution.wrappedValue = false
                 lastToolCallFailed.wrappedValue = false
             } else {
+                let wasDuplicateBlock = await context.consumeDuplicateBlockFlag()
                 let wasRecoverableFailure = await context.consumeRecoverableFailureFlag()
-                if wasRecoverableFailure {
+                if wasDuplicateBlock {
+                    consecutiveDuplicateBlocks.wrappedValue += 1
+                    lastToolWasDuplicate.wrappedValue = true
+                    lastToolCallFailed.wrappedValue = false
+                    awaitingMountedToolExecution.wrappedValue = false
+                    let dupLabel = friendlyToolStepName(toolName: toolCall.toolName)
+                    var labels = plannedStepLabels.wrappedValue
+                    if labels.last == dupLabel {
+                        labels.removeLast()
+                        plannedStepLabels.wrappedValue = labels
+                        onPlannedSteps(labels)
+                    }
+                } else if wasRecoverableFailure {
                     lastToolCallFailed.wrappedValue = true
+                    lastToolWasDuplicate.wrappedValue = false
                     let failedLabel = friendlyToolStepName(toolName: toolCall.toolName)
                     var labels = plannedStepLabels.wrappedValue
                     if labels.last == failedLabel {
@@ -558,9 +616,25 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                     }
                 } else {
                     lastToolCallFailed.wrappedValue = false
+                    lastToolWasDuplicate.wrappedValue = false
+                    consecutiveDuplicateBlocks.wrappedValue = 0
                     toolCallCount.wrappedValue += 1
                     if let executedDomain = StudioCapabilityRegistry.domain(forToolName: toolCall.toolName) {
+                        if lastExecutedDomainRaw.wrappedValue == executedDomain.rawValue {
+                            consecutiveSameDomainCalls.wrappedValue += 1
+                        } else {
+                            lastExecutedDomainRaw.wrappedValue = executedDomain.rawValue
+                            consecutiveSameDomainCalls.wrappedValue = 1
+                        }
                         pendingDomainQueue.wrappedValue.removeAll { $0 == executedDomain }
+                        // Auto-retire the completed stage domain when another pending stage remains
+                        // so the next stage immediately receives primary tool slots without starvation.
+                        if !pendingDomainQueue.wrappedValue.isEmpty && activeDomainQueue.wrappedValue.count > 1 {
+                            activeDomainQueue.wrappedValue.removeAll { $0 == executedDomain }
+                        }
+                    } else {
+                        lastExecutedDomainRaw.wrappedValue = ""
+                        consecutiveSameDomainCalls.wrappedValue = 0
                     }
                     awaitingMountedToolExecution.wrappedValue = !pendingDomainQueue.wrappedValue.isEmpty
                     await context.updateMirroredPendingDomains(pendingDomainQueue.wrappedValue)
@@ -582,6 +656,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             || (workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches && !awaitingMounted)
         if clarificationAsked.wrappedValue
             || toolCallCount.wrappedValue >= maxToolCalls
+            || consecutiveDuplicateBlocks.wrappedValue >= 2
             || swapBudgetExhausted
             || workspaceBudgetExhausted {
             Profile {

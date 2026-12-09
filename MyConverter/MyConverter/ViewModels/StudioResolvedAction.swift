@@ -394,6 +394,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case autoWhiteBalancePhoto(strength: Double)
     case analyzeSaliencyHeatmap
     case createAnimatedHEICS(fps: Double, loopCount: Int)
+    case colorCorrectVideo(exposureEV: Double, temperatureShift: Double, contrast: Double, saturation: Double)
+    case correctVideoLensDistortion(strength: Double)
+    case splitVideoByScenes(sensitivity: Float)
+    case addSafeZoneGuide(platform: String)
+    case addVideoAudioSpectrumOverlay(position: String, colorHex: String)
+    case applyAudioDeEsser(thresholdDB: Double, frequencyHz: Double)
+    case removeAudioMainsHum(frequencyHz: Int)
+    case applyVocalEffect(preset: String)
+    case analyzeAudioBPMAndKey
+    case recoverPhotoShadowsHighlights(shadowBoost: Double, highlightRecovery: Double)
+    case replacePhotoColorHue(targetHueDegrees: Double, hueShiftDegrees: Double, saturationScale: Double)
+    case analyzeImageHistogramQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -884,6 +896,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .autoWhiteBalancePhoto: String(localized: "Balancing photo white point with vDSP & Metal GPU…")
         case .analyzeSaliencyHeatmap: String(localized: "Generating Vision attention saliency heatmap…")
         case .createAnimatedHEICS: String(localized: "Building animated HEICS sequence with ImageIO…")
+        case .colorCorrectVideo: String(localized: "Color-correcting video exposure, white balance & tone on Metal GPU…")
+        case .correctVideoLensDistortion: String(localized: "Correcting wide-angle lens barrel distortion with FFmpeg…")
+        case .splitVideoByScenes: String(localized: "Detecting Vision scene cuts and splitting into clips…")
+        case .addSafeZoneGuide: String(localized: "Overlaying social & broadcast safe-zone QC guide…")
+        case .addVideoAudioSpectrumOverlay: String(localized: "Rendering vDSP FFT audio spectrum visualizer onto video…")
+        case .applyAudioDeEsser: String(localized: "Reducing vocal sibilance with Accelerate vDSP de-esser…")
+        case .removeAudioMainsHum: String(localized: "Filtering AC mains hum & harmonics with AVAudioUnitEQ…")
+        case .applyVocalEffect: String(localized: "Processing vocal FX chain with AVAudioEngine…")
+        case .analyzeAudioBPMAndKey: String(localized: "Detecting BPM tempo & musical key with Accelerate vDSP…")
+        case .recoverPhotoShadowsHighlights: String(localized: "Recovering shadows & highlights with Metal CoreImage…")
+        case .replacePhotoColorHue: String(localized: "Replacing selective color hue with 3D Metal ColorCube…")
+        case .analyzeImageHistogramQC: String(localized: "Computing vImage RGB/Luminance histogram & clipping QC…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1420,6 +1444,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "eye.trianglebadge.exclamationmark.fill"
         case .createAnimatedHEICS:
             "photo.stack.fill"
+        case .colorCorrectVideo:
+            "slider.horizontal.3"
+        case .correctVideoLensDistortion:
+            "camera.aperture"
+        case .splitVideoByScenes:
+            "scissors"
+        case .addSafeZoneGuide:
+            "viewfinder"
+        case .addVideoAudioSpectrumOverlay:
+            "waveform.path.ecg.rectangle"
+        case .applyAudioDeEsser:
+            "waveform.badge.minus"
+        case .removeAudioMainsHum:
+            "bolt.slash.fill"
+        case .applyVocalEffect:
+            "mic.badge.plus"
+        case .analyzeAudioBPMAndKey:
+            "metronome.fill"
+        case .recoverPhotoShadowsHighlights:
+            "sun.and.horizon.fill"
+        case .replacePhotoColorHue:
+            "paintpalette.fill"
+        case .analyzeImageHistogramQC:
+            "chart.bar.xaxis"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

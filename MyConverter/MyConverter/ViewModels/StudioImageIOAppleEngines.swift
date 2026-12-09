@@ -2,6 +2,7 @@ import Accelerate
 import AppIntents
 import CoreGraphics
 import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -1794,8 +1795,7 @@ nonisolated enum StudioImageIOAppleEngines {
             defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
             let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
-                guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
-                      let cg = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
                     throw StudioAdvancedEngineError.imageProcessingFailed
                 }
                 return cg
@@ -1878,16 +1878,15 @@ nonisolated enum StudioImageIOAppleEngines {
             if srcB.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: srcB.url) }
         }
 
+        let orientCtx = makeCIContext()
         let cgA: CGImage = try SecurityScopedResourceAccess.withAccess(to: srcA.url) {
-            guard let s = CGImageSourceCreateWithURL(srcA.url as CFURL, nil),
-                  let cg = CGImageSourceCreateImageAtIndex(s, 0, nil) else {
+            guard let cg = loadOrientedCGImage(from: srcA.url, ciContext: orientCtx) else {
                 throw StudioAdvancedEngineError.imageProcessingFailed
             }
             return cg
         }
         let cgB: CGImage = try SecurityScopedResourceAccess.withAccess(to: srcB.url) {
-            guard let s = CGImageSourceCreateWithURL(srcB.url as CFURL, nil),
-                  let cg = CGImageSourceCreateImageAtIndex(s, 0, nil) else {
+            guard let cg = loadOrientedCGImage(from: srcB.url, ciContext: orientCtx) else {
                 throw StudioAdvancedEngineError.imageProcessingFailed
             }
             return cg
@@ -2038,8 +2037,7 @@ nonisolated enum StudioImageIOAppleEngines {
             defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
             let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
-                guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
-                      let cg = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
                     throw StudioAdvancedEngineError.imageProcessingFailed
                 }
                 return cg
@@ -2406,6 +2404,366 @@ nonisolated enum StudioImageIOAppleEngines {
     private static func safeStem(from filename: String, fallback: String) -> String {
         let stem = URL(filePath: filename).deletingPathExtension().lastPathComponent
         return stem.isEmpty ? fallback : stem
+    }
+
+    // MARK: - 18. Shadows & Highlights Dynamic Range Recovery (CoreImage Metal)
+
+    static func recoverPhotoShadowsHighlights(
+        _ files: [IntentFile],
+        shadowBoost: Double = 0.45,
+        highlightRecovery: Double = 0.45,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let sBoost = Float(max(0.0, min(shadowBoost, 1.0)))
+        let hRec = Float(max(0.0, min(highlightRecovery, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            var img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+
+            let hs = CIFilter.highlightShadowAdjust()
+            hs.inputImage = img
+            hs.shadowAmount = sBoost * 0.85
+            hs.highlightAmount = max(0.15, 1.0 - hRec * 0.72)
+            hs.radius = 8.0
+            if let out = hs.outputImage?.cropped(to: extent) {
+                img = out
+            }
+
+            // Subtle S-curve midtone contrast preservation so lifted shadows stay punchy
+            let curve = CIFilter.toneCurve()
+            curve.inputImage = img
+            curve.point0 = CGPoint(x: 0.0, y: 0.0)
+            curve.point1 = CGPoint(x: 0.25, y: 0.25 + Double(sBoost) * 0.03)
+            curve.point2 = CGPoint(x: 0.50, y: 0.50)
+            curve.point3 = CGPoint(x: 0.75, y: 0.75 - Double(hRec) * 0.025)
+            curve.point4 = CGPoint(x: 1.0, y: 1.0)
+            if let out = curve.outputImage?.cropped(to: extent) {
+                img = out
+            }
+
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_recovered_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let outCG = ciContext.createCGImage(img, from: extent), let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: outURL.lastPathComponent))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 19. Selective Color Hue Replacement (3D Metal CIColorCubeWithColorSpace)
+
+    static func replacePhotoColorHue(
+        _ files: [IntentFile],
+        targetHueDegrees: Double,
+        hueShiftDegrees: Double,
+        saturationScale: Double = 1.05,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+
+        let dim = 32
+        let normTarget = ((targetHueDegrees.truncatingRemainder(dividingBy: 360.0)) + 360.0).truncatingRemainder(dividingBy: 360.0) / 360.0
+        let shiftNorm = hueShiftDegrees / 360.0
+        let satScale = max(0.2, min(saturationScale, 2.0))
+        let hueWindow = 32.0 / 360.0
+
+        var cube = [Float](repeating: 0, count: dim * dim * dim * 4)
+        var offset = 0
+        for b in 0..<dim {
+            let bf = Double(b) / Double(dim - 1)
+            for g in 0..<dim {
+                let gf = Double(g) / Double(dim - 1)
+                for r in 0..<dim {
+                    let rf = Double(r) / Double(dim - 1)
+                    let maxC = max(rf, max(gf, bf))
+                    let minC = min(rf, min(gf, bf))
+                    let delta = maxC - minC
+                    var outR = rf, outG = gf, outB = bf
+                    if delta > 0.001, maxC > 0.04 {
+                        var h: Double
+                        if maxC == rf {
+                            h = ((gf - bf) / delta).truncatingRemainder(dividingBy: 6.0)
+                        } else if maxC == gf {
+                            h = (bf - rf) / delta + 2.0
+                        } else {
+                            h = (rf - gf) / delta + 4.0
+                        }
+                        h /= 6.0
+                        if h < 0 { h += 1.0 }
+                        let s = delta / maxC
+                        if s > 0.14 {
+                            var dist = abs(h - normTarget)
+                            if dist > 0.5 { dist = 1.0 - dist }
+                            if dist < hueWindow {
+                                let t = 1.0 - (dist / hueWindow)
+                                let weight = t * t * (3.0 - 2.0 * t) * min(1.0, (s - 0.14) / 0.2)
+                                var newH = (h + shiftNorm * weight).truncatingRemainder(dividingBy: 1.0)
+                                if newH < 0 { newH += 1.0 }
+                                let newS = max(0.0, min(1.0, s * (1.0 + (satScale - 1.0) * weight)))
+                                let c = maxC * newS
+                                let x = c * (1.0 - abs((newH * 6.0).truncatingRemainder(dividingBy: 2.0) - 1.0))
+                                let m = maxC - c
+                                let sector = Int(floor(newH * 6.0)) % 6
+                                switch sector {
+                                case 0: outR = c + m; outG = x + m; outB = m
+                                case 1: outR = x + m; outG = c + m; outB = m
+                                case 2: outR = m; outG = c + m; outB = x + m
+                                case 3: outR = m; outG = x + m; outB = c + m
+                                case 4: outR = x + m; outG = m; outB = c + m
+                                default: outR = c + m; outG = m; outB = x + m
+                                }
+                            }
+                        }
+                    }
+                    cube[offset] = Float(outR)
+                    cube[offset + 1] = Float(outG)
+                    cube[offset + 2] = Float(outB)
+                    cube[offset + 3] = 1.0
+                    offset += 4
+                }
+            }
+        }
+        let cubeData = cube.withUnsafeBufferPointer { Data(buffer: $0) }
+        let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let inputCI = CIImage(cgImage: cgImage)
+            let cubeFilter = CIFilter.colorCubeWithColorSpace()
+            cubeFilter.inputImage = inputCI
+            cubeFilter.cubeDimension = Float(dim)
+            cubeFilter.cubeData = cubeData
+            cubeFilter.colorSpace = sRGB
+            guard let outCI = cubeFilter.outputImage?.cropped(to: inputCI.extent),
+                  let outCG = ciContext.createCGImage(outCI, from: inputCI.extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_hue_shifted_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: outURL.lastPathComponent))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 20. Accelerate vImage RGB/Luminance Histogram & Clipping QC
+
+    struct ImageHistogramQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let shadowClipPercent: Double
+        let highlightClipPercent: Double
+    }
+
+    static func analyzeImageHistogramQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> ImageHistogramQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+        onSubProgress?(0.15)
+
+        let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        let w = cgImage.width
+        let h = cgImage.height
+        let bytesPerRow = w * 4
+        var pixels = [UInt8](repeating: 0, count: h * bytesPerRow)
+        let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let ok = pixels.withUnsafeMutableBytes { buf -> Bool in
+            guard let base = buf.baseAddress,
+                  let ctx = CGContext(data: base, width: w, height: h, bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else {
+                return false
+            }
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard ok else { throw StudioAdvancedEngineError.imageProcessingFailed }
+
+        var histA = [vImagePixelCount](repeating: 0, count: 256)
+        var histR = [vImagePixelCount](repeating: 0, count: 256)
+        var histG = [vImagePixelCount](repeating: 0, count: 256)
+        var histB = [vImagePixelCount](repeating: 0, count: 256)
+        let err = pixels.withUnsafeMutableBytes { buf -> vImage_Error in
+            var vBuf = vImage_Buffer(data: buf.baseAddress, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: bytesPerRow)
+            return histA.withUnsafeMutableBufferPointer { pA in
+                histR.withUnsafeMutableBufferPointer { pR in
+                    histG.withUnsafeMutableBufferPointer { pG in
+                        histB.withUnsafeMutableBufferPointer { pB in
+                            var ptrs: [UnsafeMutablePointer<vImagePixelCount>?] = [pA.baseAddress, pR.baseAddress, pG.baseAddress, pB.baseAddress]
+                            return ptrs.withUnsafeMutableBufferPointer { pArr in
+                                vImageHistogramCalculation_ARGB8888(&vBuf, pArr.baseAddress!, vImage_Flags(kvImageNoFlags))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        guard err == kvImageNoError else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        onSubProgress?(0.55)
+
+        let totalPixels = max(1.0, Double(w * h))
+        var histLuma = [Double](repeating: 0, count: 256)
+        var sumLuma = 0.0
+        for i in 0..<256 {
+            let l = 0.2126 * Double(histR[i]) + 0.7152 * Double(histG[i]) + 0.0722 * Double(histB[i])
+            histLuma[i] = l
+            sumLuma += Double(i) * l
+        }
+        let meanLuma = sumLuma / totalPixels
+        let shadowBins = (0...2).reduce(0.0) { $0 + histLuma[$1] }
+        let highlightBins = (253...255).reduce(0.0) { $0 + histLuma[$1] }
+        let shadowClipPct = (shadowBins / totalPixels) * 100.0
+        let highlightClipPct = (highlightBins / totalPixels) * 100.0
+        let peakBin = max(1.0, max(Double(histR.max() ?? 1), max(Double(histG.max() ?? 1), max(Double(histB.max() ?? 1), histLuma.max() ?? 1.0))))
+
+        // Render 1200x720 RGB + Luminance Histogram PNG
+        let chartW = 1200, chartH = 720
+        guard let ctx = CGContext(data: nil, width: chartW, height: chartH, bitsPerComponent: 8, bytesPerRow: chartW * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.setFillColor(CGColor(red: 0.07, green: 0.08, blue: 0.11, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: chartW, height: chartH))
+
+        let padL: CGFloat = 64, padR: CGFloat = 40, padB: CGFloat = 72, padT: CGFloat = 80
+        let plotW = CGFloat(chartW) - padL - padR
+        let plotH = CGFloat(chartH) - padB - padT
+
+        // Gridlines
+        ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.12))
+        ctx.setLineWidth(1)
+        for q in 0...4 {
+            let gx = padL + plotW * CGFloat(q) / 4.0
+            ctx.move(to: CGPoint(x: gx, y: padB))
+            ctx.addLine(to: CGPoint(x: gx, y: padB + plotH))
+            let gy = padB + plotH * CGFloat(q) / 4.0
+            ctx.move(to: CGPoint(x: padL, y: gy))
+            ctx.addLine(to: CGPoint(x: padL + plotW, y: gy))
+        }
+        ctx.strokePath()
+
+        func drawChannel(_ values: [Double], fill: CGColor, stroke: CGColor) {
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: padL, y: padB))
+            for i in 0..<256 {
+                let x = padL + (CGFloat(i) / 255.0) * plotW
+                let y = padB + CGFloat(min(1.0, values[i] / peakBin)) * plotH
+                ctx.addLine(to: CGPoint(x: x, y: y))
+            }
+            ctx.addLine(to: CGPoint(x: padL + plotW, y: padB))
+            ctx.closePath()
+            ctx.setFillColor(fill)
+            ctx.fillPath()
+
+            ctx.beginPath()
+            for i in 0..<256 {
+                let x = padL + (CGFloat(i) / 255.0) * plotW
+                let y = padB + CGFloat(min(1.0, values[i] / peakBin)) * plotH
+                if i == 0 { ctx.move(to: CGPoint(x: x, y: y)) } else { ctx.addLine(to: CGPoint(x: x, y: y)) }
+            }
+            ctx.setStrokeColor(stroke)
+            ctx.setLineWidth(2.0)
+            ctx.strokePath()
+        }
+
+        drawChannel(histLuma, fill: CGColor(red: 0.9, green: 0.92, blue: 0.96, alpha: 0.16), stroke: CGColor(red: 0.95, green: 0.96, blue: 1.0, alpha: 0.85))
+        drawChannel(histR.map(Double.init), fill: CGColor(red: 1.0, green: 0.28, blue: 0.28, alpha: 0.20), stroke: CGColor(red: 1.0, green: 0.32, blue: 0.32, alpha: 0.9))
+        drawChannel(histG.map(Double.init), fill: CGColor(red: 0.25, green: 0.92, blue: 0.45, alpha: 0.18), stroke: CGColor(red: 0.28, green: 0.95, blue: 0.48, alpha: 0.9))
+        drawChannel(histB.map(Double.init), fill: CGColor(red: 0.28, green: 0.58, blue: 1.0, alpha: 0.20), stroke: CGColor(red: 0.35, green: 0.65, blue: 1.0, alpha: 0.9))
+
+        guard let outCG = ctx.makeImage() else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let stem = safeStem(from: file.filename, fallback: "image")
+        let outURL = outputDir.appending(path: "\(stem)_histogram_qc_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+        guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        CGImageDestinationAddImage(dest, outCG, nil)
+        guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        onSubProgress?(1.0)
+
+        let verdict: String
+        if shadowClipPct > 5.0 && highlightClipPct > 5.0 {
+            verdict = "High contrast — both shadow and highlight clipping detected (>5%)."
+        } else if highlightClipPct > 3.0 {
+            verdict = "Highlight clipping warning — consider recoverShadowsHighlights."
+        } else if shadowClipPct > 5.0 {
+            verdict = "Crushed shadows detected — consider lifting shadows."
+        } else {
+            verdict = "Well-balanced dynamic range with minimal clipping."
+        }
+        let report = """
+        ### Image Histogram & Clipping QC (Accelerate vImage)
+        - **File**: `\(file.filename)` (\(w)×\(h) px)
+        - **Mean Luminance**: \(String(format: "%.1f / 255", meanLuma))
+        - **Shadow Clipping (0–2)**: \(String(format: "%.2f%%", shadowClipPct))
+        - **Highlight Clipping (253–255)**: \(String(format: "%.2f%%", highlightClipPct))
+        - **QC Assessment**: \(verdict)
+        """
+        return ImageHistogramQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            shadowClipPercent: shadowClipPct,
+            highlightClipPercent: highlightClipPct
+        )
+    }
+
+    private static func makeCIContext() -> CIContext {
+        CIContext(options: [.useSoftwareRenderer: false])
+    }
+
+    private static func loadOrientedCGImage(from url: URL, ciContext: CIContext) -> CGImage? {
+        if let ci = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]),
+           !ci.extent.isEmpty,
+           let cg = ciContext.createCGImage(ci, from: ci.extent) {
+            return cg
+        }
+        if let imgSource = CGImageSourceCreateWithURL(url as CFURL, nil),
+           let cg = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) {
+            return cg
+        }
+        return nil
     }
 
     private static func makeOutputFile(url: URL, filename: String) -> StudioOutputFile {

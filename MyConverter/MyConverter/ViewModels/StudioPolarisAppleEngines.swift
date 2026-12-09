@@ -1432,14 +1432,13 @@ nonisolated enum StudioPolarisAppleEngines {
         guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, utType.identifier as CFString, 1, nil) else {
             throw StudioPolarisEngineError.exifForensicsFailed
         }
-        let cleanProps: [CFString: Any] = [
-            kCGImageDestinationLossyCompressionQuality: 0.94,
-            kCGImagePropertyExifDictionary: kCFNull as Any,
-            kCGImagePropertyGPSDictionary: kCFNull as Any,
-            kCGImagePropertyIPTCDictionary: kCFNull as Any,
-            kCGImagePropertyMakerAppleDictionary: kCFNull as Any
-        ]
-        CGImageDestinationAddImage(dest, cgImage, cleanProps as CFDictionary)
+        // Re-encoding from a fresh CGImage already strips all EXIF, GPS, IPTC, and Apple MakerNotes.
+        // Passing kCFNull dictionaries to CGImageDestinationAddImage corrupts JPEG/PNG output on macOS 27.
+        var cleanProps: [CFString: Any] = [:]
+        if outExt != "png" {
+            cleanProps[kCGImageDestinationLossyCompressionQuality] = 0.94
+        }
+        CGImageDestinationAddImage(dest, cgImage, cleanProps.isEmpty ? nil : (cleanProps as CFDictionary))
         guard CGImageDestinationFinalize(dest) else {
             throw StudioPolarisEngineError.exifForensicsFailed
         }
