@@ -12727,6 +12727,929 @@ nonisolated enum StudioVideoToolboxAppleEngines {
         )
     }
 
+    // MARK: - 67. Metal GPU 3D-Cube Video Darkroom Cross-Process Color Engine
+
+    static func applyVideoCrossProcess(
+        _ file: IntentFile,
+        style: String = "e6ToC41",
+        intensity: Double = 0.80,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let norm = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = Float(max(0.15, min(intensity, 1.0)))
+        let styleLabel: String = switch norm {
+        case "c41toe6", "coolslide", "slide": "C-41 → E-6 Cool Slide"
+        case "emeraldretro", "emerald", "wongkarwai": "Emerald Retro Cinema"
+        case "bleachbypass", "bleach", "silver": "Silver Bleach Bypass"
+        default: "E-6 → C-41 Darkroom"
+        }
+
+        let dim = 33
+        var cubeFloats = [Float](repeating: 0, count: dim * dim * dim * 4)
+        let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+        func sCurve(_ v: Float, strength: Float) -> Float {
+            let x = max(0, min(1, v))
+            let s = x * x * (3.0 - 2.0 * x)
+            return x + (s - x) * strength
+        }
+
+        var offset = 0
+        for bIdx in 0..<dim {
+            let b = Float(bIdx) / Float(dim - 1)
+            for gIdx in 0..<dim {
+                let g = Float(gIdx) / Float(dim - 1)
+                for rIdx in 0..<dim {
+                    let r = Float(rIdx) / Float(dim - 1)
+                    var tr = r, tg = g, tb = b
+                    switch norm {
+                    case "c41toe6", "coolslide", "slide":
+                        // Magenta/violet shadows, crisp cyan-blue highlights
+                        tr = sCurve(r * 0.96 + 0.04 * (1.0 - r), strength: 0.55)
+                        tg = sCurve(g * 0.92 + 0.03 * b, strength: 0.45)
+                        tb = sCurve(min(1.0, b * 1.12 + 0.06), strength: 0.50)
+                    case "emeraldretro", "emerald", "wongkarwai":
+                        // Lush emerald-green shadows, amber-gold highlights
+                        let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                        tr = sCurve(r * 0.94 + luma * 0.14, strength: 0.50)
+                        tg = sCurve(min(1.0, g * 1.08 + (1.0 - luma) * 0.07), strength: 0.45)
+                        tb = sCurve(b * 0.82 + (1.0 - luma) * 0.05, strength: 0.55)
+                    case "bleachbypass", "bleach", "silver":
+                        // Silver-retention high-contrast desaturated film
+                        let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                        let sc = sCurve(luma, strength: 0.85)
+                        tr = sc * 0.62 + sCurve(r, strength: 0.65) * 0.38
+                        tg = sc * 0.62 + sCurve(g, strength: 0.65) * 0.38
+                        tb = sc * 0.66 + sCurve(b, strength: 0.60) * 0.34
+                    default:
+                        // E-6 -> C-41: deep teal-blue shadows, warm yellow-green highlights
+                        tr = sCurve(r * 1.08 - 0.03, strength: 0.65)
+                        tg = sCurve(min(1.0, g * 1.05 + 0.02), strength: 0.55)
+                        tb = sCurve(b * 0.86 + 0.11 * (1.0 - b), strength: 0.45)
+                    }
+
+                    let outR = max(0, min(1, r + (tr - r) * amt))
+                    let outG = max(0, min(1, g + (tg - g) * amt))
+                    let outB = max(0, min(1, b + (tb - b) * amt))
+                    cubeFloats[offset] = outR
+                    cubeFloats[offset + 1] = outG
+                    cubeFloats[offset + 2] = outB
+                    cubeFloats[offset + 3] = 1.0
+                    offset += 4
+                }
+            }
+        }
+        let cubeData = cubeFloats.withUnsafeBufferPointer { Data(buffer: $0) }
+        let outURL = outputDir.appending(path: "\(stem)_crossprocess_\(UUID().uuidString.prefix(6)).mp4", directoryHint: .notDirectory)
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let composition = try await makeFilteredVideoComposition(for: asset) { params in
+                let source = params.sourceImage
+                let extent = source.extent
+                guard let cube = CIFilter(name: "CIColorCubeWithColorSpace") else { return source }
+                cube.setValue(dim, forKey: "inputCubeDimension")
+                cube.setValue(cubeData, forKey: "inputCubeData")
+                cube.setValue(sRGB, forKey: "inputColorSpace")
+                cube.setValue(source, forKey: kCIInputImageKey)
+                return (cube.outputImage ?? source).cropped(to: extent)
+            }
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.videoComposition = composition
+            exporter.shouldOptimizeForNetworkUse = true
+            onSubProgress?(0.25)
+            try await exporter.export(to: outURL, as: .mp4)
+            onSubProgress?(1.0)
+        }
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_crossprocess.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Metal 3D Cube Cross-Process · \(styleLabel) (\(Int((Double(amt) * 100).rounded()))%)"
+        )
+    }
+
+    // MARK: - 68. Metal GPU Optical Black Pro-Mist Video Highlight Diffusion & Halation Glow
+
+    static func applyVideoDiffusionGlow(
+        _ file: IntentFile,
+        strength: Double = 0.50,
+        warmth: Double = 0.25,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let s = max(0.10, min(strength, 1.0))
+        let w = max(-0.5, min(warmth, 1.0))
+        let outURL = outputDir.appending(path: "\(stem)_promist_\(UUID().uuidString.prefix(6)).mp4", directoryHint: .notDirectory)
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let composition = try await makeFilteredVideoComposition(for: asset) { params in
+                let source = params.sourceImage
+                let extent = source.extent
+                let blurRadius = max(8.0, min(extent.width, extent.height) * 0.022 * s)
+
+                // Soften highlights & lift shadows like optical Black Pro-Mist glass
+                var glow = source
+                if let bloom = CIFilter(name: "CIBloom") {
+                    bloom.setValue(source.clampedToExtent(), forKey: kCIInputImageKey)
+                    bloom.setValue(blurRadius, forKey: kCIInputRadiusKey)
+                    bloom.setValue(0.45 + 0.50 * s, forKey: kCIInputIntensityKey)
+                    if let out = bloom.outputImage?.cropped(to: extent) { glow = out }
+                }
+                if abs(w) > 0.02, let temp = CIFilter(name: "CITemperatureAndTint") {
+                    temp.setValue(glow, forKey: kCIInputImageKey)
+                    temp.setValue(CIVector(x: 6500 + w * 1400, y: w * 12), forKey: "inputNeutral")
+                    temp.setValue(CIVector(x: 6500, y: 0), forKey: "inputTargetNeutral")
+                    if let out = temp.outputImage?.cropped(to: extent) { glow = out }
+                }
+                // Subtle shadow lift & contrast softening
+                var base = source
+                if let shadow = CIFilter(name: "CIHighlightShadowAdjust") {
+                    shadow.setValue(source, forKey: kCIInputImageKey)
+                    shadow.setValue(0.18 * s, forKey: "inputShadowAmount")
+                    shadow.setValue(1.0, forKey: "inputHighlightAmount")
+                    if let out = shadow.outputImage?.cropped(to: extent) { base = out }
+                }
+                if let dissolve = CIFilter(name: "CIDissolveTransition") {
+                    dissolve.setValue(base, forKey: kCIInputImageKey)
+                    dissolve.setValue(glow, forKey: kCIInputTargetImageKey)
+                    dissolve.setValue(0.32 + 0.42 * s, forKey: kCIInputTimeKey)
+                    return (dissolve.outputImage ?? glow).cropped(to: extent)
+                }
+                return glow
+            }
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.videoComposition = composition
+            exporter.shouldOptimizeForNetworkUse = true
+            onSubProgress?(0.25)
+            try await exporter.export(to: outURL, as: .mp4)
+            onSubProgress?(1.0)
+        }
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_promist.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: String(format: "Metal Black Pro-Mist Diffusion (%.0f%% strength)", s * 100.0)
+        )
+    }
+
+    // MARK: - 69. Metal GPU Studio Radial Dodge & Burn Spotlight Lighting for Video
+
+    static func applyVideoRadialDodgeBurn(
+        _ file: IntentFile,
+        centerEV: Double = 0.45,
+        edgeEV: Double = -0.75,
+        radius: Double = 0.55,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let cEV = max(-2.0, min(centerEV, 2.0))
+        let eEV = max(-3.0, min(edgeEV, 1.5))
+        let radFrac = max(0.20, min(radius, 0.95))
+        let outURL = outputDir.appending(path: "\(stem)_dodgeburn_\(UUID().uuidString.prefix(6)).mp4", directoryHint: .notDirectory)
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let composition = try await makeFilteredVideoComposition(for: asset) { params in
+                let source = params.sourceImage
+                let extent = source.extent
+                let centerImg: CIImage = {
+                    guard let exp = CIFilter(name: "CIExposureAdjust") else { return source }
+                    exp.setValue(source, forKey: kCIInputImageKey)
+                    exp.setValue(cEV, forKey: kCIInputEVKey)
+                    return (exp.outputImage ?? source).cropped(to: extent)
+                }()
+                let edgeImg: CIImage = {
+                    guard let exp = CIFilter(name: "CIExposureAdjust") else { return source }
+                    exp.setValue(source, forKey: kCIInputImageKey)
+                    exp.setValue(eEV, forKey: kCIInputEVKey)
+                    return (exp.outputImage ?? source).cropped(to: extent)
+                }()
+                let diag = hypot(extent.width, extent.height) * 0.5
+                let r0 = diag * radFrac * 0.35
+                let r1 = max(r0 + 20.0, diag * radFrac * 1.15)
+                guard let grad = CIFilter(name: "CIRadialGradient"),
+                      let blend = CIFilter(name: "CIBlendWithMask") else {
+                    return centerImg
+                }
+                grad.setValue(CIVector(x: extent.midX, y: extent.midY), forKey: "inputCenter")
+                grad.setValue(r0, forKey: "inputRadius0")
+                grad.setValue(r1, forKey: "inputRadius1")
+                grad.setValue(CIColor(red: 1, green: 1, blue: 1, alpha: 1), forKey: "inputColor0")
+                grad.setValue(CIColor(red: 0, green: 0, blue: 0, alpha: 1), forKey: "inputColor1")
+                guard let mask = grad.outputImage?.cropped(to: extent) else { return centerImg }
+                blend.setValue(centerImg, forKey: kCIInputImageKey)
+                blend.setValue(edgeImg, forKey: kCIInputBackgroundImageKey)
+                blend.setValue(mask, forKey: kCIInputMaskImageKey)
+                return (blend.outputImage ?? centerImg).cropped(to: extent)
+            }
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.videoComposition = composition
+            exporter.shouldOptimizeForNetworkUse = true
+            onSubProgress?(0.25)
+            try await exporter.export(to: outURL, as: .mp4)
+            onSubProgress?(1.0)
+        }
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_dodgeburn.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: String(format: "Metal Radial Dodge & Burn (Center %+.2f EV · Edge %+.2f EV)", cEV, eEV)
+        )
+    }
+
+    // MARK: - 70. Accelerate vDSP Video Temporal Luminance Flicker & Photosensitive Flash QC (WCAG 2.3.1 / ITU-R BT.1702)
+
+    struct VideoTemporalFlickerQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let flashEventsPerSec: Double
+        let peakLumaDelta: Double
+        let wcagPass: Bool
+    }
+
+    static func analyzeVideoTemporalFlickerQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoTemporalFlickerQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        var sampleTimes: [Double] = []
+        var meanLumas: [Double] = []
+        var durationSec: Double = 0
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let dur = try await asset.load(.duration)
+            durationSec = max(0.5, CMTimeGetSeconds(dur))
+            let sampleRateHz = min(15.0, max(6.0, 180.0 / durationSec))
+            let totalSamples = min(180, max(12, Int((durationSec * sampleRateHz).rounded())))
+
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 160, height: 90)
+            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.04, preferredTimescale: 600)
+            generator.requestedTimeToleranceAfter = CMTime(seconds: 0.04, preferredTimescale: 600)
+
+            let cs = CGColorSpaceCreateDeviceRGB()
+            for i in 0..<totalSamples {
+                try Task.checkCancellation()
+                let t = (Double(i) / Double(max(1, totalSamples - 1))) * max(0.05, durationSec - 0.04)
+                let cm = CMTime(seconds: t, preferredTimescale: 600)
+                guard let cg = try? await generator.image(at: cm).image else { continue }
+                let w = max(1, cg.width), h = max(1, cg.height)
+                var rgba = [UInt8](repeating: 0, count: w * h * 4)
+                guard let ctx = CGContext(data: &rgba, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+                ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+                var lumaSum = 0.0
+                let pxCount = w * h
+                for p in 0..<pxCount {
+                    let r = Double(rgba[p * 4]) / 255.0
+                    let g = Double(rgba[p * 4 + 1]) / 255.0
+                    let b = Double(rgba[p * 4 + 2]) / 255.0
+                    lumaSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                }
+                sampleTimes.append(t)
+                meanLumas.append(lumaSum / Double(max(1, pxCount)))
+                if i % 8 == 0 {
+                    onSubProgress?(0.10 + 0.65 * Double(i + 1) / Double(totalSamples))
+                }
+            }
+        }
+
+        guard meanLumas.count >= 4 else { throw StudioAdvancedEngineError.noVideoTrackFound }
+
+        // Compute frame-to-frame luminance deltas & sliding 1-second flash rate (WCAG 2.3.1 threshold: >3 flashes/sec with >=10% relative luma swing)
+        var deltas: [Double] = [0.0]
+        var flashTimestamps: [Double] = []
+        var prevSign = 0
+        for i in 1..<meanLumas.count {
+            let diff = meanLumas[i] - meanLumas[i - 1]
+            let absDiff = abs(diff)
+            deltas.append(absDiff)
+            if absDiff >= 0.10 {
+                let sign = diff > 0 ? 1 : -1
+                if sign != prevSign {
+                    flashTimestamps.append(sampleTimes[i])
+                    prevSign = sign
+                }
+            }
+        }
+
+        var peakFlashesPerSec = 0.0
+        for t0 in flashTimestamps {
+            let inWindow = flashTimestamps.filter { $0 >= t0 && $0 < t0 + 1.0 }.count
+            // A full flash is a pair of opposing transitions (~2 transitions = 1 flash cycle)
+            peakFlashesPerSec = max(peakFlashesPerSec, Double(inWindow) * 0.5)
+        }
+        let peakDelta = deltas.max() ?? 0.0
+        var meanDeltaFloat: Float = 0
+        let floatDeltas = deltas.map { Float($0) }
+        vDSP_meanv(floatDeltas, 1, &meanDeltaFloat, vDSP_Length(max(1, floatDeltas.count)))
+        let wcagPass = peakFlashesPerSec <= 3.0
+
+        // Render 1200x600 dark-mode Temporal Luminance & Flicker QC plot PNG
+        let cw = 1200, ch = 600
+        let outURL = outputDir.appending(path: "\(stem)_flicker_qc_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        ctx.setFillColor(CGColor(red: 0.06, green: 0.07, blue: 0.10, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: cw, height: ch))
+
+        let topPlot = CGRect(x: 70, y: 320, width: cw - 140, height: 210)
+        let botPlot = CGRect(x: 70, y: 70, width: cw - 140, height: 200)
+        ctx.setFillColor(CGColor(red: 0.10, green: 0.12, blue: 0.17, alpha: 1.0))
+        ctx.fill(topPlot)
+        ctx.fill(botPlot)
+
+        // Top trace: Relative Luminance curve (0..1)
+        ctx.setStrokeColor(CGColor(red: 0.25, green: 0.85, blue: 0.98, alpha: 0.95))
+        ctx.setLineWidth(2.4)
+        for i in 0..<meanLumas.count {
+            let x = topPlot.minX + topPlot.width * CGFloat(Double(i) / Double(max(1, meanLumas.count - 1)))
+            let y = topPlot.minY + topPlot.height * CGFloat(max(0, min(1, meanLumas[i])))
+            if i == 0 { ctx.move(to: CGPoint(x: x, y: y)) } else { ctx.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        ctx.strokePath()
+
+        // Bottom bars: Frame-to-frame |ΔLuma| with red WCAG 0.10 flash threshold line
+        let barW = botPlot.width / CGFloat(max(1, deltas.count))
+        for i in 0..<deltas.count {
+            let d = min(0.50, deltas[i]) / 0.50
+            let h = botPlot.height * CGFloat(d)
+            let isFlash = deltas[i] >= 0.10
+            ctx.setFillColor(isFlash ? CGColor(red: 0.98, green: 0.28, blue: 0.34, alpha: 0.95) : CGColor(red: 0.28, green: 0.86, blue: 0.58, alpha: 0.85))
+            ctx.fill(CGRect(x: botPlot.minX + CGFloat(i) * barW, y: botPlot.minY, width: max(2.0, barW - 1.0), height: h))
+        }
+        let threshY = botPlot.minY + botPlot.height * CGFloat(0.10 / 0.50)
+        ctx.setStrokeColor(CGColor(red: 1.0, green: 0.42, blue: 0.35, alpha: 0.9))
+        ctx.setLineWidth(1.5)
+        ctx.move(to: CGPoint(x: botPlot.minX, y: threshY))
+        ctx.addLine(to: CGPoint(x: botPlot.maxX, y: threshY))
+        ctx.strokePath()
+
+        guard let outCG = ctx.makeImage(),
+              let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        CGImageDestinationAddImage(dest, outCG, nil)
+        guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.exportFailed }
+        onSubProgress?(1.0)
+
+        let verdict = wcagPass
+            ? "PASS — No photosensitive flash rate violations (>3 Hz) detected under WCAG 2.3.1 / ITU-R BT.1702."
+            : "WARNING — Peak flash rate (\(String(format: "%.1f Hz", peakFlashesPerSec))) exceeds WCAG 2.3.1 (3.0 Hz) safety threshold; recommend deflicker."
+
+        let report = """
+        ### Video Temporal Flicker & Photosensitive Flash QC (AVFoundation + Accelerate)
+        - **File**: `\(file.filename)` (\(String(format: "%.1f s", durationSec)), \(meanLumas.count) sampled frames)
+        - **Peak Flash Rate (1s Window)**: **\(String(format: "%.1f flashes/sec", peakFlashesPerSec))** (WCAG 2.3.1 limit: ≤ 3.0 Hz)
+        - **Peak Frame-to-Frame ΔLuma**: **\(String(format: "%.1f%%", peakDelta * 100.0))** · Mean ΔLuma: `\(String(format: "%.2f%%", Double(meanDeltaFloat) * 100.0))`
+        - **High-Contrast Transitions (≥10% ΔLuma)**: `\(flashTimestamps.count)`
+        - **QC Assessment**: \(verdict)
+        """
+        return VideoTemporalFlickerQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            flashEventsPerSec: peakFlashesPerSec,
+            peakLumaDelta: peakDelta,
+            wcagPass: wcagPass
+        )
+    }
+
+    // MARK: - 71. Accelerate Native 4-Stage Stereo All-Pass Phaser Effect
+
+    static func applyAudioPhaserEffect(
+        _ file: IntentFile,
+        rateHz: Double = 0.6,
+        depth: Double = 0.75,
+        feedback: Double = 0.45,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let isVideo = UTType(filenameExtension: src.url.pathExtension)?.conforms(to: .movie) == true
+        let tempInCAF = URL.temporaryDirectory.appending(path: "studio_phaser_in_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        let tempOutCAF = URL.temporaryDirectory.appending(path: "studio_phaser_out_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: tempInCAF)
+            try? OutputPathUtilities.removeFileIfExists(at: tempOutCAF)
+        }
+
+        let pcmInURL = try await prepareStereoPCMForAudioProcessing(srcURL: src.url, isVideo: isVideo, tempCAFURL: tempInCAF)
+        onSubProgress?(0.20)
+
+        let rate = max(0.08, min(rateHz, 8.0))
+        let dep = Float(max(0.10, min(depth, 1.0)))
+        let fb = Float(max(-0.80, min(feedback, 0.80)))
+
+        do {
+            let inFile = try AVAudioFile(forReading: pcmInURL)
+            let format = inFile.processingFormat
+            let sr = max(8000.0, format.sampleRate)
+            let totalFrames = max(1, inFile.length)
+            let chCount = Int(format.channelCount)
+            let stereoFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sr, channels: 2, interleaved: false)!
+            let outFile = try AVAudioFile(forWriting: tempOutCAF, settings: stereoFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+
+            // 4 cascaded 1st-order all-pass stages per channel (L/R quadrature 90° stereo LFO)
+            var apL = [Float](repeating: 0, count: 4)
+            var apR = [Float](repeating: 0, count: 4)
+            var prevOutL: Float = 0, prevOutR: Float = 0
+            var phase = 0.0
+            let phaseInc = 2.0 * Double.pi * rate / sr
+
+            let chunkSize: AVAudioFrameCount = 8192
+            guard let readBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize),
+                  let writeBuf = AVAudioPCMBuffer(pcmFormat: stereoFormat, frameCapacity: chunkSize) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            var processed: AVAudioFramePosition = 0
+            while processed < totalFrames {
+                try Task.checkCancellation()
+                let toRead = min(chunkSize, AVAudioFrameCount(totalFrames - processed))
+                try inFile.read(into: readBuf, frameCount: toRead)
+                let n = Int(readBuf.frameLength)
+                guard n > 0, let inData = readBuf.floatChannelData, let outData = writeBuf.floatChannelData else { break }
+                writeBuf.frameLength = readBuf.frameLength
+
+                for i in 0..<n {
+                    let xL = inData[0][i]
+                    let xR = chCount > 1 ? inData[1][i] : xL
+
+                    let lfoL = 0.5 * (1.0 + sin(phase))
+                    let lfoR = 0.5 * (1.0 + cos(phase))
+                    phase += phaseInc
+                    if phase >= 2.0 * Double.pi { phase -= 2.0 * Double.pi }
+
+                    let fcL = 220.0 + Double(dep) * lfoL * 2400.0
+                    let fcR = 220.0 + Double(dep) * lfoR * 2400.0
+                    let tL = Float(tan(Double.pi * min(fcL, sr * 0.42) / sr))
+                    let tR = Float(tan(Double.pi * min(fcR, sr * 0.42) / sr))
+                    let aL = (tL - 1.0) / (tL + 1.0)
+                    let aR = (tR - 1.0) / (tR + 1.0)
+
+                    var yL = xL + prevOutL * fb
+                    var yR = xR + prevOutR * fb
+                    for sIdx in 0..<4 {
+                        let outStageL = -aL * yL + apL[sIdx]
+                        apL[sIdx] = yL + aL * outStageL
+                        yL = outStageL
+
+                        let outStageR = -aR * yR + apR[sIdx]
+                        apR[sIdx] = yR + aR * outStageR
+                        yR = outStageR
+                    }
+                    prevOutL = yL
+                    prevOutR = yR
+
+                    outData[0][i] = tanhf((xL * 0.60 + yL * 0.60) * 0.92)
+                    outData[1][i] = tanhf((xR * 0.60 + yR * 0.60) * 0.92)
+                }
+                try outFile.write(from: writeBuf)
+                processed += AVAudioFramePosition(n)
+                onSubProgress?(0.20 + 0.60 * min(1.0, Double(processed) / Double(totalFrames)))
+            }
+        }
+
+        let m4aURL = outputDir.appending(path: "\(stem)_phaser_\(UUID().uuidString.prefix(6)).m4a", directoryHint: .notDirectory)
+        let outAsset = AVURLAsset(url: tempOutCAF)
+        guard let exporter = AVAssetExportSession(asset: outAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+        onSubProgress?(1.0)
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_phaser.m4a"),
+            usedHardwareVTFrameProcessor: false,
+            detailLabel: String(format: "4-Stage Stereo Phaser (%.2f Hz · %.0f%% depth)", rate, Double(dep) * 100.0)
+        )
+    }
+
+    // MARK: - 72. Accelerate vDSP Mastering Mid/Side Matrix EQ (Mono-Bass Side Cut + Air Shelf)
+
+    static func applyAudioMidSideEQ(
+        _ file: IntentFile,
+        lowCutSideHz: Double = 120.0,
+        midGainDB: Double = 1.5,
+        sideGainDB: Double = 2.0,
+        highShelfSideDB: Double = 2.5,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let isVideo = UTType(filenameExtension: src.url.pathExtension)?.conforms(to: .movie) == true
+        let tempInCAF = URL.temporaryDirectory.appending(path: "studio_mseq_in_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        let tempOutCAF = URL.temporaryDirectory.appending(path: "studio_mseq_out_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: tempInCAF)
+            try? OutputPathUtilities.removeFileIfExists(at: tempOutCAF)
+        }
+
+        let pcmInURL = try await prepareStereoPCMForAudioProcessing(srcURL: src.url, isVideo: isVideo, tempCAFURL: tempInCAF)
+        onSubProgress?(0.20)
+
+        let cutHz = max(40.0, min(lowCutSideHz, 400.0))
+        let midDB = max(-12.0, min(midGainDB, 12.0))
+        let sideDB = max(-12.0, min(sideGainDB, 12.0))
+        let airDB = max(-12.0, min(highShelfSideDB, 12.0))
+
+        let midLin = Float(pow(10.0, midDB / 20.0))
+        let sideLin = Float(pow(10.0, sideDB / 20.0))
+        let airLin = Float(pow(10.0, airDB / 20.0))
+
+        do {
+            let inFile = try AVAudioFile(forReading: pcmInURL)
+            let format = inFile.processingFormat
+            let sr = max(8000.0, format.sampleRate)
+            let totalFrames = max(1, inFile.length)
+            let chCount = Int(format.channelCount)
+            let stereoFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sr, channels: 2, interleaved: false)!
+            let outFile = try AVAudioFile(forWriting: tempOutCAF, settings: stereoFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+
+            // 1-pole crossovers for Side high-pass (cutHz) and Side air high-shelf (6 kHz)
+            let aSideLow = Float(exp(-2.0 * Double.pi * cutHz / sr))
+            let aSideAir = Float(exp(-2.0 * Double.pi * 6000.0 / sr))
+            var sideLP: Float = 0
+            var sideAirLP: Float = 0
+
+            let chunkSize: AVAudioFrameCount = 8192
+            guard let readBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize),
+                  let writeBuf = AVAudioPCMBuffer(pcmFormat: stereoFormat, frameCapacity: chunkSize) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            var processed: AVAudioFramePosition = 0
+            while processed < totalFrames {
+                try Task.checkCancellation()
+                let toRead = min(chunkSize, AVAudioFrameCount(totalFrames - processed))
+                try inFile.read(into: readBuf, frameCount: toRead)
+                let n = Int(readBuf.frameLength)
+                guard n > 0, let inData = readBuf.floatChannelData, let outData = writeBuf.floatChannelData else { break }
+                writeBuf.frameLength = readBuf.frameLength
+
+                for i in 0..<n {
+                    let xL = inData[0][i]
+                    let xR = chCount > 1 ? inData[1][i] : xL
+
+                    let mid = 0.5 * (xL + xR) * midLin
+                    let rawSide = 0.5 * (xL - xR)
+
+                    // High-pass Side below cutHz to keep bass tight mono
+                    sideLP = aSideLow * sideLP + (1.0 - aSideLow) * rawSide
+                    let hpSide = rawSide - sideLP
+
+                    // High-shelf boost/cut on Side > 6 kHz
+                    sideAirLP = aSideAir * sideAirLP + (1.0 - aSideAir) * hpSide
+                    let sideAir = hpSide - sideAirLP
+                    let shapedSide = (sideAirLP + sideAir * airLin) * sideLin
+
+                    outData[0][i] = tanhf((mid + shapedSide) * 0.94)
+                    outData[1][i] = tanhf((mid - shapedSide) * 0.94)
+                }
+                try outFile.write(from: writeBuf)
+                processed += AVAudioFramePosition(n)
+                onSubProgress?(0.20 + 0.60 * min(1.0, Double(processed) / Double(totalFrames)))
+            }
+        }
+
+        let m4aURL = outputDir.appending(path: "\(stem)_ms_eq_\(UUID().uuidString.prefix(6)).m4a", directoryHint: .notDirectory)
+        let outAsset = AVURLAsset(url: tempOutCAF)
+        guard let exporter = AVAssetExportSession(asset: outAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+        onSubProgress?(1.0)
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_ms_eq.m4a"),
+            usedHardwareVTFrameProcessor: false,
+            detailLabel: String(format: "Mid/Side Mastering EQ (Side HP %.0fHz · M%+.1fdB · S%+.1fdB · Air%+.1fdB)", cutHz, midDB, sideDB, airDB)
+        )
+    }
+
+    // MARK: - 73. Accelerate vDSP Analog-Style Mastering Soft Clipper & Loudness Maximizer
+
+    static func applyAudioSoftClipper(
+        _ file: IntentFile,
+        driveDB: Double = 6.0,
+        ceilingDB: Double = -0.3,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let isVideo = UTType(filenameExtension: src.url.pathExtension)?.conforms(to: .movie) == true
+        let tempInCAF = URL.temporaryDirectory.appending(path: "studio_softclip_in_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        let tempOutCAF = URL.temporaryDirectory.appending(path: "studio_softclip_out_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: tempInCAF)
+            try? OutputPathUtilities.removeFileIfExists(at: tempOutCAF)
+        }
+
+        let pcmInURL = try await prepareStereoPCMForAudioProcessing(srcURL: src.url, isVideo: isVideo, tempCAFURL: tempInCAF)
+        onSubProgress?(0.20)
+
+        let drvDB = max(0.5, min(driveDB, 24.0))
+        let ceilDB = max(-6.0, min(ceilingDB, -0.1))
+        var driveLin = Float(pow(10.0, drvDB / 20.0))
+        var ceilLin = Float(pow(10.0, ceilDB / 20.0))
+        let normFactor = 1.0 / max(0.01, tanhf(driveLin))
+
+        do {
+            let inFile = try AVAudioFile(forReading: pcmInURL)
+            let format = inFile.processingFormat
+            let totalFrames = max(1, inFile.length)
+            let chCount = Int(format.channelCount)
+            let outFile = try AVAudioFile(forWriting: tempOutCAF, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+
+            let chunkSize: AVAudioFrameCount = 8192
+            guard let readBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize),
+                  let writeBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            var processed: AVAudioFramePosition = 0
+            while processed < totalFrames {
+                try Task.checkCancellation()
+                let toRead = min(chunkSize, AVAudioFrameCount(totalFrames - processed))
+                try inFile.read(into: readBuf, frameCount: toRead)
+                let n = Int(readBuf.frameLength)
+                guard n > 0, let inData = readBuf.floatChannelData, let outData = writeBuf.floatChannelData else { break }
+                writeBuf.frameLength = readBuf.frameLength
+
+                for ch in 0..<chCount {
+                    var driven = [Float](repeating: 0, count: n)
+                    vDSP_vsmul(inData[ch], 1, &driveLin, &driven, 1, vDSP_Length(n))
+                    var countInt = Int32(n)
+                    vvtanhf(outData[ch], driven, &countInt)
+                    var outScale = normFactor * ceilLin
+                    vDSP_vsmul(outData[ch], 1, &outScale, outData[ch], 1, vDSP_Length(n))
+                    var negCeil = -ceilLin
+                    vDSP_vclip(outData[ch], 1, &negCeil, &ceilLin, outData[ch], 1, vDSP_Length(n))
+                }
+                try outFile.write(from: writeBuf)
+                processed += AVAudioFramePosition(n)
+                onSubProgress?(0.20 + 0.60 * min(1.0, Double(processed) / Double(totalFrames)))
+            }
+        }
+
+        let m4aURL = outputDir.appending(path: "\(stem)_softclip_\(UUID().uuidString.prefix(6)).m4a", directoryHint: .notDirectory)
+        let outAsset = AVURLAsset(url: tempOutCAF)
+        guard let exporter = AVAssetExportSession(asset: outAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+        onSubProgress?(1.0)
+
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_softclip.m4a"),
+            usedHardwareVTFrameProcessor: false,
+            detailLabel: String(format: "vDSP Soft Clipper (+%.1f dB drive · %.1f dBFS ceiling)", drvDB, ceilDB)
+        )
+    }
+
+    // MARK: - 74. Accelerate vDSP Fundamental Pitch & A4=440Hz Tuning QC Report + Contour Plot
+
+    struct AudioPitchTuningQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let medianHz: Double
+        let nearestNote: String
+        let tuningOffsetCents: Double
+        let pitchStabilityCents: Double
+    }
+
+    static func analyzeAudioPitchAndTuningQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> AudioPitchTuningQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let isVideo = UTType(filenameExtension: src.url.pathExtension)?.conforms(to: .movie) == true
+        let tempInCAF = URL.temporaryDirectory.appending(path: "studio_pitchqc_in_\(UUID().uuidString.prefix(8)).caf", directoryHint: .notDirectory)
+        defer { try? OutputPathUtilities.removeFileIfExists(at: tempInCAF) }
+
+        let pcmInURL = try await prepareStereoPCMForAudioProcessing(srcURL: src.url, isVideo: isVideo, tempCAFURL: tempInCAF)
+        onSubProgress?(0.20)
+
+        var pitchContourHz: [Double] = []
+        var durationSec: Double = 0
+        var sr: Double = 44100.0
+
+        do {
+            let inFile = try AVAudioFile(forReading: pcmInURL)
+            let format = inFile.processingFormat
+            sr = max(8000.0, format.sampleRate)
+            let totalFrames = max(1, inFile.length)
+            durationSec = Double(totalFrames) / sr
+            let chCount = Int(format.channelCount)
+
+            let winSize = 2048
+            let maxWindows = 240
+            let strideFrames = max(winSize, Int(totalFrames) / maxWindows)
+            let minLag = max(8, Int(sr / 1100.0)) // up to 1100 Hz
+            let maxLag = min(winSize / 2 - 1, Int(sr / 65.0)) // down to 65 Hz
+
+            guard let readBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(winSize)) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            var pos: AVAudioFramePosition = 0
+            while pos + AVAudioFramePosition(winSize) <= totalFrames && pitchContourHz.count < maxWindows {
+                try Task.checkCancellation()
+                inFile.framePosition = pos
+                try inFile.read(into: readBuf, frameCount: AVAudioFrameCount(winSize))
+                let n = Int(readBuf.frameLength)
+                guard n == winSize, let data = readBuf.floatChannelData else { break }
+
+                var mono = [Float](repeating: 0, count: winSize)
+                if chCount > 1 {
+                    var half: Float = 0.5
+                    vDSP_vasm(data[0], 1, data[1], 1, &half, &mono, 1, vDSP_Length(winSize))
+                } else {
+                    mono.withUnsafeMutableBufferPointer { dst in
+                        dst.baseAddress?.update(from: data[0], count: winSize)
+                    }
+                }
+
+                var rms: Float = 0
+                vDSP_rmsqv(mono, 1, &rms, vDSP_Length(winSize))
+                if rms > 0.012 {
+                    var r0: Float = 0
+                    vDSP_dotpr(mono, 1, mono, 1, &r0, vDSP_Length(winSize))
+                    if r0 > 1e-6 {
+                        var bestLag = -1
+                        var bestCorr: Float = 0.38
+                        for lag in minLag...maxLag {
+                            var dot: Float = 0
+                            let len = winSize - lag
+                            mono.withUnsafeBufferPointer { ptr in
+                                vDSP_dotpr(ptr.baseAddress!, 1, ptr.baseAddress! + lag, 1, &dot, vDSP_Length(len))
+                            }
+                            let normCorr = dot / r0
+                            if normCorr > bestCorr {
+                                bestCorr = normCorr
+                                bestLag = lag
+                            }
+                        }
+                        if bestLag > 0 {
+                            pitchContourHz.append(sr / Double(bestLag))
+                        } else {
+                            pitchContourHz.append(0.0)
+                        }
+                    } else {
+                        pitchContourHz.append(0.0)
+                    }
+                } else {
+                    pitchContourHz.append(0.0)
+                }
+                pos += AVAudioFramePosition(strideFrames)
+            }
+            onSubProgress?(0.75)
+        }
+
+        let voiced = pitchContourHz.filter { $0 > 0 }.sorted()
+        let medianHz = voiced.isEmpty ? 0.0 : voiced[voiced.count / 2]
+
+        let noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+        var nearestNote = "N/A"
+        var tuningOffsetCents = 0.0
+        var stabilityCents = 0.0
+        if medianHz > 20.0 {
+            let midiFloat = 69.0 + 12.0 * log2(medianHz / 440.0)
+            let midiInt = Int(midiFloat.rounded())
+            let octave = (midiInt / 12) - 1
+            let noteIdx = ((midiInt % 12) + 12) % 12
+            nearestNote = "\(noteNames[noteIdx])\(octave)"
+            tuningOffsetCents = (midiFloat - Double(midiInt)) * 100.0
+
+            let centDeviations = voiced.map { 1200.0 * log2($0 / medianHz) }
+            let meanDev = centDeviations.reduce(0, +) / Double(max(1, centDeviations.count))
+            let variance = centDeviations.reduce(0) { $0 + pow($1 - meanDev, 2) } / Double(max(1, centDeviations.count))
+            stabilityCents = sqrt(variance)
+        }
+
+        // Render 1200x600 dark-mode Fundamental Pitch Contour Plot PNG
+        let cw = 1200, ch = 600
+        let outURL = outputDir.appending(path: "\(stem)_pitch_qc_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        ctx.setFillColor(CGColor(red: 0.06, green: 0.07, blue: 0.10, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: cw, height: ch))
+
+        let plot = CGRect(x: 70, y: 80, width: cw - 140, height: ch - 160)
+        ctx.setFillColor(CGColor(red: 0.10, green: 0.12, blue: 0.17, alpha: 1.0))
+        ctx.fill(plot)
+
+        // Draw octave gridlines (110, 220, 440, 880 Hz on log2 scale 65..1100 Hz)
+        let logMin = log2(65.0), logMax = log2(1100.0)
+        ctx.setStrokeColor(CGColor(red: 0.24, green: 0.28, blue: 0.38, alpha: 0.9))
+        ctx.setLineWidth(1.0)
+        for refHz in [110.0, 220.0, 440.0, 880.0] {
+            let normY = (log2(refHz) - logMin) / (logMax - logMin)
+            let y = plot.minY + plot.height * CGFloat(normY)
+            ctx.move(to: CGPoint(x: plot.minX, y: y))
+            ctx.addLine(to: CGPoint(x: plot.maxX, y: y))
+        }
+        ctx.strokePath()
+
+        // Plot voiced fundamental pitch contour dots
+        ctx.setFillColor(CGColor(red: 0.30, green: 0.92, blue: 0.72, alpha: 0.95))
+        for (idx, hz) in pitchContourHz.enumerated() where hz >= 65.0 && hz <= 1100.0 {
+            let x = plot.minX + plot.width * CGFloat(Double(idx) / Double(max(1, pitchContourHz.count - 1)))
+            let normY = (log2(hz) - logMin) / (logMax - logMin)
+            let y = plot.minY + plot.height * CGFloat(max(0, min(1, normY)))
+            ctx.fill(CGRect(x: x - 3.0, y: y - 3.0, width: 6.0, height: 6.0))
+        }
+
+        // Median pitch reference line
+        if medianHz >= 65.0 && medianHz <= 1100.0 {
+            let normY = (log2(medianHz) - logMin) / (logMax - logMin)
+            let y = plot.minY + plot.height * CGFloat(normY)
+            ctx.setStrokeColor(CGColor(red: 0.98, green: 0.68, blue: 0.22, alpha: 0.95))
+            ctx.setLineWidth(2.0)
+            ctx.move(to: CGPoint(x: plot.minX, y: y))
+            ctx.addLine(to: CGPoint(x: plot.maxX, y: y))
+            ctx.strokePath()
+        }
+
+        guard let outCG = ctx.makeImage(),
+              let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        CGImageDestinationAddImage(dest, outCG, nil)
+        guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.exportFailed }
+        onSubProgress?(1.0)
+
+        let verdict: String
+        if voiced.isEmpty {
+            verdict = "No sustained pitched/voiced fundamental detected (percussive or noise-dominant audio)."
+        } else if abs(tuningOffsetCents) <= 15.0 {
+            verdict = "In-tune with A4=440 Hz concert pitch (offset \(String(format: "%+.1f", tuningOffsetCents)) cents)."
+        } else {
+            verdict = "Noticeable tuning offset (\(String(format: "%+.1f", tuningOffsetCents)) cents from \(nearestNote)) — pitch correction recommended."
+        }
+
+        let report = """
+        ### Audio Fundamental Pitch & A4=440 Hz Tuning QC (Accelerate vDSP)
+        - **File**: `\(file.filename)` (\(String(format: "%.1f s", durationSec)) @ \(Int(sr)) Hz)
+        - **Median Fundamental Pitch**: **\(medianHz > 0 ? String(format: "%.2f Hz", medianHz) : "N/A")** (Nearest Note: **\(nearestNote)**)
+        - **A4=440 Hz Tuning Offset**: **\(String(format: "%+.1f cents", tuningOffsetCents))**
+        - **Pitch Stability (Std-Dev)**: **\(String(format: "%.1f cents", stabilityCents))** (\(voiced.count)/\(pitchContourHz.count) voiced frames)
+        - **QC Assessment**: \(verdict)
+        """
+        return AudioPitchTuningQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            medianHz: medianHz,
+            nearestNote: nearestNote,
+            tuningOffsetCents: tuningOffsetCents,
+            pitchStabilityCents: stabilityCents
+        )
+    }
+
     private static func scheduleOfflineFile(_ file: AVAudioFile, on player: AVAudioPlayerNode) {
         player.scheduleFile(file, at: nil, completionHandler: nil)
     }

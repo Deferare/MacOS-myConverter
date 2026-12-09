@@ -104,7 +104,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 452)
+        #expect(actions.count == 464)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -463,6 +463,14 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("applyAudioStereoHaasWidener"))
         #expect(vtEngineText.contains("applyAudioSubHarmonicSynth"))
         #expect(vtEngineText.contains("analyzeAudioStereoFieldQC"))
+        #expect(vtEngineText.contains("applyVideoCrossProcess"))
+        #expect(vtEngineText.contains("applyVideoDiffusionGlow"))
+        #expect(vtEngineText.contains("applyVideoRadialDodgeBurn"))
+        #expect(vtEngineText.contains("analyzeVideoTemporalFlickerQC"))
+        #expect(vtEngineText.contains("applyAudioPhaserEffect"))
+        #expect(vtEngineText.contains("applyAudioMidSideEQ"))
+        #expect(vtEngineText.contains("applyAudioSoftClipper"))
+        #expect(vtEngineText.contains("analyzeAudioPitchAndTuningQC"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -497,6 +505,10 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("applyPhotoInfraredFalseColor"))
         #expect(imageIOEngineText.contains("applyPhotoSoftFocusDiffusion"))
         #expect(imageIOEngineText.contains("analyzePhotoDynamicRangeQC"))
+        #expect(imageIOEngineText.contains("applyPhotoBleachBypass"))
+        #expect(imageIOEngineText.contains("applyPhotoSunburstFlare"))
+        #expect(imageIOEngineText.contains("applyPhotoGlitchScanlines"))
+        #expect(imageIOEngineText.contains("analyzePhotoClippingAndColorCastQC"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(
@@ -655,7 +667,11 @@ struct StudioRegressionTests {
             "applyVideoAnamorphicFlare", "applyVideoThermalFalseColor", "applyVideoGlitchScanlines",
             "analyzeVideoSharpnessAndNoiseQC", "applyAudioAutoWahFilter", "applyAudioStereoHaasWidener",
             "applyAudioSubHarmonicSynth", "analyzeAudioStereoFieldQC", "applyPhotoAnamorphicFlare",
-            "applyPhotoInfraredFalseColor", "applyPhotoSoftFocusDiffusion", "analyzePhotoDynamicRangeQC"
+            "applyPhotoInfraredFalseColor", "applyPhotoSoftFocusDiffusion", "analyzePhotoDynamicRangeQC",
+            "applyVideoCrossProcess", "applyVideoDiffusionGlow", "applyVideoRadialDodgeBurn",
+            "analyzeVideoTemporalFlickerQC", "applyAudioPhaserEffect", "applyAudioMidSideEQ",
+            "applyAudioSoftClipper", "analyzeAudioPitchAndTuningQC", "applyPhotoBleachBypass",
+            "applyPhotoSunburstFlare", "applyPhotoGlitchScanlines", "analyzePhotoClippingAndColorCastQC"
         ]
         for action in expectedActions {
             #expect(actionsSrc.contains("case \(action)"), "Missing action case \(action)")
@@ -682,17 +698,24 @@ struct StudioRegressionTests {
             "crossProcess", "radialDodgeBurn", "analyzePhotoColorHarmonyQC",
             "anamorphicFlare", "falseColorThermal", "crtScanlines", "analyzeVideoSharpnessQC",
             "autoWah", "haasWidener", "subHarmonicSynth", "analyzeAudioStereoQC",
-            "infraredAerochrome", "blackProMist", "analyzePhotoDynamicRangeQC"
+            "infraredAerochrome", "blackProMist", "analyzePhotoDynamicRangeQC",
+            "analyzeVideoFlickerQC", "phaser", "midSideEQ", "softClipper", "analyzeAudioPitchQC",
+            "bleachBypass", "sunburstFlare", "analyzePhotoColorCastQC"
         ]
         for op in expectedOps {
             #expect(toolsSrc.contains("\"\(op)\""), "Missing tool operation \(op)")
             #expect(skillDoc.contains(op), "Missing SKILL.md entry for \(op)")
         }
 
-        #expect(skillDoc.contains("452 `StudioResolvedAction`"))
+        #expect(skillDoc.contains("464 `StudioResolvedAction`"))
         #expect(toolsSrc.contains("cropMargins requires at least one positive margin percentage"))
         #expect(toolsSrc.contains("highlightKeywords requires at least one keyword in textOrPassword"))
         #expect(toolsSrc.contains("addHeaderFooter requires header and/or footer text in textOrPassword"))
+        #expect(toolsSrc.contains("transcodeMedia requires a non-empty outputExtension"))
+        #expect(toolsSrc.contains("trim received an invalid range where endSeconds"))
+        #expect(toolsSrc.contains("trimAudio received an invalid range where endSeconds"))
+        #expect(toolsSrc.contains("pitchShiftAudio requires a non-zero semitone shift"))
+        #expect(toolsSrc.contains("modifyPages requires either splitOrReverse=true"))
         #expect(imageEngineSrc.contains("private static func loadOrientedCGImage("))
         #expect(imageEngineSrc.contains("applyOrientationProperty: true"))
     }

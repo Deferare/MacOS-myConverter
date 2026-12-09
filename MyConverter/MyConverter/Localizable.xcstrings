@@ -19628,6 +19628,64 @@
         }
       }
     },
+    "Analyzed stereo field (phase %@, width %@) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereofeld analysiert (Phase %@, Breite %@) für %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campo estéreo analizado (fase %@, anchura %@) para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Champ stéréo analysé (phase %@, largeur %@) pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campo stereo analizzato (fase %@, ampiezza %@) per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@ のステレオ音場（位相 %1$@、広がり %2$@）を解析しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@의 스테레오 음장(위상 %1$@, 폭 %2$@)을 분석했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campo estéreo analisado (fase %@, largura %@) para %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已分析 %3$@ 的立体声场（相位 %1$@，宽度 %2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已分析 %3$@ 的立體聲場（相位 %1$@，寬度 %2$@）。"
+          }
+        }
+      }
+    },
     "Analyzed stereo phase & clipping for %@ (correlation %@, %lld clipped)." : {
       "localizations" : {
         "de" : {
@@ -21440,6 +21498,64 @@
         }
       }
     },
+    "Analyzing video luminance flicker & photosensitive flash rate (WCAG 2.3.1)…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysiere Video-Luminanzflimmern & lichtempfindliche Blitzrate (WCAG 2.3.1)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizando parpadeo de luminancia y tasa de destellos fotosensibles (WCAG 2.3.1)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse du scintillement de luminance et du taux de flashs photosensibles (WCAG 2.3.1)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi dello sfarfallio di luminanza e della frequenza di flash fotosensibili (WCAG 2.3.1)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画の輝度フリッカーと光過敏性フラッシュ頻度 (WCAG 2.3.1) を解析中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 휘도 플리커 및 광과민성 플래시 빈도(WCAG 2.3.1) 분석 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisando cintilação de luminância e taxa de flashes fotossensíveis (WCAG 2.3.1)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析视频亮度闪烁与光敏闪烁频率 (WCAG 2.3.1)…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析影片亮度閃爍與光敏閃爍頻率 (WCAG 2.3.1)…"
+          }
+        }
+      }
+    },
     "Anchored sub-bass on %@ with %@." : {
       "localizations" : {
         "de" : {
@@ -23044,6 +23160,64 @@
         }
       }
     },
+    "Applied %@ scanlines & RGB glitch to %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Scanlines & RGB-Glitch auf %lld Foto(s) angewendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas de escaneo %@ y glitch RGB aplicados a %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanlines %@ et glitch RGB appliqués à %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanline %@ e glitch RGB applicati a %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 枚の写真に %1$@ 走査線＆RGB グリッチを適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld장의 사진에 %1$@ 주사선 및 RGB 글리치를 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas de varredura %@ e glitch RGB aplicados a %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %2$lld 张照片应用 %1$@ 扫描线与 RGB 故障效果。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %2$lld 張照片套用 %1$@ 掃描線與 RGB 故障效果。"
+          }
+        }
+      }
+    },
     "Applied %@ to %@." : {
       "localizations" : {
         "de" : {
@@ -23174,6 +23348,64 @@
     },
     "Applied 35mm vintage film look with grain and vignette to %lld photo(s)." : {},
     "Applied 3D color LUT grading to %lld videos on Metal GPU." : {},
+    "Applied 4-stage stereo phaser to %lld audio files (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4-stufigen Stereo-Phaser auf %lld Audiodateien angewendet (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser estéreo de 4 etapas aplicado a %lld archivos de audio (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser stéréo à 4 étages appliqué à %lld fichiers audio (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser stereo a 4 stadi applicato a %lld file audio (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件のオーディオファイルに 4 ステージ・ステレオ・フェイザーを適用しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 오디오 파일에 4단 스테레오 페이저를 적용했습니다(%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser estéreo de 4 estágios aplicado a %lld arquivos de áudio (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 个音频文件应用 4 级立体声移相器（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 個音訊檔案套用 4 級立體聲移相器（%@）。"
+          }
+        }
+      }
+    },
     "Applied 5-band AVAudioUnitEQ across %lld files (%@)." : {
       "localizations" : {
         "ko" : {
@@ -23333,6 +23565,180 @@
         }
       }
     },
+    "Applied Black Pro-Mist highlight diffusion to %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black Pro-Mist Spitzlicht-Diffusion auf %lld Foto(s) angewendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusión Black Pro-Mist aplicada a %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusion Black Pro-Mist appliquée à %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusione Black Pro-Mist applicata a %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚の写真にブラックプロミスト・ハイライト拡散を適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld장의 사진에 블랙 프로미스트 하이라이트 디퓨전을 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusão Black Pro-Mist aplicada a %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 张照片应用黑柔焦高光漫射。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 張照片套用黑柔焦高光漫射。"
+          }
+        }
+      }
+    },
+    "Applied Black Pro-Mist highlight diffusion to %lld videos (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black-Pro-Mist-Lichtdiffusion auf %lld Videos angewendet (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusión Black Pro-Mist aplicada a %lld videos (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusion Black Pro-Mist appliquée à %lld vidéos (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusione Black Pro-Mist applicata a %lld video (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 本の動画に Black Pro-Mist ハイライト拡散を適用しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 동영상에 Black Pro-Mist 하이라이트 확산을 적용했습니다(%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusão Black Pro-Mist aplicada a %lld vídeos (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 个视频应用 Black Pro-Mist 高光柔焦（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 個影片套用 Black Pro-Mist 高光柔焦（%@）。"
+          }
+        }
+      }
+    },
+    "Applied Haas psychoacoustic stereo widening to %lld audio files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Psychoakustische Haas-Stereoverbreiterung auf %lld Audiodateien angewendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliación estéreo psicoacústica Haas aplicada a %lld archivos de audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargissement stéréo psychoacoustique Haas appliqué à %lld fichiers audio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliamento stereo psicoacustico Haas applicato a %lld file audio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件のオーディオファイルにハース効果ステレオ拡張を適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 오디오 파일에 하스 심리음향 스테레오 확장을 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliação estéreo psicoacústica Haas aplicada a %lld arquivos de áudio."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 个音频文件应用哈斯心理声学立体声扩展。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 個音訊檔案套用哈斯心理聲學立體聲擴展。"
+          }
+        }
+      }
+    },
     "Applied RGB channel mixer (%@) to %lld photo(s) on Metal GPU." : {
       "localizations" : {
         "de" : {
@@ -23459,6 +23865,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已為 %lld 部影片套用底片顆粒與暗角（%@）。"
+          }
+        }
+      }
+    },
+    "Applied analog mastering soft clipper to %lld audio files (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analogen Mastering-Soft-Clipper auf %lld Audiodateien angewendet (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft clipper analógico de masterización aplicado a %lld archivos de audio (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft clipper analogique de mastering appliqué à %lld fichiers audio (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft clipper analogico di mastering applicato a %lld file audio (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件のオーディオファイルにアナログ風マスタリング・ソフトクリッパーを適用しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 오디오 파일에 아날로그 마스터링 소프트 클리퍼를 적용했습니다(%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft clipper analógico de masterização aplicado a %lld arquivos de áudio (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 个音频文件应用模拟母带软削波器（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 個音訊檔案套用類比母帶軟削波器（%@）。"
           }
         }
       }
@@ -23665,6 +24129,122 @@
         }
       }
     },
+    "Applied darkroom cross-process film grade to %lld videos (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross-Process-Filmlook auf %lld Videos angewendet (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradación cross-process aplicada a %lld videos (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traitement croisé appliqué à %lld vidéos (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross-process cinematografico applicato a %lld video (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 本の動画にクロスプロセス映像グレーディングを適用しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 동영상에 다크룸 크로스 프로세스 필름 그레이딩을 적용했습니다(%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradação cross-process aplicada a %lld vídeos (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 个视频应用暗房交叉冲印电影调色（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 個影片套用暗房交叉沖印電影調色（%@）。"
+          }
+        }
+      }
+    },
+    "Applied darkroom silver-retention Bleach Bypass to %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunkelkammer-Silberretention-Bleach-Bypass auf %lld Foto(s) angewendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass con retención de plata aplicado a %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass à rétention d'argent appliqué à %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass a ritenzione d'argento applicato a %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚の写真に暗室銀残しブリーチバイパスを適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld장의 사진에 다크룸 은잔류 블리치 바이패스를 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass com retenção de prata aplicado a %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 张照片应用暗房留银漂白跳过效果。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 張照片套用暗房留銀漂白跳過效果。"
+          }
+        }
+      }
+    },
     "Applied diagonal repeating proof watermark to %lld image(s)." : {},
     "Applied dreamy Orton highlight glow to %lld photo(s) on Metal GPU." : {
       "localizations" : {
@@ -23790,6 +24370,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已在 Metal GPU 上為 %3$lld 張照片套用雙色分離色調（%1$@ / %2$@）。"
+          }
+        }
+      }
+    },
+    "Applied envelope auto-wah filter to %lld audio files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hüllkurven-Auto-Wah-Filter auf %lld Audiodateien angewendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro auto-wah por envolvente aplicado a %lld archivos de audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtre auto-wah d'enveloppe appliqué à %lld fichiers audio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro auto-wah a inviluppo applicato a %lld file audio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件のオーディオファイルにエンベロープオートワウを適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 오디오 파일에 엔벨로프 오토와 필터를 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro auto-wah por envoltória aplicado a %lld arquivos de áudio."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 个音频文件应用包络自动哇音滤波器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 個音訊檔案套用包絡自動哇音濾波器。"
           }
         }
       }
@@ -23930,6 +24568,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已為 %lld 張照片套用徑向加亮與加深佈光。"
+          }
+        }
+      }
+    },
+    "Applied radial dodge & burn spotlight lighting to %lld videos (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radiales Dodge-&-Burn-Spotlight auf %lld Videos angewendet (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iluminación radial dodge & burn aplicada a %lld videos (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éclairage radial dodge & burn appliqué à %lld vidéos (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Illuminazione radiale dodge & burn applicata a %lld video (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 本の動画に放射状覆い焼き・焼き込みスポットライトを適用しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 동영상에 방사형 닷지 앤 번 스포트라이트 조명을 적용했습니다(%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iluminação radial dodge & burn aplicada a %lld vídeos (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 个视频应用径向减淡与加深聚光照明（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 個影片套用徑向減淡與加深聚光照明（%@）。"
+          }
+        }
+      }
+    },
+    "Applied retro CRT scanlines & bloom to %lld videos on Metal GPU." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retro-CRT-Scanlines & Bloom auf %lld Videos auf Metal-GPU angewendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas CRT retro y brillo aplicados a %lld vídeos en GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes CRT rétro et halo appliqués à %lld vidéos sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanline CRT retrò e bloom applicati a %lld video su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld本の動画にMetal GPUでレトロCRT走査線＆ブルームを適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 %lld개의 비디오에 레트로 CRT 주사선과 블룸을 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas CRT retrô e brilho aplicados a %lld vídeos na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Metal GPU 为 %lld 个视频应用复古 CRT 扫描线与辉光。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Metal GPU 為 %lld 部影片套用復古 CRT 掃描線與輝光。"
           }
         }
       }
@@ -25006,6 +25760,64 @@
         }
       }
     },
+    "Applying 4-stage stereo all-pass phaser sweep with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wende 4-stufigen Stereo-Allpass-Phaser mit Accelerate an…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando phaser estéreo pasa-todo de 4 etapas con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application du phaser stéréo passe-tout à 4 étages avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione del phaser stereo all-pass a 4 stadi con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate で 4 ステージ・ステレオ・オールパス・フェイザーを適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 4단 스테레오 올패스 페이저 이펙트 적용 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando phaser estéreo all-pass de 4 estágios com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Accelerate 应用 4 级立体声全通移相器效果…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Accelerate 套用 4 級立體聲全通移相器效果…"
+          }
+        }
+      }
+    },
     "Applying 5-band AVAudioUnitEQ equalizer…" : {
       "localizations" : {
         "ko" : {
@@ -25693,6 +26505,64 @@
         }
       }
     },
+    "Applying darkroom 3D-cube cross-process film grade on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wende 3D-Cube-Cross-Process-Filmlook auf der Metal-GPU an…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando gradación de película cross-process 3D-cube en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application du traitement croisé 3D-cube sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione del cross-process cinematografico 3D-cube su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU で 3D キューブ・クロスプロセス映像グレーディングを適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 다크룸 3D 큐브 크로스 프로세스 필름 그레이딩 적용 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando gradação de filme cross-process 3D-cube na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal GPU 应用暗房 3D 立方体交叉冲印电影调色…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal GPU 套用暗房 3D 立方體交叉沖印電影調色…"
+          }
+        }
+      }
+    },
     "Applying dreamy Orton highlight glow on Metal GPU…" : {
       "localizations" : {
         "de" : {
@@ -26003,6 +26873,122 @@
     },
     "Applying media preset" : {},
     "Applying offline AVAudioUnitReverb acoustics…" : {},
+    "Applying optical Black Pro-Mist highlight diffusion on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optische Black Pro-Mist Spitzlicht-Diffusion wird auf Metal-GPU angewendet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando difusión óptica Black Pro-Mist en altas luces en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application de la diffusion optique Black Pro-Mist sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione della diffusione ottica Black Pro-Mist sulle alte luci su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで光学ブラックプロミスト・ハイライト拡散を適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 광학 블랙 프로미스트 하이라이트 디퓨전을 적용하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando difusão óptica Black Pro-Mist nos realces na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 应用光学黑柔焦高光漫射…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 套用光學黑柔焦高光漫射…"
+          }
+        }
+      }
+    },
+    "Applying optical Black Pro-Mist highlight diffusion to video on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wende optische Black-Pro-Mist-Lichtdiffusion auf Video via Metal-GPU an…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando difusión óptica Black Pro-Mist al video en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application de la diffusion optique Black Pro-Mist à la vidéo sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione della diffusione ottica Black Pro-Mist al video su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU で動画に光学 Black Pro-Mist ハイライト拡散を適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 동영상에 광학 Black Pro-Mist 하이라이트 확산 적용 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando difusão óptica Black Pro-Mist ao vídeo na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal GPU 为视频应用光学 Black Pro-Mist 高光柔焦…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal GPU 為影片套用光學 Black Pro-Mist 高光柔焦…"
+          }
+        }
+      }
+    },
     "Applying optical-flow motion blur with VideoToolbox…" : {},
     "Applying organic film grain & optical lens vignette on Metal GPU…" : {
       "localizations" : {
@@ -26128,6 +27114,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 AVAudioUnitEQ 套用諧振頻率濾波器…"
+          }
+        }
+      }
+    },
+    "Applying retro CRT phosphor scanlines & RGB glitch on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wende Retro-CRT-Phosphor-Scanlines & RGB-Glitch auf der Metal-GPU an…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando líneas de escaneo CRT retro y glitch RGB en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application des lignes de balayage CRT rétro et glitch RGB sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione di scanline CRT retrò e glitch RGB su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU でレトロ CRT 蛍光走査線・RGB グリッチを適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 레트로 CRT 주사선 및 RGB 글리치 적용 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando linhas de varredura CRT retrô e glitch RGB na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal GPU 应用复古 CRT 荧光扫描线与 RGB 故障效果…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal GPU 套用復古 CRT 螢光掃描線與 RGB 故障效果…"
           }
         }
       }
@@ -30442,6 +31486,64 @@
         }
       }
     },
+    "Audited RGB clipping (shadows %@, highlights %@) & ~%lldK WB for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RGB-Clipping (Tiefen %@, Lichter %@) & ~%lldK Weißabgleich für %@ geprüft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte RGB (sombras %@, luces %@) y WB ~%lldK auditados para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrêtage RVB (ombres %@, hautes lumières %@) et BdB ~%lldK audités pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipping RGB (ombre %@, alte luci %@) e WB ~%lldK verificati per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%4$@ の RGB クリッピング（シャドウ %1$@、ハイライト %2$@）と約 %3$lldK WB を監査しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%4$@의 RGB 클리핑(암부 %1$@, 명부 %2$@) 및 약 %3$lldK 화이트밸런스를 검사했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipping RGB (sombras %@, realces %@) e WB ~%lldK auditados para %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已审计 %4$@ 的 RGB 裁切（阴影 %1$@，高光 %2$@）及约 %3$lldK 白平衡。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已審計 %4$@ 的 RGB 裁切（陰影 %1$@，高光 %2$@）及約 %3$lldK 白平衡。"
+          }
+        }
+      }
+    },
     "Audited X.509 certificate '%@' · %@ %lld-bit · %@." : {
       "localizations" : {
         "de" : {
@@ -30576,6 +31678,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已完成 %3$@ 的曝光質檢（平均亮度 %1$@/255，%2$lld 處影格間隔異常）。"
+          }
+        }
+      }
+    },
+    "Audited sharpness (%@) & sensor noise σ (%@) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schärfe (%@) & Sensorrauschen σ (%@) für %@ geprüft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidez (%@) y ruido de sensor σ (%@) auditados para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Netteté (%@) et bruit capteur σ (%@) audités pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidezza (%@) e rumore sensore σ (%@) verificati per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@ の鮮鋭度（%1$@）とセンサーノイズ σ（%2$@）を診断しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@의 선명도(%1$@) 및 센서 노이즈 σ(%2$@)를 진단했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitidez (%@) e ruído do sensor σ (%@) auditados para %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已诊断 %3$@ 的清晰度（%1$@）与传感器噪点 σ（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已診斷 %3$@ 的清晰度（%1$@）與感光元件雜訊 σ（%2$@）。"
           }
         }
       }
@@ -30976,6 +32136,64 @@
         }
       }
     },
+    "Auditing per-channel RGB clipping & white-balance color cast with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe RGB-Kanal-Clipping & Weißabgleich-Farbstich mit Accelerate…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando recorte RGB por canal y dominante de balance de blancos con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit de l'écrêtage RVB par canal et de la dominante de balance des blancs avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica del clipping RGB per canale e della dominante di bilanciamento del bianco con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate で RGB チャンネル別クリッピングとホワイトバランス色かぶりを監査中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 채널별 RGB 클리핑 및 화이트밸런스 색조 편향 검사 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando clipping RGB por canal e dominante de balanço de branco com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Accelerate 审计分通道 RGB 裁切与白平衡偏色…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Accelerate 審計分通道 RGB 裁切與白平衡偏色…"
+          }
+        }
+      }
+    },
     "Auditing video exposure stability & frame-timing cadence…" : {
       "localizations" : {
         "de" : {
@@ -31036,6 +32254,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢測影片曝光穩定性與影格時間節奏…"
+          }
+        }
+      }
+    },
+    "Auditing video focus sharpness & sensor noise floor with vDSP…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videofokusschärfe & Sensorrauschpegel werden mit vDSP geprüft…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando nitidez de enfoque y ruido de sensor de vídeo con vDSP…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit de la netteté et du bruit capteur vidéo avec vDSP…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica della nitidezza di messa a fuoco e rumore sensore con vDSP…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSPで動画のフォーカス鮮鋭度とセンサーノイズを解析中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vDSP로 비디오 초점 선명도와 센서 노이즈를 진단하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando nitidez de foco e ruído do sensor de vídeo com vDSP…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 诊断视频对焦清晰度与传感器噪点…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 vDSP 診斷影片對焦清晰度與感光元件雜訊…"
           }
         }
       }
@@ -31548,6 +32824,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動裁切邊界"
+          }
+        }
+      }
+    },
+    "Auto-Wah Filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Wah-Filter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro Auto-Wah"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtre Auto-Wah"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro Auto-Wah"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オートワウフィルター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오토와 필터"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro Auto-Wah"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动哇音滤波器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動哇音濾波器"
           }
         }
       }
@@ -34463,6 +35797,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "黑白"
+          }
+        }
+      }
+    },
+    "Black Pro-Mist Diffusion" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black Pro-Mist Diffusion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusión Black Pro-Mist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusion Black Pro-Mist"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusione Black Pro-Mist"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラックプロミスト拡散"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "블랙 프로미스트 디퓨전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusão Black Pro-Mist"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑柔焦漫射"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑柔焦漫射"
+          }
+        }
+      }
+    },
+    "Bleach Bypass" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブリーチバイパス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "블리치 바이패스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleach Bypass"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留银漂白跳过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留銀漂白跳過"
           }
         }
       }
@@ -40125,6 +41575,122 @@
       }
     },
     "CIE 1931 xy" : {},
+    "CRT Scanlines" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT-Scanlines"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas CRT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes CRT"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanline CRT"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT走査線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 주사선"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas CRT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 扫描线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 掃描線"
+          }
+        }
+      }
+    },
+    "CRT Scanlines & Glitch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT-Scanlines & Glitch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas CRT y glitch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanlines CRT et glitch"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanline CRT e glitch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 走査線＆グリッチ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 주사선 및 글리치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas CRT e glitch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 扫描线与故障"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRT 掃描線與故障"
+          }
+        }
+      }
+    },
     "CSS" : {},
     "CSV" : {
       "localizations" : {
@@ -44983,6 +46549,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收合預覽"
+          }
+        }
+      }
+    },
+    "Color Cast & Clipping QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbstich- & Clipping-QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de dominante de color y recorte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC dominante de couleur et écrêtage"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC dominante colore e clipping"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色かぶり＆クリッピング QC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "색조 편향 및 클리핑 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de dominante de cor e clipping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偏色与裁切质检"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偏色與裁切質檢"
           }
         }
       }
@@ -77321,6 +78945,64 @@
         }
       }
     },
+    "Developed infrared false-color emulsion (%@) on %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infrarot-Falschfarben-Emulsion (%@) auf %lld Foto(s) entwickelt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emulsión infrarroja de falso color (%@) revelada en %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Émulsion infrarouge fausses couleurs (%@) développée sur %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emulsione infrarossi falsi colori (%@) sviluppata su %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld枚の写真に赤外線フォルスカラー（%1$@）を現像しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld장의 사진에 적외선 폴스 컬러 필름(%1$@)을 현상했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emulsão infravermelha de cor falsa (%@) revelada em %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %2$lld 张照片冲印红外伪彩胶片（%1$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %2$lld 張照片沖印紅外線偽彩底片（%1$@）。"
+          }
+        }
+      }
+    },
     "Developer" : {
       "localizations" : {
         "de" : {
@@ -77434,6 +79116,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開發者資訊、聯絡方式與授權聲明。"
+          }
+        }
+      }
+    },
+    "Developing Aerochrome false-color infrared emulsion on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aerochrome-Falschfarben-Infrarot-Emulsion wird auf Metal-GPU entwickelt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revelando emulsión infrarroja de falso color Aerochrome en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Développement de l'émulsion infrarouge Aerochrome sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sviluppo dell'emulsione infrarossi falsi colori Aerochrome su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUでエアロクローム赤外線フォルスカラー現像中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 에어로크롬 적외선 폴스 컬러 필름을 현상하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revelando emulsão infravermelha de cor falsa Aerochrome na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 冲印 Aerochrome 伪彩红外胶片…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 沖印 Aerochrome 偽彩紅外線底片…"
           }
         }
       }
@@ -77626,6 +79366,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在 Metal GPU 上沖洗暗房正片負沖底片效果…"
+          }
+        }
+      }
+    },
+    "Developing darkroom silver-retention bleach bypass on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwickle Dunkelkammer-Silberretention-Bleach-Bypass auf der Metal-GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revelando bleach bypass con retención de plata en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Développement du bleach bypass à rétention d'argent sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sviluppo bleach bypass a ritenzione d'argento su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU で暗室銀残しブリーチバイパスを現像中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 다크룸 은잔류 블리치 바이패스 현상 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revelando bleach bypass com retenção de prata na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal GPU 冲洗暗房留银漂白跳过效果…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal GPU 沖洗暗房留銀漂白跳過效果…"
           }
         }
       }
@@ -79464,6 +81262,64 @@
       }
     },
     "Duration" : {},
+    "Dynamic Range QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dynamikumfang-QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de rango dinámico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC plage dynamique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC gamma dinamica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイナミックレンジQC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다이내믹 레인지 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de Faixa Dinâmica"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动态范围质检"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動態範圍質檢"
+          }
+        }
+      }
+    },
     "Dynamic Wallpaper" : {
       "localizations" : {
         "de" : {
@@ -92493,6 +94349,64 @@
         }
       }
     },
+    "False-Color & Thermal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falschfarben & Thermal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falso color y térmico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fausses couleurs et thermique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falsi colori e termica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルスカラー＆サーマル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "폴스 컬러 및 열화상"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cor Falsa e Térmica"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伪彩与热成像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偽彩與熱成像"
+          }
+        }
+      }
+    },
     "Fast, lossless container-only conversion (e.g. MKV or MOV to MP4) that preserves original video and audio quality without re-encoding whenever the codecs are compatible." : {},
     "Fastest" : {},
     "Fastest (1)" : {
@@ -95011,6 +96925,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "閃卡 PDF"
+          }
+        }
+      }
+    },
+    "Flicker QC PASS: peak %@ flashes/sec (max ΔLuma %@) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flimmer-QC BESTANDEN: Spitze %@ Blitze/Sek. (max. ΔLuma %@) für %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de parpadeo APROBADO: pico de %@ destellos/s (máx. ΔLuma %@) para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC scintillement RÉUSSI : pic %@ flashs/s (ΔLuma max %@) pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC sfarfallio SUPERATO: picco %@ flash/s (ΔLuma max %@) per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリッカー QC 合格：%@（最大 %@ 回/秒、最大 ΔLuma %@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플리커 QC 통과: %3$@의 최대 플래시 %1$@회/초(최대 ΔLuma %2$@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de cintilação APROVADO: pico de %@ flashes/s (ΔLuma máx. %@) para %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闪烁质检通过：%3$@ 峰值 %1$@ 次/秒（最大亮度变化 %2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閃爍質檢通過：%3$@ 峰值 %1$@ 次/秒（最大亮度變化 %2$@）。"
+          }
+        }
+      }
+    },
+    "Flicker QC WARNING: peak %@ flashes/sec exceeds WCAG 2.3.1 (3.0 Hz) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flimmer-QC WARNUNG: Spitze %@ Blitze/Sek. überschreitet WCAG 2.3.1 (3,0 Hz) für %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADVERTENCIA de QC de parpadeo: pico de %@ destellos/s supera WCAG 2.3.1 (3,0 Hz) en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVERTISSEMENT QC scintillement : pic %@ flashs/s dépasse WCAG 2.3.1 (3,0 Hz) pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVVISO QC sfarfallio: picco %@ flash/s supera WCAG 2.3.1 (3,0 Hz) per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリッカー QC 警告：%2$@ の最大 %1$@ 回/秒は WCAG 2.3.1（3.0 Hz）を超えています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플리커 QC 경고: %2$@의 최대 %1$@회/초가 WCAG 2.3.1(3.0 Hz) 기준을 초과합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVISO de QC de cintilação: pico de %@ flashes/s excede WCAG 2.3.1 (3,0 Hz) em %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闪烁质检警告：%2$@ 峰值 %1$@ 次/秒超出 WCAG 2.3.1 (3.0 Hz) 阈值。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閃爍質檢警告：%2$@ 峰值 %1$@ 次/秒超出 WCAG 2.3.1 (3.0 Hz) 閾值。"
           }
         }
       }
@@ -100669,6 +102699,64 @@
         }
       }
     },
+    "Golden Sunburst Flare" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goldener Sonnenstern-Flare"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destello solar dorado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare solaire doré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare solare dorato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゴールデン・サンバーストフレア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "골든 선버스트 플레어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare solar dourado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黄金星芒眩光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黃金星芒眩光"
+          }
+        }
+      }
+    },
     "Grab Frame" : {
       "localizations" : {
         "de" : {
@@ -101464,6 +103552,64 @@
     "HTTP Playground" : {},
     "HTTP Playground · %lld endpoints · cURL & Swift URLSession" : {},
     "HUD Style" : {},
+    "Haas Stereo Widener" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haas-Stereoverbreiterung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliador estéreo Haas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargisseur stéréo Haas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliatore stereo Haas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハースステレオワイドナー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하스 스테레오 와이드너"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliador Estéreo Haas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哈斯立体声扩展器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哈斯立體聲擴展器"
+          }
+        }
+      }
+    },
     "Halation Glow" : {
       "localizations" : {
         "de" : {
@@ -103843,6 +105989,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "데이터에서 관계형 SQL ER 스키마와 SwiftData @Model 추론 (.sql)"
+          }
+        }
+      }
+    },
+    "Infrared Aerochrome" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infrarot Aerochrome"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infrarrojo Aerochrome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infrarouge Aerochrome"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infrarossi Aerochrome"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赤外線エアロクローム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "적외선 에어로크롬"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infravermelho Aerochrome"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "红外线 Aerochrome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紅外線 Aerochrome"
           }
         }
       }
@@ -113683,7 +115887,123 @@
         }
       }
     },
+    "Mastered Mid/Side matrix EQ on %lld audio files (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mid/Side-Matrix-EQ auf %lld Audiodateien gemastert (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ matricial Mid/Side masterizado en %lld archivos de audio (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ matriciel Mid/Side masterisé sur %lld fichiers audio (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ a matrice Mid/Side masterizzato su %lld file audio (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件のオーディオファイルに Mid/Side マトリクス EQ マスタリングを適用しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 오디오 파일에 Mid/Side 매트릭스 EQ 마스터링을 적용했습니다(%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ matricial Mid/Side masterizado em %lld arquivos de áudio (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已对 %lld 个音频文件完成 Mid/Side 矩阵均衡母带处理（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已對 %lld 個音訊檔案完成 Mid/Side 矩陣等化母帶處理（%@）。"
+          }
+        }
+      }
+    },
     "Mastering Goal" : {},
+    "Mastering Mid/Side matrix EQ & mono-bass crossover with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mastere Mid/Side-Matrix-EQ & Mono-Bass-Frequenzweiche mit Accelerate…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masterizando ecualización matricial Mid/Side y cruce mono-graves con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mastering EQ matriciel Mid/Side et filtre mono-basses avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mastering EQ a matrice Mid/Side e crossover mono-bassi con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate で Mid/Side マトリクス EQ とモノラル低域クロスオーバーをマスタリング中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 Mid/Side 매트릭스 EQ 및 모노 베이스 크로스오버 마스터링 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masterizando EQ matricial Mid/Side e crossover mono-graves com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Accelerate 进行 Mid/Side 矩阵均衡与单声道低频分频母带处理…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Accelerate 進行 Mid/Side 矩陣等化與單聲道低頻分頻母帶處理…"
+          }
+        }
+      }
+    },
     "Mastering audio DSP" : {},
     "Mastering audio through AVAudioEngine DSP…" : {
       "localizations" : {
@@ -113862,6 +116182,64 @@
     "Maximum Frames" : {},
     "Maximum desired output file size per video in megabytes (e.g. 8, 10, 25, 50)." : {},
     "Maximum target resolution (e.g. 1080p or 720p)." : {},
+    "Measured %@ dynamic range & %@ bits tonal entropy for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Dynamikumfang & %@ Bit Tonwert-Entropie für %@ gemessen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rango dinámico de %@ y entropía tonal de %@ bits medidos para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plage dynamique de %@ et entropie tonale de %@ bits mesurées pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gamma dinamica di %@ ed entropia tonale di %@ bit misurate per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@ のダイナミックレンジ（%1$@）と階調エントロピー（%2$@ bit）を計測しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@의 다이내믹 레인지(%1$@) 및 계조 엔트로피(%2$@ 비트)를 측정했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faixa dinâmica de %@ e entropia tonal de %@ bits medidas para %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已测量 %3$@ 的动态范围（%1$@）与色调熵（%2$@ 位）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已測量 %3$@ 的動態範圍（%1$@）與色調熵（%2$@ 位元）。"
+          }
+        }
+      }
+    },
     "Measured DR%lld (Crest Factor %@) for %@." : {
       "localizations" : {
         "de" : {
@@ -114210,6 +116588,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 vDSP 測量音訊動態範圍與頻譜平衡…"
+          }
+        }
+      }
+    },
+    "Measuring photo EV dynamic range & tonal entropy with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EV-Dynamikumfang & Tonwert-Entropie werden mit Accelerate gemessen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midiendo rango dinámico EV y entropía tonal con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesure de la plage dynamique EV et de l'entropie tonale avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misurazione della gamma dinamica EV ed entropia tonale con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerateで写真のEVダイナミックレンジと階調エントロピーを計測中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 사진 EV 다이내믹 레인지 및 계조 엔트로피를 측정하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medindo faixa dinâmica EV e entropia tonal com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 测量照片 EV 动态范围与色调熵…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 測量照片 EV 動態範圍與色調熵…"
           }
         }
       }
@@ -116559,6 +118995,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中頻"
+          }
+        }
+      }
+    },
+    "Mid/Side Mastering EQ" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mid/Side-Mastering-EQ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ de masterización Mid/Side"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ de mastering Mid/Side"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ di mastering Mid/Side"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mid/Side マスタリング EQ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mid/Side 마스터링 EQ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EQ de masterização Mid/Side"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mid/Side 母带均衡器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mid/Side 母帶等化器"
           }
         }
       }
@@ -128231,6 +130725,64 @@
       }
     },
     "Photo" : {},
+    "Photo Anamorphic Flare" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto-Anamorphot-Flare"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destello anamórfico de foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflet anamorphique photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare anamorfico foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真アナモルフィックフレア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 아나모픽 플레어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflexo Anamórfico de Foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片变形光晕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片變形光暈"
+          }
+        }
+      }
+    },
     "Photo Chromatic Aberration" : {
       "localizations" : {
         "de" : {
@@ -129408,6 +131960,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "照片位置標記"
+          }
+        }
+      }
+    },
+    "Pitch & Tuning QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonhöhen- & Stimmungs-QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de tono y afinación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC hauteur et accordage"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC intonazione e accordatura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピッチ＆チューニング QC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음정 및 튜닝 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de tom e afinação"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音高与调音质检"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音高與調音質檢"
           }
         }
       }
@@ -132999,6 +135609,64 @@
       }
     },
     "Processing document" : {},
+    "Processing envelope-following resonant auto-wah with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hüllkurvengesteuertes Resonanz-Auto-Wah wird mit Accelerate verarbeitet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procesando auto-wah resonante por envolvente con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traitement de l'auto-wah résonant suiveur d'enveloppe avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elaborazione dell'auto-wah risonante a inviluppo con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerateでエンベロープ追従レゾナントオートワウを処理中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 엔벨로프 추종 공명 오토와를 처리하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processando auto-wah ressonante por envoltória com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 处理包络跟随共振自动哇音…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 處理包絡跟隨共振自動哇音…"
+          }
+        }
+      }
+    },
     "Processing images" : {},
     "Processing invisible PNG provenance seal…" : {
       "localizations" : {
@@ -141436,6 +144104,64 @@
         }
       }
     },
+    "Rendered %@ on %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ auf %@ gerendert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ renderizado en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rendu sur %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ renderizzato su %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ に %1$@ を描画しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@에 %1$@을(를) 렌더링했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ renderizado em %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 %2$@ 上渲染 %1$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 %2$@ 上算繪 %1$@。"
+          }
+        }
+      }
+    },
     "Rendered %@ simulation for %lld image(s)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -142061,7 +144787,123 @@
       }
     },
     "Rendered a high-resolution audio waveform PNG from %@." : {},
+    "Rendered anamorphic lens flare on %lld videos on Metal GPU." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anamorphotischer Linsenreflex auf %lld Videos auf Metal-GPU gerendert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destello anamórfico renderizado en %lld vídeos en GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflet anamorphique rendu sur %lld vidéos sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare anamorfico renderizzato su %lld video su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld本の動画にMetal GPUでアナモルフィックフレアを描画しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 %lld개의 비디오에 아나모픽 렌즈 플레어를 렌더링했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflexo anamórfico renderizado em %lld vídeos na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Metal GPU 为 %lld 个视频渲染变形镜头光晕。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Metal GPU 為 %lld 部影片算繪變形鏡頭光暈。"
+          }
+        }
+      }
+    },
     "Rendered animated audiogram quote video '%@'." : {},
+    "Rendered false-color / thermal map on %lld videos on Metal GPU." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falschfarben-/Wärmekarte auf %lld Videos auf Metal-GPU gerendert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de falso color / térmico renderizado en %lld vídeos en GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte fausses couleurs / thermique rendue sur %lld vidéos sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappa falsi colori / termica renderizzata su %lld video su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld本の動画にMetal GPUでフォルスカラー／サーマルマップを描画しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 %lld개의 비디오에 폴스 컬러 / 열화상 맵을 렌더링했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de cor falsa / térmico renderizado em %lld vídeos na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Metal GPU 为 %lld 个视频渲染伪彩/热成像图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Metal GPU 為 %lld 部影片算繪偽彩／熱成像圖。"
+          }
+        }
+      }
+    },
     "Rendered freeze-frame highlight on %@ (%@)." : {
       "localizations" : {
         "ko" : {
@@ -142078,6 +144920,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동영상 %lld개에 프리즈 프레임 하이라이트를 적용했습니다."
+          }
+        }
+      }
+    },
+    "Rendered golden-hour optical sunburst flare on %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optischen Golden-Hour-Sonnenstern-Flare auf %lld Foto(s) gerendert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destello solar óptico de hora dorada renderizado en %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare solaire optique heure dorée rendu sur %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare solare ottico golden-hour renderizzato su %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚の写真にゴールデンアワー光学サンバーストフレアを描画しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld장의 사진에 골든아워 광학 선버스트 플레어를 렌더링했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare solar óptico de hora dourada renderizado em %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 张照片渲染黄金时刻光学星芒眩光。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 張照片渲染黃金時刻光學星芒眩光。"
+          }
+        }
+      }
+    },
+    "Rendered horizontal anamorphic lens flare on %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horizontalen anamorphotischen Linsenreflex auf %lld Foto(s) gerendert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destello anamórfico horizontal renderizado en %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflet anamorphique horizontal rendu sur %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare anamorfico orizzontale renderizzato su %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚の写真に水平アナモルフィックフレアを描画しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld장의 사진에 수평 아나모픽 렌즈 플레어를 렌더링했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflexo anamórfico horizontal renderizado em %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 张照片渲染水平变形镜头光晕。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 張照片算繪水平變形鏡頭光暈。"
           }
         }
       }
@@ -142715,6 +145673,64 @@
         }
       }
     },
+    "Rendering IRE false-color & FLIR thermal map on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IRE-Falschfarben- & FLIR-Wärmekarte wird auf Metal-GPU gerendert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando mapa de falso color IRE y térmico FLIR en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu de la carte fausses couleurs IRE et thermique FLIR sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering della mappa falsi colori IRE e termica FLIR su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUでIREフォルスカラー＆FLIRサーマルマップを描画中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 IRE 폴스 컬러 및 FLIR 열화상 맵을 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando mapa de cor falsa IRE e térmico FLIR na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 渲染 IRE 伪彩与 FLIR 热成像图…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 算繪 IRE 偽彩與 FLIR 熱成像圖…"
+          }
+        }
+      }
+    },
     "Rendering Ken Burns pan & zoom video on Metal…" : {
       "localizations" : {
         "ko" : {
@@ -143285,6 +146301,64 @@
       }
     },
     "Rendering broadcast Waveform, RGB Parade & Vectorscope…" : {},
+    "Rendering cinema anamorphic lens flare streaks on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anamorphotische Kino-Linsenreflexionen auf Metal-GPU werden gerendert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando destellos anamórficos de cine en la GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu des reflets anamorphiques cinéma sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering dei flare anamorfici cinematografici su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUでシネマアナモルフィックフレアを描画中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 시네마 아나모픽 렌즈 플레어를 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando reflexos anamórficos de cinema na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 渲染电影变形镜头光晕…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 算繪電影變形鏡頭光暈…"
+          }
+        }
+      }
+    },
     "Rendering data chart PNG…" : {
       "localizations" : {
         "de" : {
@@ -143407,6 +146481,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metal로 프리즈 프레임 하이라이트 렌더링 중…"
+          }
+        }
+      }
+    },
+    "Rendering golden-hour optical sunburst flare on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendere optischen Golden-Hour-Sonnenstern-Flare auf der Metal-GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando destello solar óptico de hora dorada en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu du flare solaire optique heure dorée sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering del flare solare ottico golden-hour su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU でゴールデンアワー光学サンバーストフレアを描画中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 골든아워 광학 선버스트 플레어 렌더링 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando flare solar óptico de hora dourada na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal GPU 渲染黄金时刻光学星芒眩光…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal GPU 渲染黃金時刻光學星芒眩光…"
           }
         }
       }
@@ -143727,6 +146859,64 @@
         }
       }
     },
+    "Rendering optical horizontal anamorphic lens flare on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optische horizontale anamorphotische Linsenreflexion auf Metal-GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando destello anamórfico horizontal óptico en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu du reflet anamorphique horizontal optique sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering del flare anamorfico orizzontale ottico su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで光学水平アナモルフィックフレアを描画中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 광학 수평 아나모픽 렌즈 플레어를 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando reflexo anamórfico horizontal óptico na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 渲染光学水平变形镜头光晕…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 算繪光學水平變形鏡頭光暈…"
+          }
+        }
+      }
+    },
     "Rendering product studio packshot with Vision AI…" : {
       "localizations" : {
         "de" : {
@@ -143843,7 +147033,123 @@
         }
       }
     },
+    "Rendering retro CRT phosphor scanlines & RGB bloom on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retro-CRT-Phosphor-Scanlines & RGB-Bloom werden auf Metal-GPU gerendert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando líneas de escaneo CRT retro y brillo RGB en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu des lignes de balayage CRT rétro et halo RGB sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering delle scanline CRT retrò e bloom RGB su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUでレトロCRT走査線＆RGBブルームを描画中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 레트로 CRT 주사선 및 RGB 블룸을 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando linhas de varredura CRT retrô e brilho RGB na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 渲染复古 CRT 扫描线与 RGB 辉光…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Metal GPU 算繪復古 CRT 掃描線與 RGB 輝光…"
+          }
+        }
+      }
+    },
     "Rendering smooth optical-flow slow-motion with VideoToolbox…" : {},
+    "Rendering stereo goniometer & multi-band phase QC with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereo-Goniometer & Multiband-Phasen-QC werden mit Accelerate gerendert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando goniómetro estéreo y QC de fase multibanda con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu du goniomètre stéréo et QC de phase multibande avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering del goniometro stereo e QC di fase multibanda con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerateでステレオゴニオメーター＆マルチバンド位相QCを描画中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 스테레오 고니오미터 및 멀티밴드 위상 QC를 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando goniômetro estéreo e QC de fase multibanda com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 渲染立体声相位仪与多频段相位质检图…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 算繪立體聲相位儀與多頻段相位質檢圖…"
+          }
+        }
+      }
+    },
     "Rendering trend line chart PNG…" : {
       "localizations" : {
         "de" : {
@@ -147842,6 +151148,64 @@
       }
     },
     "Running Studio tool" : {},
+    "Running analog-style mastering soft clipper with Accelerate vDSP…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Führe analogen Mastering-Soft-Clipper mit Accelerate vDSP aus…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutando soft clipper analógico de masterización con Accelerate vDSP…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécution du soft clipper analogique de mastering avec Accelerate vDSP…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esecuzione del soft clipper analogico di mastering con Accelerate vDSP…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate vDSP でアナログ風マスタリング・ソフトクリッパーを実行中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate vDSP로 아날로그 스타일 마스터링 소프트 클리퍼 실행 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Executando soft clipper analógico de masterização com Accelerate vDSP…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Accelerate vDSP 运行模拟风格母带软削波器…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Accelerate vDSP 執行類比風格母帶軟削波器…"
+          }
+        }
+      }
+    },
     "Running custom FFmpeg pipeline…" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -158936,6 +162300,64 @@
         }
       }
     },
+    "Shaping studio radial dodge & burn lighting on Metal GPU…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forme radiales Studio-Dodge-&-Burn-Licht auf der Metal-GPU…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelando iluminación radial dodge & burn de estudio en GPU Metal…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelage de l'éclairage radial dodge & burn studio sur GPU Metal…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modellazione illuminazione radiale dodge & burn da studio su GPU Metal…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU でスタジオ放射状覆い焼き・焼き込み照明を調整中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU로 스튜디오 방사형 닷지 앤 번 조명 보정 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelando iluminação radial dodge & burn de estúdio na GPU Metal…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal GPU 塑造棚拍径向减淡与加深光影…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal GPU 塑造棚拍徑向減淡與加深光影…"
+          }
+        }
+      }
+    },
     "Share" : {
       "localizations" : {
         "de" : {
@@ -162798,6 +166220,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "柔和模糊"
+          }
+        }
+      }
+    },
+    "Soft Clipper Maximizer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft-Clipper-Maximizer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximizador Soft Clipper"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximiseur Soft Clipper"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximizer Soft Clipper"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトクリッパー・マキシマイザー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소프트 클리퍼 맥시마이저"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximizador Soft Clipper"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "软削波响度最大化器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "軟削波響度最大化器"
           }
         }
       }
@@ -166684,6 +170164,122 @@
         }
       }
     },
+    "Stereo Goniometer QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereo-Goniometer-QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de goniómetro estéreo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC goniomètre stéréo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC goniometro stereo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステレオゴニオメーターQC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스테레오 고니오미터 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de Goniômetro Estéreo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立体声相位仪质检"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立體聲相位儀質檢"
+          }
+        }
+      }
+    },
+    "Stereo Phaser" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereo-Phaser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser estéreo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser stéréo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser stereo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステレオ・フェイザー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스테레오 페이저"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phaser estéreo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立体声移相器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立體聲移相器"
+          }
+        }
+      }
+    },
     "Stereo Processor" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -168625,6 +172221,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "超低音增強器"
+          }
+        }
+      }
+    },
+    "Sub-Harmonic Bass Synth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subharmonischer Bass-Synth"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sintetizador subarmónico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthé basse sous-harmonique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synth sub-armonico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サブハーモニックベースシンセ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서브 하모닉 베이스 신스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sintetizador Sub-Harmônico"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次谐波超低音合成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次諧波超低音合成"
           }
         }
       }
@@ -170960,6 +174614,64 @@
         }
       }
     },
+    "Synthesized octave-down sub-harmonic bass on %lld audio files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subharmonischer Oktav-Bass für %lld Audiodateien synthetisiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subgraves subarmónicos una octava abajo sintetizados en %lld archivos de audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basses sous-harmoniques à l'octave inférieure synthétisées sur %lld fichiers audio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sub-bassi subarmonici un'ottava sotto sintetizzati su %lld file audio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件のオーディオファイルにオクターブ下のサブハーモニック低音を合成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개의 오디오 파일에 한 옥타브 아래 서브 하모닉 베이스를 합성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subgraves sub-harmônicos sintetizados em %lld arquivos de áudio."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 个音频文件合成低八度次谐波超低音。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 個音訊檔案合成低八度次諧波超低音。"
+          }
+        }
+      }
+    },
     "Synthesized on-device spoken voiceover audio (%@)." : {},
     "Synthesized studio audio (%lld notes, %@)." : {
       "localizations" : {
@@ -171574,6 +175286,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在合成階層式 OPML 2.0 心智圖 (.opml)…"
+          }
+        }
+      }
+    },
+    "Synthesizing octave-down sub-harmonic bass with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subharmonischer Oktav-Bass wird mit Accelerate synthetisiert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sintetizando subgraves subarmónicos una octava abajo con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthèse de basses sous-harmoniques à l'octave inférieure avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sintesi di sub-bassi subarmonici un'ottava sotto con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerateでオクターブ下のサブハーモニック低音を合成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 한 옥타브 아래 서브 하모닉 베이스를 합성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sintetizando subgraves sub-harmônicos uma oitava abaixo com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 合成低八度次谐波超低音…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 合成低八度次諧波超低音…"
           }
         }
       }
@@ -176734,6 +180504,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 追蹤輪廓並擬合平滑的 SVG 貝茲曲線…"
+          }
+        }
+      }
+    },
+    "Tracked median pitch %@ (%@, %@ cents) for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mediantonhöhe %@ (%@, %@ Cent) für %@ ermittelt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tono medio %@ (%@, %@ cents) rastreado para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur médiane %@ (%@, %@ cents) détectée pour %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intonazione mediana %@ (%@, %@ cent) rilevata per %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%4$@ の中央ピッチ %1$@（%2$@、%3$@ セント）を追跡しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%4$@의 중앙 음정 %1$@(%2$@, %3$@센트)을 추적했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tom mediano %@ (%@, %@ cents) rastreado para %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已追踪 %4$@ 的中位音高 %1$@（%2$@，%3$@ 音分）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已追蹤 %4$@ 的中位音高 %1$@（%2$@，%3$@ 音分）。"
+          }
+        }
+      }
+    },
+    "Tracking fundamental pitch & A4=440 Hz tuning offset with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfolge Grundtonhöhe & A4=440-Hz-Stimmabweichung mit Accelerate…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rastreando tono fundamental y desviación de afinación A4=440 Hz con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi de la hauteur fondamentale et du décalage d'accord A4=440 Hz avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracciamento dell'intonazione fondamentale e offset A4=440 Hz con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate で基本ピッチと A4=440 Hz チューニング偏差を追跡中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 기본 음정 및 A4=440 Hz 튜닝 오차 추적 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rastreando tom fundamental e desvio de afinação A4=440 Hz com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Accelerate 追踪基频音高与 A4=440 Hz 调音偏差…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Accelerate 追蹤基頻音高與 A4=440 Hz 調音偏差…"
           }
         }
       }
@@ -187844,6 +191730,64 @@
     },
     "Video %@" : {},
     "Video 3D LUT Grade" : {},
+    "Video Anamorphic Flare" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video-Anamorphot-Flare"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destello anamórfico de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflet anamorphique vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flare anamorfico video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画アナモルフィックフレア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 아나모픽 플레어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reflexo Anamórfico de Vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频变形光晕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片變形光暈"
+          }
+        }
+      }
+    },
     "Video Auto White Balance" : {
       "localizations" : {
         "de" : {
@@ -188226,6 +192170,64 @@
         }
       }
     },
+    "Video Cross-Process" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Cross-Process"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross-Process de video"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traitement croisé vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross-Process video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画クロスプロセス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 크로스 프로세스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross-Process de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频交叉冲印"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片交叉沖印"
+          }
+        }
+      }
+    },
     "Video Deflicker" : {},
     "Video Dehaze" : {
       "localizations" : {
@@ -188532,6 +192534,64 @@
         }
       }
     },
+    "Video Flicker QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video-Flimmer-QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de parpadeo de video"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC scintillement vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC sfarfallio video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画フリッカー QC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 플리커 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de cintilação de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频闪烁质检"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片閃爍質檢"
+          }
+        }
+      }
+    },
     "Video Format" : {
       "localizations" : {
         "de" : {
@@ -188598,6 +192658,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "영상 프리뷰 루프"
+          }
+        }
+      }
+    },
+    "Video Pro-Mist Diffusion" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Pro-Mist-Diffusion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusión Pro-Mist de video"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusion Pro-Mist vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffusione Pro-Mist video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画 Pro-Mist 拡散"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 Pro-Mist 확산"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difusão Pro-Mist de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频 Pro-Mist 柔焦"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片 Pro-Mist 柔焦"
           }
         }
       }
@@ -188720,6 +192838,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片品質"
+          }
+        }
+      }
+    },
+    "Video Radial Dodge & Burn" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Radiales Dodge & Burn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodge & Burn radial de video"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodge & Burn radial vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodge & Burn radiale video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画放射状覆い焼き・焼き込み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 방사형 닷지 앤 번"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodge & Burn radial de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频径向减淡与加深"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片徑向減淡與加深"
           }
         }
       }
@@ -189029,6 +193205,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片陰影與亮部"
+          }
+        }
+      }
+    },
+    "Video Sharpness & Noise QC" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video-Schärfe- & Rausch-QC"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de nitidez y ruido de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC netteté et bruit vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC nitidezza e rumore video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画鮮鋭度＆ノイズQC"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 선명도 및 노이즈 QC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QC de Nitidez e Ruído de Vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频清晰度与噪点质检"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片清晰度與雜訊質檢"
           }
         }
       }
@@ -192390,6 +196624,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wi-Fi QR 碼卡"
+          }
+        }
+      }
+    },
+    "Widening stereo image via Haas micro-delay with Accelerate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereobild wird per Haas-Mikroverzögerung mit Accelerate verbreitert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliando imagen estéreo mediante micro-retardo Haas con Accelerate…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargissement stéréo par micro-délai Haas avec Accelerate…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliamento dell'immagine stereo tramite micro-ritardo Haas con Accelerate…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerateでハース効果マイクロディレイによるステレオ拡張中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate로 하스(Haas) 마이크로 딜레이 스테레오 확장을 적용하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliando imagem estéreo via micro-atraso Haas com Accelerate…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 通过哈斯微延迟扩展立体声场…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Accelerate 透過哈斯微延遲擴展立體聲場…"
           }
         }
       }
@@ -199863,2153 +204155,7 @@
     "회의 대본" : {},
     "회의록" : {},
     "효과음 찾기" : {},
-    "후속" : {},
-    "Rendering cinema anamorphic lens flare streaks on Metal GPU…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anamorphotische Kino-Linsenreflexionen auf Metal-GPU werden gerendert…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando destellos anamórficos de cine en la GPU Metal…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendu des reflets anamorphiques cinéma sur GPU Metal…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendering dei flare anamorfici cinematografici su GPU Metal…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPUでシネマアナモルフィックフレアを描画中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 시네마 아나모픽 렌즈 플레어를 렌더링하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando reflexos anamórficos de cinema na GPU Metal…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 渲染电影变形镜头光晕…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 算繪電影變形鏡頭光暈…"
-          }
-        }
-      }
-    },
-    "Rendering IRE false-color & FLIR thermal map on Metal GPU…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IRE-Falschfarben- & FLIR-Wärmekarte wird auf Metal-GPU gerendert…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando mapa de falso color IRE y térmico FLIR en GPU Metal…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendu de la carte fausses couleurs IRE et thermique FLIR sur GPU Metal…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendering della mappa falsi colori IRE e termica FLIR su GPU Metal…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPUでIREフォルスカラー＆FLIRサーマルマップを描画中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 IRE 폴스 컬러 및 FLIR 열화상 맵을 렌더링하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando mapa de cor falsa IRE e térmico FLIR na GPU Metal…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 渲染 IRE 伪彩与 FLIR 热成像图…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 算繪 IRE 偽彩與 FLIR 熱成像圖…"
-          }
-        }
-      }
-    },
-    "Rendering retro CRT phosphor scanlines & RGB bloom on Metal GPU…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retro-CRT-Phosphor-Scanlines & RGB-Bloom werden auf Metal-GPU gerendert…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando líneas de escaneo CRT retro y brillo RGB en GPU Metal…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendu des lignes de balayage CRT rétro et halo RGB sur GPU Metal…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendering delle scanline CRT retrò e bloom RGB su GPU Metal…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPUでレトロCRT走査線＆RGBブルームを描画中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 레트로 CRT 주사선 및 RGB 블룸을 렌더링하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando linhas de varredura CRT retrô e brilho RGB na GPU Metal…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 渲染复古 CRT 扫描线与 RGB 辉光…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 算繪復古 CRT 掃描線與 RGB 輝光…"
-          }
-        }
-      }
-    },
-    "Auditing video focus sharpness & sensor noise floor with vDSP…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videofokusschärfe & Sensorrauschpegel werden mit vDSP geprüft…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auditando nitidez de enfoque y ruido de sensor de vídeo con vDSP…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audit de la netteté et du bruit capteur vidéo avec vDSP…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica della nitidezza di messa a fuoco e rumore sensore con vDSP…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vDSPで動画のフォーカス鮮鋭度とセンサーノイズを解析中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vDSP로 비디오 초점 선명도와 센서 노이즈를 진단하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auditando nitidez de foco e ruído do sensor de vídeo com vDSP…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 vDSP 诊断视频对焦清晰度与传感器噪点…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 vDSP 診斷影片對焦清晰度與感光元件雜訊…"
-          }
-        }
-      }
-    },
-    "Processing envelope-following resonant auto-wah with Accelerate…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hüllkurvengesteuertes Resonanz-Auto-Wah wird mit Accelerate verarbeitet…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Procesando auto-wah resonante por envolvente con Accelerate…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traitement de l'auto-wah résonant suiveur d'enveloppe avec Accelerate…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elaborazione dell'auto-wah risonante a inviluppo con Accelerate…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerateでエンベロープ追従レゾナントオートワウを処理中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerate로 엔벨로프 추종 공명 오토와를 처리하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Processando auto-wah ressonante por envoltória com Accelerate…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 处理包络跟随共振自动哇音…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 處理包絡跟隨共振自動哇音…"
-          }
-        }
-      }
-    },
-    "Widening stereo image via Haas micro-delay with Accelerate…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stereobild wird per Haas-Mikroverzögerung mit Accelerate verbreitert…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliando imagen estéreo mediante micro-retardo Haas con Accelerate…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Élargissement stéréo par micro-délai Haas avec Accelerate…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliamento dell'immagine stereo tramite micro-ritardo Haas con Accelerate…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerateでハース効果マイクロディレイによるステレオ拡張中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerate로 하스(Haas) 마이크로 딜레이 스테레오 확장을 적용하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliando imagem estéreo via micro-atraso Haas com Accelerate…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 通过哈斯微延迟扩展立体声场…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 透過哈斯微延遲擴展立體聲場…"
-          }
-        }
-      }
-    },
-    "Synthesizing octave-down sub-harmonic bass with Accelerate…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subharmonischer Oktav-Bass wird mit Accelerate synthetisiert…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sintetizando subgraves subarmónicos una octava abajo con Accelerate…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synthèse de basses sous-harmoniques à l'octave inférieure avec Accelerate…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sintesi di sub-bassi subarmonici un'ottava sotto con Accelerate…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerateでオクターブ下のサブハーモニック低音を合成中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerate로 한 옥타브 아래 서브 하모닉 베이스를 합성하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sintetizando subgraves sub-harmônicos uma oitava abaixo com Accelerate…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 合成低八度次谐波超低音…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 合成低八度次諧波超低音…"
-          }
-        }
-      }
-    },
-    "Rendering stereo goniometer & multi-band phase QC with Accelerate…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stereo-Goniometer & Multiband-Phasen-QC werden mit Accelerate gerendert…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando goniómetro estéreo y QC de fase multibanda con Accelerate…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendu du goniomètre stéréo et QC de phase multibande avec Accelerate…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendering del goniometro stereo e QC di fase multibanda con Accelerate…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerateでステレオゴニオメーター＆マルチバンド位相QCを描画中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerate로 스테레오 고니오미터 및 멀티밴드 위상 QC를 렌더링하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando goniômetro estéreo e QC de fase multibanda com Accelerate…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 渲染立体声相位仪与多频段相位质检图…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 算繪立體聲相位儀與多頻段相位質檢圖…"
-          }
-        }
-      }
-    },
-    "Rendering optical horizontal anamorphic lens flare on Metal GPU…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Optische horizontale anamorphotische Linsenreflexion auf Metal-GPU…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando destello anamórfico horizontal óptico en GPU Metal…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendu du reflet anamorphique horizontal optique sur GPU Metal…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rendering del flare anamorfico orizzontale ottico su GPU Metal…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPUで光学水平アナモルフィックフレアを描画中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 광학 수평 아나모픽 렌즈 플레어를 렌더링하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renderizando reflexo anamórfico horizontal óptico na GPU Metal…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 渲染光学水平变形镜头光晕…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 算繪光學水平變形鏡頭光暈…"
-          }
-        }
-      }
-    },
-    "Developing Aerochrome false-color infrared emulsion on Metal GPU…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aerochrome-Falschfarben-Infrarot-Emulsion wird auf Metal-GPU entwickelt…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revelando emulsión infrarroja de falso color Aerochrome en GPU Metal…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Développement de l'émulsion infrarouge Aerochrome sur GPU Metal…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sviluppo dell'emulsione infrarossi falsi colori Aerochrome su GPU Metal…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPUでエアロクローム赤外線フォルスカラー現像中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 에어로크롬 적외선 폴스 컬러 필름을 현상하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revelando emulsão infravermelha de cor falsa Aerochrome na GPU Metal…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 冲印 Aerochrome 伪彩红外胶片…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 沖印 Aerochrome 偽彩紅外線底片…"
-          }
-        }
-      }
-    },
-    "Applying optical Black Pro-Mist highlight diffusion on Metal GPU…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Optische Black Pro-Mist Spitzlicht-Diffusion wird auf Metal-GPU angewendet…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aplicando difusión óptica Black Pro-Mist en altas luces en GPU Metal…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Application de la diffusion optique Black Pro-Mist sur GPU Metal…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Applicazione della diffusione ottica Black Pro-Mist sulle alte luci su GPU Metal…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPUで光学ブラックプロミスト・ハイライト拡散を適用中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 광학 블랙 프로미스트 하이라이트 디퓨전을 적용하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aplicando difusão óptica Black Pro-Mist nos realces na GPU Metal…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 应用光学黑柔焦高光漫射…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Metal GPU 套用光學黑柔焦高光漫射…"
-          }
-        }
-      }
-    },
-    "Measuring photo EV dynamic range & tonal entropy with Accelerate…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EV-Dynamikumfang & Tonwert-Entropie werden mit Accelerate gemessen…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Midiendo rango dinámico EV y entropía tonal con Accelerate…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mesure de la plage dynamique EV et de l'entropie tonale avec Accelerate…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Misurazione della gamma dinamica EV ed entropia tonale con Accelerate…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerateで写真のEVダイナミックレンジと階調エントロピーを計測中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accelerate로 사진 EV 다이내믹 레인지 및 계조 엔트로피를 측정하는 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medindo faixa dinâmica EV e entropia tonal com Accelerate…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 测量照片 EV 动态范围与色调熵…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在使用 Accelerate 測量照片 EV 動態範圍與色調熵…"
-          }
-        }
-      }
-    },
-    "Video Anamorphic Flare" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video-Anamorphot-Flare"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Destello anamórfico de vídeo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflet anamorphique vidéo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flare anamorfico video"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動画アナモルフィックフレア"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "비디오 아나모픽 플레어"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflexo Anamórfico de Vídeo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频变形光晕"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片變形光暈"
-          }
-        }
-      }
-    },
-    "False-Color & Thermal" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falschfarben & Thermal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falso color y térmico"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fausses couleurs et thermique"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falsi colori e termica"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォルスカラー＆サーマル"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "폴스 컬러 및 열화상"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cor Falsa e Térmica"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "伪彩与热成像"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "偽彩與熱成像"
-          }
-        }
-      }
-    },
-    "CRT Scanlines" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CRT-Scanlines"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas CRT"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lignes CRT"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanline CRT"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CRT走査線"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CRT 주사선"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linhas CRT"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CRT 扫描线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CRT 掃描線"
-          }
-        }
-      }
-    },
-    "Video Sharpness & Noise QC" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video-Schärfe- & Rausch-QC"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC de nitidez y ruido de vídeo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC netteté et bruit vidéo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC nitidezza e rumore video"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動画鮮鋭度＆ノイズQC"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "비디오 선명도 및 노이즈 QC"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC de Nitidez e Ruído de Vídeo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频清晰度与噪点质检"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片清晰度與雜訊質檢"
-          }
-        }
-      }
-    },
-    "Auto-Wah Filter" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto-Wah-Filter"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtro Auto-Wah"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtre Auto-Wah"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtro Auto-Wah"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オートワウフィルター"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오토와 필터"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtro Auto-Wah"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动哇音滤波器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動哇音濾波器"
-          }
-        }
-      }
-    },
-    "Haas Stereo Widener" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haas-Stereoverbreiterung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliador estéreo Haas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Élargisseur stéréo Haas"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliatore stereo Haas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハースステレオワイドナー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하스 스테레오 와이드너"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliador Estéreo Haas"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "哈斯立体声扩展器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "哈斯立體聲擴展器"
-          }
-        }
-      }
-    },
-    "Sub-Harmonic Bass Synth" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subharmonischer Bass-Synth"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sintetizador subarmónico"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synthé basse sous-harmonique"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synth sub-armonico"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブハーモニックベースシンセ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서브 하모닉 베이스 신스"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sintetizador Sub-Harmônico"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次谐波超低音合成"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次諧波超低音合成"
-          }
-        }
-      }
-    },
-    "Stereo Goniometer QC" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stereo-Goniometer-QC"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC de goniómetro estéreo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC goniomètre stéréo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC goniometro stereo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ステレオゴニオメーターQC"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "스테레오 고니오미터 QC"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC de Goniômetro Estéreo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立体声相位仪质检"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立體聲相位儀質檢"
-          }
-        }
-      }
-    },
-    "Photo Anamorphic Flare" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto-Anamorphot-Flare"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Destello anamórfico de foto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflet anamorphique photo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flare anamorfico foto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写真アナモルフィックフレア"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사진 아나모픽 플레어"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflexo Anamórfico de Foto"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照片变形光晕"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照片變形光暈"
-          }
-        }
-      }
-    },
-    "Infrared Aerochrome" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infrarot Aerochrome"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infrarrojo Aerochrome"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infrarouge Aerochrome"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infrarossi Aerochrome"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "赤外線エアロクローム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "적외선 에어로크롬"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infravermelho Aerochrome"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "红外线 Aerochrome"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "紅外線 Aerochrome"
-          }
-        }
-      }
-    },
-    "Black Pro-Mist Diffusion" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Black Pro-Mist Diffusion"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Difusión Black Pro-Mist"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diffusion Black Pro-Mist"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diffusione Black Pro-Mist"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ブラックプロミスト拡散"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "블랙 프로미스트 디퓨전"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Difusão Black Pro-Mist"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "黑柔焦漫射"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "黑柔焦漫射"
-          }
-        }
-      }
-    },
-    "Dynamic Range QC" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dynamikumfang-QC"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC de rango dinámico"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC plage dynamique"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC gamma dinamica"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ダイナミックレンジQC"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다이내믹 레인지 QC"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QC de Faixa Dinâmica"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "动态范围质检"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動態範圍質檢"
-          }
-        }
-      }
-    },
-    "Rendered anamorphic lens flare on %lld videos on Metal GPU." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anamorphotischer Linsenreflex auf %lld Videos auf Metal-GPU gerendert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Destello anamórfico renderizado en %lld vídeos en GPU Metal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflet anamorphique rendu sur %lld vidéos sur GPU Metal."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flare anamorfico renderizzato su %lld video su GPU Metal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld本の動画にMetal GPUでアナモルフィックフレアを描画しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 %lld개의 비디오에 아나모픽 렌즈 플레어를 렌더링했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflexo anamórfico renderizado em %lld vídeos na GPU Metal."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用 Metal GPU 为 %lld 个视频渲染变形镜头光晕。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用 Metal GPU 為 %lld 部影片算繪變形鏡頭光暈。"
-          }
-        }
-      }
-    },
-    "Rendered false-color / thermal map on %lld videos on Metal GPU." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falschfarben-/Wärmekarte auf %lld Videos auf Metal-GPU gerendert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mapa de falso color / térmico renderizado en %lld vídeos en GPU Metal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte fausses couleurs / thermique rendue sur %lld vidéos sur GPU Metal."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mappa falsi colori / termica renderizzata su %lld video su GPU Metal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld本の動画にMetal GPUでフォルスカラー／サーマルマップを描画しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 %lld개의 비디오에 폴스 컬러 / 열화상 맵을 렌더링했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mapa de cor falsa / térmico renderizado em %lld vídeos na GPU Metal."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用 Metal GPU 为 %lld 个视频渲染伪彩/热成像图。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用 Metal GPU 為 %lld 部影片算繪偽彩／熱成像圖。"
-          }
-        }
-      }
-    },
-    "Applied retro CRT scanlines & bloom to %lld videos on Metal GPU." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retro-CRT-Scanlines & Bloom auf %lld Videos auf Metal-GPU angewendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas CRT retro y brillo aplicados a %lld vídeos en GPU Metal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lignes CRT rétro et halo appliqués à %lld vidéos sur GPU Metal."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanline CRT retrò e bloom applicati a %lld video su GPU Metal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld本の動画にMetal GPUでレトロCRT走査線＆ブルームを適用しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal GPU로 %lld개의 비디오에 레트로 CRT 주사선과 블룸을 적용했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linhas CRT retrô e brilho aplicados a %lld vídeos na GPU Metal."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用 Metal GPU 为 %lld 个视频应用复古 CRT 扫描线与辉光。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用 Metal GPU 為 %lld 部影片套用復古 CRT 掃描線與輝光。"
-          }
-        }
-      }
-    },
-    "Audited sharpness (%@) & sensor noise σ (%@) for %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schärfe (%@) & Sensorrauschen σ (%@) für %@ geprüft."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nitidez (%@) y ruido de sensor σ (%@) auditados para %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Netteté (%@) et bruit capteur σ (%@) audités pour %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nitidezza (%@) e rumore sensore σ (%@) verificati per %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%3$@ の鮮鋭度（%1$@）とセンサーノイズ σ（%2$@）を診断しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%3$@의 선명도(%1$@) 및 센서 노이즈 σ(%2$@)를 진단했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nitidez (%@) e ruído do sensor σ (%@) auditados para %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已诊断 %3$@ 的清晰度（%1$@）与传感器噪点 σ（%2$@）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已診斷 %3$@ 的清晰度（%1$@）與感光元件雜訊 σ（%2$@）。"
-          }
-        }
-      }
-    },
-    "Applied envelope auto-wah filter to %lld audio files." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hüllkurven-Auto-Wah-Filter auf %lld Audiodateien angewendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtro auto-wah por envolvente aplicado a %lld archivos de audio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtre auto-wah d'enveloppe appliqué à %lld fichiers audio."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtro auto-wah a inviluppo applicato a %lld file audio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld件のオーディオファイルにエンベロープオートワウを適用しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld개의 오디오 파일에 엔벨로프 오토와 필터를 적용했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtro auto-wah por envoltória aplicado a %lld arquivos de áudio."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已为 %lld 个音频文件应用包络自动哇音滤波器。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已為 %lld 個音訊檔案套用包絡自動哇音濾波器。"
-          }
-        }
-      }
-    },
-    "Applied Haas psychoacoustic stereo widening to %lld audio files." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Psychoakustische Haas-Stereoverbreiterung auf %lld Audiodateien angewendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliación estéreo psicoacústica Haas aplicada a %lld archivos de audio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Élargissement stéréo psychoacoustique Haas appliqué à %lld fichiers audio."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliamento stereo psicoacustico Haas applicato a %lld file audio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld件のオーディオファイルにハース効果ステレオ拡張を適用しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld개의 오디오 파일에 하스 심리음향 스테레오 확장을 적용했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ampliação estéreo psicoacústica Haas aplicada a %lld arquivos de áudio."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已为 %lld 个音频文件应用哈斯心理声学立体声扩展。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已為 %lld 個音訊檔案套用哈斯心理聲學立體聲擴展。"
-          }
-        }
-      }
-    },
-    "Synthesized octave-down sub-harmonic bass on %lld audio files." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subharmonischer Oktav-Bass für %lld Audiodateien synthetisiert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subgraves subarmónicos una octava abajo sintetizados en %lld archivos de audio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basses sous-harmoniques à l'octave inférieure synthétisées sur %lld fichiers audio."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sub-bassi subarmonici un'ottava sotto sintetizzati su %lld file audio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld件のオーディオファイルにオクターブ下のサブハーモニック低音を合成しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld개의 오디오 파일에 한 옥타브 아래 서브 하모닉 베이스를 합성했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subgraves sub-harmônicos sintetizados em %lld arquivos de áudio."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已为 %lld 个音频文件合成低八度次谐波超低音。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已為 %lld 個音訊檔案合成低八度次諧波超低音。"
-          }
-        }
-      }
-    },
-    "Analyzed stereo field (phase %@, width %@) for %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stereofeld analysiert (Phase %@, Breite %@) für %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Campo estéreo analizado (fase %@, anchura %@) para %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Champ stéréo analysé (phase %@, largeur %@) pour %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Campo stereo analizzato (fase %@, ampiezza %@) per %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%3$@ のステレオ音場（位相 %1$@、広がり %2$@）を解析しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%3$@의 스테레오 음장(위상 %1$@, 폭 %2$@)을 분석했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Campo estéreo analisado (fase %@, largura %@) para %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已分析 %3$@ 的立体声场（相位 %1$@，宽度 %2$@）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已分析 %3$@ 的立體聲場（相位 %1$@，寬度 %2$@）。"
-          }
-        }
-      }
-    },
-    "Rendered horizontal anamorphic lens flare on %lld photo(s)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Horizontalen anamorphotischen Linsenreflex auf %lld Foto(s) gerendert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Destello anamórfico horizontal renderizado en %lld foto(s)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflet anamorphique horizontal rendu sur %lld photo(s)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flare anamorfico orizzontale renderizzato su %lld foto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld枚の写真に水平アナモルフィックフレアを描画しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld장의 사진에 수평 아나모픽 렌즈 플레어를 렌더링했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflexo anamórfico horizontal renderizado em %lld foto(s)."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已为 %lld 张照片渲染水平变形镜头光晕。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已為 %lld 張照片算繪水平變形鏡頭光暈。"
-          }
-        }
-      }
-    },
-    "Developed infrared false-color emulsion (%@) on %lld photo(s)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infrarot-Falschfarben-Emulsion (%@) auf %lld Foto(s) entwickelt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emulsión infrarroja de falso color (%@) revelada en %lld foto(s)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Émulsion infrarouge fausses couleurs (%@) développée sur %lld photo(s)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emulsione infrarossi falsi colori (%@) sviluppata su %lld foto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld枚の写真に赤外線フォルスカラー（%1$@）を現像しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld장의 사진에 적외선 폴스 컬러 필름(%1$@)을 현상했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emulsão infravermelha de cor falsa (%@) revelada em %lld foto(s)."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已为 %2$lld 张照片冲印红外伪彩胶片（%1$@）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已為 %2$lld 張照片沖印紅外線偽彩底片（%1$@）。"
-          }
-        }
-      }
-    },
-    "Applied Black Pro-Mist highlight diffusion to %lld photo(s)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Black Pro-Mist Spitzlicht-Diffusion auf %lld Foto(s) angewendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Difusión Black Pro-Mist aplicada a %lld foto(s)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diffusion Black Pro-Mist appliquée à %lld photo(s)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diffusione Black Pro-Mist applicata a %lld foto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld枚の写真にブラックプロミスト・ハイライト拡散を適用しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld장의 사진에 블랙 프로미스트 하이라이트 디퓨전을 적용했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Difusão Black Pro-Mist aplicada a %lld foto(s)."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已为 %lld 张照片应用黑柔焦高光漫射。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已為 %lld 張照片套用黑柔焦高光漫射。"
-          }
-        }
-      }
-    },
-    "Measured %@ dynamic range & %@ bits tonal entropy for %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Dynamikumfang & %@ Bit Tonwert-Entropie für %@ gemessen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rango dinámico de %@ y entropía tonal de %@ bits medidos para %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plage dynamique de %@ et entropie tonale de %@ bits mesurées pour %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gamma dinamica di %@ ed entropia tonale di %@ bit misurate per %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%3$@ のダイナミックレンジ（%1$@）と階調エントロピー（%2$@ bit）を計測しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%3$@의 다이내믹 레인지(%1$@) 및 계조 엔트로피(%2$@ 비트)를 측정했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faixa dinâmica de %@ e entropia tonal de %@ bits medidas para %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已测量 %3$@ 的动态范围（%1$@）与色调熵（%2$@ 位）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已測量 %3$@ 的動態範圍（%1$@）與色調熵（%2$@ 位元）。"
-          }
-        }
-      }
-    },
-    "Rendered %@ on %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ auf %@ gerendert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ renderizado en %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ rendu sur %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ renderizzato su %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ に %1$@ を描画しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@에 %1$@을(를) 렌더링했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ renderizado em %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已在 %2$@ 上渲染 %1$@。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已在 %2$@ 上算繪 %1$@。"
-          }
-        }
-      }
-    }
+    "후속" : {}
   },
   "version" : "1.0"
 }

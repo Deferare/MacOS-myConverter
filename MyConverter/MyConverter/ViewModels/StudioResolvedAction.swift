@@ -466,6 +466,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case applyPhotoInfraredFalseColor(style: String, intensity: Double)
     case applyPhotoSoftFocusDiffusion(strength: Double, warmth: Double)
     case analyzePhotoDynamicRangeQC
+    case applyVideoCrossProcess(style: String, intensity: Double)
+    case applyVideoDiffusionGlow(strength: Double, warmth: Double)
+    case applyVideoRadialDodgeBurn(centerEV: Double, edgeEV: Double, radius: Double)
+    case analyzeVideoTemporalFlickerQC
+    case applyAudioPhaserEffect(rateHz: Double, depth: Double, feedback: Double)
+    case applyAudioMidSideEQ(lowCutSideHz: Double, midGainDB: Double, sideGainDB: Double, highShelfSideDB: Double)
+    case applyAudioSoftClipper(driveDB: Double, ceilingDB: Double)
+    case analyzeAudioPitchAndTuningQC
+    case applyPhotoBleachBypass(intensity: Double, contrast: Double)
+    case applyPhotoSunburstFlare(intensity: Double, angleDegrees: Double)
+    case applyPhotoGlitchScanlines(style: String, intensity: Double)
+    case analyzePhotoClippingAndColorCastQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
 
     /// Returns `false` for standalone creation actions that work with zero attached files.
@@ -1027,6 +1039,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .applyPhotoInfraredFalseColor: String(localized: "Developing Aerochrome false-color infrared emulsion on Metal GPU…")
         case .applyPhotoSoftFocusDiffusion: String(localized: "Applying optical Black Pro-Mist highlight diffusion on Metal GPU…")
         case .analyzePhotoDynamicRangeQC: String(localized: "Measuring photo EV dynamic range & tonal entropy with Accelerate…")
+        case .applyVideoCrossProcess: String(localized: "Applying darkroom 3D-cube cross-process film grade on Metal GPU…")
+        case .applyVideoDiffusionGlow: String(localized: "Applying optical Black Pro-Mist highlight diffusion to video on Metal GPU…")
+        case .applyVideoRadialDodgeBurn: String(localized: "Shaping studio radial dodge & burn lighting on Metal GPU…")
+        case .analyzeVideoTemporalFlickerQC: String(localized: "Analyzing video luminance flicker & photosensitive flash rate (WCAG 2.3.1)…")
+        case .applyAudioPhaserEffect: String(localized: "Applying 4-stage stereo all-pass phaser sweep with Accelerate…")
+        case .applyAudioMidSideEQ: String(localized: "Mastering Mid/Side matrix EQ & mono-bass crossover with Accelerate…")
+        case .applyAudioSoftClipper: String(localized: "Running analog-style mastering soft clipper with Accelerate vDSP…")
+        case .analyzeAudioPitchAndTuningQC: String(localized: "Tracking fundamental pitch & A4=440 Hz tuning offset with Accelerate…")
+        case .applyPhotoBleachBypass: String(localized: "Developing darkroom silver-retention bleach bypass on Metal GPU…")
+        case .applyPhotoSunburstFlare: String(localized: "Rendering golden-hour optical sunburst flare on Metal GPU…")
+        case .applyPhotoGlitchScanlines: String(localized: "Applying retro CRT phosphor scanlines & RGB glitch on Metal GPU…")
+        case .analyzePhotoClippingAndColorCastQC: String(localized: "Auditing per-channel RGB clipping & white-balance color cast with Accelerate…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         }
     }
@@ -1706,6 +1730,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "sun.haze.fill"
         case .analyzePhotoDynamicRangeQC:
             "chart.bar.xaxis"
+        case .applyVideoCrossProcess:
+            "camera.filters"
+        case .applyVideoDiffusionGlow:
+            "sun.haze.fill"
+        case .applyVideoRadialDodgeBurn:
+            "light.max"
+        case .analyzeVideoTemporalFlickerQC:
+            "bolt.badge.checkmark.fill"
+        case .applyAudioPhaserEffect:
+            "waveform.path"
+        case .applyAudioMidSideEQ:
+            "slider.vertical.3"
+        case .applyAudioSoftClipper:
+            "waveform.badge.plus"
+        case .analyzeAudioPitchAndTuningQC:
+            "tuningfork"
+        case .applyPhotoBleachBypass:
+            "film.fill"
+        case .applyPhotoSunburstFlare:
+            "sun.max.fill"
+        case .applyPhotoGlitchScanlines:
+            "tv.fill"
+        case .analyzePhotoClippingAndColorCastQC:
+            "scope"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:
