@@ -1721,6 +1721,373 @@ nonisolated enum StudioImageIOAppleEngines {
         }
     }
 
+    // MARK: - 14. CoreImage Color-Vision Deficiency Accessibility Simulator (Viénot / Brettel Matrix)
+
+    struct ColorBlindnessResult: Sendable {
+        let outputs: [StudioOutputFile]
+        let modeLabel: String
+    }
+
+    static func simulateColorBlindness(
+        _ files: [IntentFile],
+        mode: String = "deuteranopia",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> ColorBlindnessResult {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.missingRequiredFile("image") }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let norm = mode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        // Accurate Viénot et al. (1999) RGB simulation matrices
+        func applyCVD(_ image: CIImage, type: String) -> CIImage {
+            let (rVec, gVec, bVec): (CIVector, CIVector, CIVector) = switch type {
+            case "protanopia", "protan":
+                (
+                    CIVector(x: 0.56667, y: 0.43333, z: 0.0, w: 0),
+                    CIVector(x: 0.55833, y: 0.44167, z: 0.0, w: 0),
+                    CIVector(x: 0.0, y: 0.24167, z: 0.75833, w: 0)
+                )
+            case "tritanopia", "tritan":
+                (
+                    CIVector(x: 0.95, y: 0.05, z: 0.0, w: 0),
+                    CIVector(x: 0.0, y: 0.43333, z: 0.56667, w: 0),
+                    CIVector(x: 0.0, y: 0.475, z: 0.525, w: 0)
+                )
+            case "achromatopsia", "mono", "grayscale":
+                (
+                    CIVector(x: 0.299, y: 0.587, z: 0.114, w: 0),
+                    CIVector(x: 0.299, y: 0.587, z: 0.114, w: 0),
+                    CIVector(x: 0.299, y: 0.587, z: 0.114, w: 0)
+                )
+            default: // deuteranopia
+                (
+                    CIVector(x: 0.625, y: 0.375, z: 0.0, w: 0),
+                    CIVector(x: 0.70, y: 0.30, z: 0.0, w: 0),
+                    CIVector(x: 0.0, y: 0.30, z: 0.70, w: 0)
+                )
+            }
+            return image.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": rVec,
+                "inputGVector": gVec,
+                "inputBVector": bVec,
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ])
+        }
+
+        let isQuad = norm.contains("quad") || norm.contains("all") || norm.contains("compare") || norm.contains("grid")
+        let modeLabel: String = if isQuad {
+            "2×2 Accessibility Comparison Sheet"
+        } else {
+            switch norm {
+            case "protanopia", "protan": "Protanopia (Red-Blind)"
+            case "tritanopia", "tritan": "Tritanopia (Blue-Blind)"
+            case "achromatopsia", "mono", "grayscale": "Achromatopsia (Monochromacy)"
+            default: "Deuteranopia (Green-Blind)"
+            }
+        }
+        let slug = isQuad ? "cvd_quad" : (norm.filter { $0.isLetter || $0.isNumber }.isEmpty ? "deuteranopia" : norm.filter { $0.isLetter || $0.isNumber })
+
+        var outputs: [StudioOutputFile] = []
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                      let cg = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let baseCI = CIImage(cgImage: cgImage)
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(
+                path: "\(stem)_\(slug)_\(UUID().uuidString.prefix(6)).png",
+                directoryHint: .notDirectory
+            )
+
+            if isQuad {
+                let maxTileW: CGFloat = 1200
+                let scale = min(1.0, maxTileW / CGFloat(max(1, cgImage.width)))
+                let tileW = max(120, Int((CGFloat(cgImage.width) * scale).rounded()))
+                let tileH = max(120, Int((CGFloat(cgImage.height) * scale).rounded()))
+                let pad = 16
+                let totalW = tileW * 2 + pad * 3
+                let totalH = tileH * 2 + pad * 3
+
+                guard let ctx = CGContext(
+                    data: nil,
+                    width: totalW,
+                    height: totalH,
+                    bitsPerComponent: 8,
+                    bytesPerRow: totalW * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { throw StudioAdvancedEngineError.exportFailed }
+
+                ctx.setFillColor(CGColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1.0))
+                ctx.fill(CGRect(x: 0, y: 0, width: totalW, height: totalH))
+
+                let tiles: [(String, CIImage, Int, Int)] = [
+                    ("Original", baseCI, pad, pad + tileH + pad),
+                    ("Protanopia", applyCVD(baseCI, type: "protanopia"), pad * 2 + tileW, pad + tileH + pad),
+                    ("Deuteranopia", applyCVD(baseCI, type: "deuteranopia"), pad, pad),
+                    ("Tritanopia", applyCVD(baseCI, type: "tritanopia"), pad * 2 + tileW, pad)
+                ]
+                for (_, ci, x, y) in tiles {
+                    if let tileCG = ciContext.createCGImage(ci, from: baseCI.extent) {
+                        ctx.draw(tileCG, in: CGRect(x: x, y: y, width: tileW, height: tileH))
+                    }
+                }
+                guard let sheetCG = ctx.makeImage() else { throw StudioAdvancedEngineError.exportFailed }
+                try writeCGImage(sheetCG, to: outURL, utType: UTType.png.identifier as CFString)
+            } else {
+                let simCI = applyCVD(baseCI, type: norm)
+                guard let outCG = ciContext.createCGImage(simCI, from: baseCI.extent) else {
+                    throw StudioAdvancedEngineError.exportFailed
+                }
+                try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            }
+
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_\(slug).png"))
+            onSubProgress?(Double(index + 1) / Double(max(1, files.count)))
+        }
+        return ColorBlindnessResult(outputs: outputs, modeLabel: modeLabel)
+    }
+
+    // MARK: - 15. Accelerate vDSP Pixel-Level Image Diff Heatmap & PSNR/MAE QA Comparator
+
+    struct ImageDiffHeatmapResult: Sendable {
+        let output: StudioOutputFile
+        let psnrDB: Double
+        let changedPercent: Double
+        let reportText: String
+    }
+
+    static func generateImageDiffHeatmap(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> ImageDiffHeatmapResult {
+        guard files.count >= 2 else { throw StudioAdvancedEngineError.needsAtLeastTwoImages }
+        let outputDir = try studioOutputDirectory()
+        let srcA = try materialize(files[0], fallbackExtension: "png")
+        let srcB = try materialize(files[1], fallbackExtension: "png")
+        defer {
+            if srcA.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: srcA.url) }
+            if srcB.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: srcB.url) }
+        }
+
+        let cgA: CGImage = try SecurityScopedResourceAccess.withAccess(to: srcA.url) {
+            guard let s = CGImageSourceCreateWithURL(srcA.url as CFURL, nil),
+                  let cg = CGImageSourceCreateImageAtIndex(s, 0, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        let cgB: CGImage = try SecurityScopedResourceAccess.withAccess(to: srcB.url) {
+            guard let s = CGImageSourceCreateWithURL(srcB.url as CFURL, nil),
+                  let cg = CGImageSourceCreateImageAtIndex(s, 0, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        onSubProgress?(0.2)
+
+        let maxDim = 2048
+        let rawW = max(cgA.width, cgB.width)
+        let rawH = max(cgA.height, cgB.height)
+        let scale = min(1.0, Double(maxDim) / Double(max(1, max(rawW, rawH))))
+        let w = max(16, Int((Double(rawW) * scale).rounded()))
+        let h = max(16, Int((Double(rawH) * scale).rounded()))
+        let pixelCount = w * h
+
+        func renderRGBA(_ cg: CGImage) throws -> [UInt8] {
+            var buf = [UInt8](repeating: 0, count: pixelCount * 4)
+            guard let ctx = CGContext(
+                data: &buf,
+                width: w,
+                height: h,
+                bitsPerComponent: 8,
+                bytesPerRow: w * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { throw StudioAdvancedEngineError.exportFailed }
+            ctx.interpolationQuality = .high
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return buf
+        }
+
+        let pxA = try renderRGBA(cgA)
+        let pxB = try renderRGBA(cgB)
+        onSubProgress?(0.45)
+
+        // Convert to Float and compute exact per-channel abs diffs via Accelerate vDSP
+        var fA = [Float](repeating: 0, count: pixelCount * 4)
+        var fB = [Float](repeating: 0, count: pixelCount * 4)
+        vDSP_vfltu8(pxA, 1, &fA, 1, vDSP_Length(pixelCount * 4))
+        vDSP_vfltu8(pxB, 1, &fB, 1, vDSP_Length(pixelCount * 4))
+
+        var diff = [Float](repeating: 0, count: pixelCount * 4)
+        vDSP_vsub(fB, 1, fA, 1, &diff, 1, vDSP_Length(pixelCount * 4))
+        vDSP_vabs(diff, 1, &diff, 1, vDSP_Length(pixelCount * 4))
+
+        var sumSqRGB: Double = 0
+        var sumAbsRGB: Double = 0
+        var changedPixels = 0
+        var maxDelta: Float = 0
+        var heatBuf = [UInt8](repeating: 255, count: pixelCount * 4)
+
+        for i in 0..<pixelCount {
+            let base = i * 4
+            let dr = diff[base]
+            let dg = diff[base + 1]
+            let db = diff[base + 2]
+            let meanD = (dr + dg + db) / 3.0
+            sumAbsRGB += Double(meanD)
+            sumSqRGB += Double(dr * dr + dg * dg + db * db) / 3.0
+            if meanD > maxDelta { maxDelta = meanD }
+            if meanD >= 4.0 { changedPixels += 1 }
+
+            // High-contrast inferno-style heatmap (dark slate -> purple -> orange -> bright yellow)
+            let normD = min(1.0, Double(meanD) / 64.0)
+            let bgLuma = (Double(pxA[base]) * 0.299 + Double(pxA[base + 1]) * 0.587 + Double(pxA[base + 2]) * 0.114) * 0.22
+            if normD < 0.04 {
+                let v = UInt8(max(0, min(255, bgLuma)))
+                heatBuf[base] = v
+                heatBuf[base + 1] = v
+                heatBuf[base + 2] = UInt8(min(255, Double(v) + 12))
+            } else if normD < 0.5 {
+                let t = (normD - 0.04) / 0.46
+                heatBuf[base] = UInt8(min(255, 80 + t * 175))
+                heatBuf[base + 1] = UInt8(min(255, 20 + t * 70))
+                heatBuf[base + 2] = UInt8(min(255, 160 - t * 120))
+            } else {
+                let t = (normD - 0.5) / 0.5
+                heatBuf[base] = 255
+                heatBuf[base + 1] = UInt8(min(255, 90 + t * 165))
+                heatBuf[base + 2] = UInt8(min(255, 40 + t * 180))
+            }
+            heatBuf[base + 3] = 255
+        }
+        onSubProgress?(0.8)
+
+        let mse = sumSqRGB / Double(max(1, pixelCount))
+        let mae = sumAbsRGB / Double(max(1, pixelCount))
+        let psnr: Double = mse <= 1e-9 ? 99.9 : (10.0 * log10((255.0 * 255.0) / mse))
+        let changedPct = (Double(changedPixels) / Double(max(1, pixelCount))) * 100.0
+
+        let outURL = outputDir.appending(
+            path: "image_diff_heatmap_\(UUID().uuidString.prefix(6)).png",
+            directoryHint: .notDirectory
+        )
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let provider = CGDataProvider(data: Data(heatBuf) as CFData),
+              let heatCG = CGImage(
+                  width: w,
+                  height: h,
+                  bitsPerComponent: 8,
+                  bitsPerPixel: 32,
+                  bytesPerRow: w * 4,
+                  space: colorSpace,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  provider: provider,
+                  decode: nil,
+                  shouldInterpolate: false,
+                  intent: .defaultIntent
+              ) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try writeCGImage(heatCG, to: outURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+
+        let report = """
+        ### Pixel-Level Visual Diff Report (Accelerate vDSP)
+        - **Image A:** `\(files[0].filename)` (\(cgA.width)×\(cgA.height))
+        - **Image B:** `\(files[1].filename)` (\(cgB.width)×\(cgB.height))
+        - **Comparison Grid:** \(w)×\(h)
+        - **PSNR:** \(mse <= 1e-9 ? "∞ dB (Pixel-Identical)" : String(format: "%.2f dB", psnr))
+        - **Mean Absolute Error (MAE):** \(String(format: "%.2f / 255", mae))
+        - **Changed Pixels (Δ ≥ 4):** \(String(format: "%.2f%%", changedPct)) (\(changedPixels) / \(pixelCount))
+        - **Max Pixel Delta:** \(String(format: "%.1f / 255", maxDelta))
+        """
+        return ImageDiffHeatmapResult(
+            output: makeOutputFile(url: outURL, filename: "image_diff_heatmap.png"),
+            psnrDB: psnr,
+            changedPercent: changedPct,
+            reportText: report
+        )
+    }
+
+    // MARK: - 16. CoreImage Metal Atmospheric Dehaze & Local Micro-Contrast Clarity
+
+    static func dehazeAndLocalClarity(
+        _ files: [IntentFile],
+        strength: Double = 0.65,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.missingRequiredFile("image") }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let amt = max(0.15, min(strength, 1.0))
+
+        var outputs: [StudioOutputFile] = []
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                      let cg = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            var img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+
+            // 1. Atmospheric black-point dehaze tone curve (pulls lifted milky blacks down while keeping highlights crisp)
+            let blackLift = 0.045 * amt
+            img = img.applyingFilter("CIToneCurve", parameters: [
+                "inputPoint0": CIVector(x: 0.0, y: 0.0),
+                "inputPoint1": CIVector(x: 0.25, y: max(0.12, 0.25 - blackLift * 1.4)),
+                "inputPoint2": CIVector(x: 0.50, y: 0.50 + 0.02 * amt),
+                "inputPoint3": CIVector(x: 0.75, y: min(0.84, 0.75 + 0.03 * amt)),
+                "inputPoint4": CIVector(x: 1.0, y: 1.0)
+            ])
+
+            // 2. Shadow & Highlight dynamic range recovery
+            img = img.applyingFilter("CIHighlightShadowAdjust", parameters: [
+                "inputHighlightAmount": max(0.65, 1.0 - 0.22 * amt),
+                "inputShadowAmount": 0.28 * amt,
+                "inputRadius": 2.0
+            ])
+
+            // 3. Large-radius local micro-contrast (clarity) + subtle vibrance restore
+            img = img.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 28.0,
+                kCIInputIntensityKey: 0.42 * amt
+            ])
+            img = img.applyingFilter("CIVibrance", parameters: [
+                "inputAmount": 0.28 * amt
+            ])
+
+            guard let outCG = ciContext.createCGImage(img.cropped(to: extent), from: extent) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(
+                path: "\(stem)_dehazed_\(UUID().uuidString.prefix(6)).png",
+                directoryHint: .notDirectory
+            )
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_dehazed.png"))
+            onSubProgress?(Double(index + 1) / Double(max(1, files.count)))
+        }
+        return outputs
+    }
+
     private static func studioOutputDirectory() throws -> URL {
         let dir = URL.temporaryDirectory.appending(path: "StudioOutputs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)

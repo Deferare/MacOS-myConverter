@@ -1,3 +1,4 @@
+import Accelerate
 import AppIntents
 import AVFoundation
 import CoreGraphics
@@ -4581,83 +4582,15 @@ nonisolated enum StudioVideoToolboxAppleEngines {
             }
         }()
 
-        let outputDir = try studioOutputDirectory()
-        let isVideo = StudioWorkspaceModel.isVideoFile(file)
-        let src = try materialize(file, fallbackExtension: isVideo ? "mp4" : "m4a")
-        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
-
-        let stem = safeStem(from: file.filename, fallback: "audio")
         let slug = normalized.filter { $0.isLetter || $0.isNumber }
-        let wavURL = URL.temporaryDirectory.appending(
-            path: "studio_eq_in_\(UUID().uuidString.prefix(8)).caf",
-            directoryHint: .notDirectory
-        )
-        let eqCAFURL = URL.temporaryDirectory.appending(
-            path: "studio_eq_out_\(UUID().uuidString.prefix(8)).caf",
-            directoryHint: .notDirectory
-        )
-        defer {
-            try? OutputPathUtilities.removeFileIfExists(at: wavURL)
-            try? OutputPathUtilities.removeFileIfExists(at: eqCAFURL)
-        }
-
-        let inputForEngineURL: URL = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
-            if !isVideo, (try? AVAudioFile(forReading: src.url)) != nil {
-                return src.url
-            }
-            let asset = AVURLAsset(url: src.url)
-            guard let audioTrack = try await asset.loadTracks(withMediaType: .audio).first else {
-                throw StudioAdvancedEngineError.noAudioTrackFound
-            }
-            let reader = try AVAssetReader(asset: asset)
-            let pcmSettings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: 48000,
-                AVNumberOfChannelsKey: 2,
-                AVLinearPCMBitDepthKey: 32,
-                AVLinearPCMIsFloatKey: true,
-                AVLinearPCMIsNonInterleaved: false
-            ]
-            let trackOut = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: pcmSettings)
-            guard reader.canAdd(trackOut) else { throw StudioAdvancedEngineError.exportFailed }
-            reader.add(trackOut)
-            guard reader.startReading() else { throw StudioAdvancedEngineError.exportFailed }
-
-            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
-            let outFile = try AVAudioFile(forWriting: wavURL, settings: format.settings)
-            while let sb = trackOut.copyNextSampleBuffer() {
-                try Task.checkCancellation()
-                guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
-                let byteLen = CMBlockBufferGetDataLength(block)
-                let frameCount = AVAudioFrameCount(byteLen / (MemoryLayout<Float>.size * 2))
-                guard frameCount > 0, let pcmBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { continue }
-                pcmBuf.frameLength = frameCount
-                var interleaved = [Float](repeating: 0, count: Int(frameCount) * 2)
-                interleaved.withUnsafeMutableBytes { raw in
-                    if let base = raw.baseAddress {
-                        _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: byteLen, destination: base)
-                    }
-                }
-                if let ch = pcmBuf.floatChannelData {
-                    for i in 0..<Int(frameCount) {
-                        ch[0][i] = interleaved[i * 2]
-                        ch[1][i] = interleaved[i * 2 + 1]
-                    }
-                }
-                try outFile.write(from: pcmBuf)
-            }
-            return wavURL
-        }
-        onSubProgress?(0.25)
-
-        try SecurityScopedResourceAccess.withAccess(to: inputForEngineURL) {
-            let sourceFile = try AVAudioFile(forReading: inputForEngineURL)
-            let format = sourceFile.processingFormat
-            let totalFrames = sourceFile.length
-            guard totalFrames > 0 else { throw StudioAdvancedEngineError.noAudioTrackFound }
-
-            let engine = AVAudioEngine()
-            let player = AVAudioPlayerNode()
+        let suffix = "eq_\(slug.isEmpty ? "vocal" : slug)"
+        return try await runOfflineAVAudioUnitPipeline(
+            file,
+            outputSuffix: suffix,
+            detailLabel: "AVAudioUnitEQ 5-Band · \(presetLabel)",
+            tailSeconds: 0.0,
+            onSubProgress: onSubProgress
+        ) {
             let eq = AVAudioUnitEQ(numberOfBands: bands.count)
             for (idx, spec) in bands.enumerated() {
                 let b = eq.bands[idx]
@@ -4667,77 +4600,8 @@ nonisolated enum StudioVideoToolboxAppleEngines {
                 b.gain = spec.gain
                 b.bypass = false
             }
-
-            engine.attach(player)
-            engine.attach(eq)
-            engine.connect(player, to: eq, format: format)
-            engine.connect(eq, to: engine.mainMixerNode, format: format)
-
-            let maxFrames: AVAudioFrameCount = 4096
-            try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: maxFrames)
-            try engine.start()
-
-            player.scheduleFile(sourceFile, at: nil)
-            player.play()
-
-            let outputFile = try AVAudioFile(forWriting: eqCAFURL, settings: format.settings)
-            guard let renderBuffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: maxFrames) else {
-                throw StudioAdvancedEngineError.exportFailed
-            }
-
-            while engine.manualRenderingSampleTime < totalFrames {
-                try Task.checkCancellation()
-                let remaining = totalFrames - engine.manualRenderingSampleTime
-                let framesToRender = min(maxFrames, AVAudioFrameCount(remaining))
-                let status = try engine.renderOffline(framesToRender, to: renderBuffer)
-                switch status {
-                case .success:
-                    try outputFile.write(from: renderBuffer)
-                case .insufficientDataFromInputNode:
-                    break
-                case .cannotDoInCurrentContext:
-                    continue
-                case .error:
-                    throw StudioAdvancedEngineError.exportFailed
-                @unknown default:
-                    break
-                }
-                let frac = Double(engine.manualRenderingSampleTime) / Double(max(1, totalFrames))
-                onSubProgress?(0.25 + 0.55 * min(1.0, frac))
-            }
-            player.stop()
-            engine.stop()
+            return eq
         }
-
-        let m4aURL = outputDir.appending(
-            path: "\(stem)_eq_\(slug.isEmpty ? "vocal" : slug)_\(UUID().uuidString.prefix(6)).m4a",
-            directoryHint: .notDirectory
-        )
-        let eqAsset = AVURLAsset(url: eqCAFURL)
-        guard let exporter = AVAssetExportSession(asset: eqAsset, presetName: AVAssetExportPresetAppleM4A) else {
-            throw StudioAdvancedEngineError.exportFailed
-        }
-        try await exporter.export(to: m4aURL, as: .m4a)
-
-        let label = "AVAudioUnitEQ 5-Band · \(presetLabel)"
-        if isVideo {
-            let eqIntent = IntentFile(fileURL: m4aURL, filename: "eq.m4a", type: .mpeg4Audio)
-            let muxed = try await StudioNativeMediaOperations.muxVideo(file, withAudio: eqIntent)
-            try? OutputPathUtilities.removeFileIfExists(at: m4aURL)
-            onSubProgress?(1.0)
-            return VideoEnhanceOutput(
-                output: muxed,
-                usedHardwareVTFrameProcessor: true,
-                detailLabel: label
-            )
-        }
-
-        onSubProgress?(1.0)
-        return VideoEnhanceOutput(
-            output: makeOutputFile(url: m4aURL, filename: "\(stem)_eq_\(slug.isEmpty ? "vocal" : slug).m4a"),
-            usedHardwareVTFrameProcessor: true,
-            detailLabel: label
-        )
     }
 
     // MARK: - 35. FFmpeg Silence-Based Audio Track Splitter (Podcast / Lecture / Album Auto-Split)
@@ -5492,6 +5356,868 @@ nonisolated enum StudioVideoToolboxAppleEngines {
         // ~12 Mbps for 1080p30, ~36 Mbps for 4K30, scaled cleanly for 60/120fps
         let raw = pixels * 5.8 * fpsFactor
         return Int(max(2_500_000, min(raw, 80_000_000)))
+    }
+
+    // MARK: - 36. Apple Silicon VideoToolbox NLE Editing Proxy Generator (ProRes Proxy / H.264 Intra 720p)
+
+    static func generateEditProxyVideo(
+        _ file: IntentFile,
+        profile: String = "proresProxy",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let norm = profile.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let isH264Proxy = norm.contains("h264") || norm.contains("720") || norm.contains("light") || norm.contains("fast")
+        let isProResLT = norm == "proreslt" || norm == "lt"
+        let ext = isH264Proxy ? "mp4" : "mov"
+        let slug = isH264Proxy ? "proxy_720p_h264" : (isProResLT ? "proxy_prores_lt" : "proxy_prores")
+        let outURL = outputDir.appending(
+            path: "\(stem)_\(slug)_\(UUID().uuidString.prefix(6)).\(ext)",
+            directoryHint: .notDirectory
+        )
+        onSubProgress?(0.15)
+
+        try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedURL in
+            let args: [String]
+            if isH264Proxy {
+                args = [
+                    "-hide_banner", "-y",
+                    "-i", stagedURL.path(percentEncoded: false),
+                    "-vf", "scale=-2:'min(720,ih)':flags=lanczos",
+                    "-c:v", "h264_videotoolbox", "-b:v", "4500k", "-g", "15", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart",
+                    outURL.path(percentEncoded: false)
+                ]
+            } else {
+                let vtProfile = isProResLT ? "1" : "0" // 0 = ProRes 422 Proxy, 1 = ProRes 422 LT
+                args = [
+                    "-hide_banner", "-y",
+                    "-i", stagedURL.path(percentEncoded: false),
+                    "-vf", "scale=-2:'min(1080,ih)':flags=lanczos",
+                    "-c:v", "prores_videotoolbox", "-profile:v", vtProfile, "-pix_fmt", "yuv422p10le",
+                    "-c:a", "pcm_s16le",
+                    "-movflags", "+faststart",
+                    outURL.path(percentEncoded: false)
+                ]
+            }
+            let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+            guard res.terminationStatus == 0, FileManager.default.fileExists(atPath: outURL.path(percentEncoded: false)) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+        }
+        onSubProgress?(1.0)
+        let label = isH264Proxy
+            ? "VideoToolbox H.264 720p Fast-Seek Proxy"
+            : (isProResLT ? "VideoToolbox ProRes 422 LT Proxy" : "VideoToolbox ProRes 422 Proxy")
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_\(slug).\(ext)"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 37. FFmpeg Broadcast QC Blackout & Freeze-Frame Detector
+
+    struct VideoQCAnomalyReport: Sendable {
+        let blackCount: Int
+        let freezeCount: Int
+        let reportText: String
+    }
+
+    static func detectVideoBlackAndFreezeFrames(
+        _ file: IntentFile,
+        blackDuration: Double = 0.5,
+        freezeDuration: Double = 1.5,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoQCAnomalyReport {
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let clampedBlack = max(0.1, min(blackDuration, 10.0))
+        let clampedFreeze = max(0.3, min(freezeDuration, 30.0))
+        onSubProgress?(0.15)
+
+        let log: String = try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedURL in
+            let vf = String(format: "blackdetect=d=%.2f:pix_th=0.10,freezedetect=n=-60dB:d=%.2f", clampedBlack, clampedFreeze)
+            let args = [
+                "-hide_banner", "-nostats",
+                "-i", stagedURL.path(percentEncoded: false),
+                "-vf", vf,
+                "-an", "-f", "null", "-"
+            ]
+            let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+            return res.output
+        }
+        onSubProgress?(0.85)
+
+        struct Interval { let start: Double; let end: Double; let duration: Double }
+        var blacks: [Interval] = []
+        var freezes: [Interval] = []
+
+        let blackRegex = try? NSRegularExpression(
+            pattern: #"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)"#
+        )
+        let freezeStartRegex = try? NSRegularExpression(pattern: #"freeze_start:\s*([0-9.]+)"#)
+        let freezeEndRegex = try? NSRegularExpression(pattern: #"freeze_end:\s*([0-9.]+)"#)
+        let freezeDurRegex = try? NSRegularExpression(pattern: #"freeze_duration:\s*([0-9.]+)"#)
+
+        var pendingFreezeStart: Double?
+        var pendingFreezeDur: Double?
+        for line in log.split(whereSeparator: \.isNewline) {
+            let str = String(line)
+            let nsRange = NSRange(str.startIndex..., in: str)
+            if let r = blackRegex, let m = r.firstMatch(in: str, range: nsRange),
+               let r1 = Range(m.range(at: 1), in: str), let s = Double(str[r1]),
+               let r2 = Range(m.range(at: 2), in: str), let e = Double(str[r2]),
+               let r3 = Range(m.range(at: 3), in: str), let d = Double(str[r3]) {
+                blacks.append(Interval(start: s, end: e, duration: d))
+            }
+            if let r = freezeStartRegex, let m = r.firstMatch(in: str, range: nsRange),
+               let r1 = Range(m.range(at: 1), in: str), let val = Double(str[r1]) {
+                pendingFreezeStart = val
+            }
+            if let r = freezeDurRegex, let m = r.firstMatch(in: str, range: nsRange),
+               let r1 = Range(m.range(at: 1), in: str), let val = Double(str[r1]) {
+                pendingFreezeDur = val
+            }
+            if let r = freezeEndRegex, let m = r.firstMatch(in: str, range: nsRange),
+               let r1 = Range(m.range(at: 1), in: str), let endVal = Double(str[r1]) {
+                let startVal = pendingFreezeStart ?? max(0, endVal - (pendingFreezeDur ?? clampedFreeze))
+                let durVal = pendingFreezeDur ?? max(0, endVal - startVal)
+                freezes.append(Interval(start: startVal, end: endVal, duration: durVal))
+                pendingFreezeStart = nil
+                pendingFreezeDur = nil
+            }
+        }
+
+        func fmt(_ sec: Double) -> String {
+            let total = Int(sec.rounded(.down))
+            let h = total / 3600
+            let m = (total % 3600) / 60
+            let s = sec - Double(h * 3600 + m * 60)
+            return h > 0 ? String(format: "%02d:%02d:%05.2f", h, m, s) : String(format: "%02d:%05.2f", m, s)
+        }
+
+        var lines: [String] = [
+            "### Broadcast QC: Blackout & Freeze-Frame Report — `\(file.filename)`",
+            "- **Thresholds:** Blackout ≥ \(String(format: "%.2fs", clampedBlack)) · Freeze ≥ \(String(format: "%.2fs", clampedFreeze))",
+            "- **Summary:** \(blacks.count) blackout(s) · \(freezes.count) frozen-frame interval(s)",
+            "- **Status:** " + (blacks.isEmpty && freezes.isEmpty ? "PASS (no blackouts or freezes detected)" : "REVIEW RECOMMENDED")
+        ]
+        if !blacks.isEmpty {
+            lines.append("\n#### Black Frames")
+            for (i, b) in blacks.prefix(30).enumerated() {
+                lines.append("\(i + 1). `\(fmt(b.start))` → `\(fmt(b.end))` (\(String(format: "%.2fs", b.duration)))")
+            }
+        }
+        if !freezes.isEmpty {
+            lines.append("\n#### Frozen Frames")
+            for (i, f) in freezes.prefix(30).enumerated() {
+                lines.append("\(i + 1). `\(fmt(f.start))` → `\(fmt(f.end))` (\(String(format: "%.2fs", f.duration)))")
+            }
+        }
+        onSubProgress?(1.0)
+        return VideoQCAnomalyReport(
+            blackCount: blacks.count,
+            freezeCount: freezes.count,
+            reportText: lines.joined(separator: "\n")
+        )
+    }
+
+    // MARK: - 38. CoreImage Metal Cinematic Film Grain & Vignette
+
+    static func applyVideoVignetteAndGrain(
+        _ file: IntentFile,
+        style: String = "cinema35mm",
+        intensity: Double = 0.65,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let norm = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = Float(max(0.15, min(intensity, 1.0)))
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let outURL = outputDir.appending(
+            path: "\(stem)_film_\(norm.filter { $0.isLetter || $0.isNumber })_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let styleLabel: String = switch norm {
+        case "16mm", "vintage16mm", "super16": "16mm Vintage Grain"
+        case "noir", "bw", "monochrome": "Noir Film Grain"
+        case "warm", "kodak", "gold": "Warm Kodak Film"
+        default: "35mm Cinema Film"
+        }
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let composition = try await makeFilteredVideoComposition(for: asset) { params in
+                var img = params.sourceImage
+                let extent = img.extent
+
+                if norm == "noir" || norm == "bw" || norm == "monochrome" {
+                    img = img.applyingFilter("CIPhotoEffectNoir")
+                } else if norm == "warm" || norm == "kodak" || norm == "gold" {
+                    img = img.applyingFilter("CITemperatureAndTint", parameters: [
+                        "inputNeutral": CIVector(x: 6500, y: 0),
+                        "inputTargetNeutral": CIVector(x: 5600, y: 0)
+                    ])
+                } else {
+                    img = img.applyingFilter("CIColorControls", parameters: [
+                        kCIInputContrastKey: 1.0 + 0.12 * amt,
+                        kCIInputSaturationKey: 1.0 - 0.12 * amt
+                    ])
+                }
+
+                let vigIntensity = Double(1.4 * amt)
+                let vigRadius = Double(max(1.2, 2.2 - 0.6 * amt))
+                img = img.applyingFilter("CIVignette", parameters: [
+                    kCIInputIntensityKey: vigIntensity,
+                    kCIInputRadiusKey: vigRadius
+                ])
+
+                let t = CMTimeGetSeconds(params.compositionTime)
+                let shiftX = CGFloat((t * 173.0).truncatingRemainder(dividingBy: 512.0))
+                let shiftY = CGFloat((t * 257.0).truncatingRemainder(dividingBy: 512.0))
+                let grainScale: CGFloat = (norm == "16mm" || norm == "vintage16mm" || norm == "super16") ? 1.8 : 1.0
+                if let noise = CIFilter(name: "CIRandomGenerator")?.outputImage {
+                    let monoNoise = noise
+                        .transformed(by: CGAffineTransform(translationX: shiftX, y: shiftY).scaledBy(x: grainScale, y: grainScale))
+                        .cropped(to: extent)
+                        .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.0, kCIInputContrastKey: 1.4])
+                    let grainAlpha = CGFloat(0.11 * amt)
+                    let tintedNoise = monoNoise.applyingFilter("CIColorMatrix", parameters: [
+                        "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                        "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                        "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
+                        "inputAVector": CIVector(x: 0, y: 0, z: 0, w: grainAlpha)
+                    ])
+                    img = tintedNoise.applyingFilter("CISoftLightBlendMode", parameters: [
+                        kCIInputBackgroundImageKey: img
+                    ]).cropped(to: extent)
+                }
+                return img
+            }
+
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.videoComposition = composition
+            onSubProgress?(0.2)
+            try await exporter.export(to: outURL, as: .mp4)
+        }
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_film_grain.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "Metal CoreImage · \(styleLabel)"
+        )
+    }
+
+    // MARK: - 39. Native AVFoundation + CoreText Broadcast Lower-Third Chyron Overlay
+
+    static func burnLowerThirdTitle(
+        _ file: IntentFile,
+        name: String,
+        subtitle: String?,
+        startSeconds: Double = 1.0,
+        durationSeconds: Double = 5.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "Speaker"
+            : name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanSubtitle = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tStart = max(0.0, startSeconds)
+        let tDur = max(1.0, min(durationSeconds, 30.0))
+        let tEnd = tStart + tDur
+        let fadeDur = min(0.45, tDur * 0.2)
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let outURL = outputDir.appending(
+            path: "\(stem)_lowerthird_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let natural = try await track.load(.naturalSize)
+            let pref = try await track.load(.preferredTransform)
+            let transformed = natural.applying(pref)
+            let renderW = max(320, abs(transformed.width))
+            let renderH = max(240, abs(transformed.height))
+
+            let cardImage = renderLowerThirdBadgeCGImage(
+                name: cleanName,
+                subtitle: (cleanSubtitle?.isEmpty == false) ? cleanSubtitle : nil,
+                videoWidth: renderW,
+                videoHeight: renderH
+            )
+            let badgeCI = cardImage.map { CIImage(cgImage: $0) }
+
+            let composition = try await makeFilteredVideoComposition(for: asset) { params in
+                let base = params.sourceImage
+                guard let badgeCI else { return base }
+                let t = CMTimeGetSeconds(params.compositionTime)
+                guard t >= tStart && t <= tEnd else { return base }
+
+                let alpha: CGFloat
+                if t < tStart + fadeDur {
+                    let u = (t - tStart) / fadeDur
+                    alpha = CGFloat(u * u * (3 - 2 * u))
+                } else if t > tEnd - fadeDur {
+                    let u = (tEnd - t) / fadeDur
+                    alpha = CGFloat(u * u * (3 - 2 * u))
+                } else {
+                    alpha = 1.0
+                }
+                let marginX = max(24, base.extent.width * 0.04)
+                let marginY = max(24, base.extent.height * 0.065)
+                let slideOffset = (1.0 - alpha) * -18.0
+                let positioned = badgeCI
+                    .applyingFilter("CIColorMatrix", parameters: [
+                        "inputAVector": CIVector(x: 0, y: 0, z: 0, w: alpha)
+                    ])
+                    .transformed(by: CGAffineTransform(translationX: marginX + slideOffset, y: marginY))
+                return positioned.composited(over: base).cropped(to: base.extent)
+            }
+
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.videoComposition = composition
+            onSubProgress?(0.2)
+            try await exporter.export(to: outURL, as: .mp4)
+        }
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_lowerthird.mp4"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: "CoreText Lower-Third · \(cleanName)"
+        )
+    }
+
+    private static func renderLowerThirdBadgeCGImage(
+        name: String,
+        subtitle: String?,
+        videoWidth: CGFloat,
+        videoHeight: CGFloat
+    ) -> CGImage? {
+        let baseSize = max(18, min(42, videoHeight * 0.036))
+        let subSize = max(13, baseSize * 0.62)
+        let maxCardW = min(videoWidth * 0.72, 920)
+        let accentW: CGFloat = max(6, baseSize * 0.24)
+        let padX: CGFloat = max(18, baseSize * 0.65)
+        let padY: CGFloat = max(12, baseSize * 0.45)
+
+        let titleFont = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, baseSize, nil)
+        let subFont = CTFontCreateWithName("HelveticaNeue-Medium" as CFString, subSize, nil)
+        let whiteColor = CGColor(red: 1, green: 1, blue: 1, alpha: 0.98)
+        let mutedColor = CGColor(red: 0.82, green: 0.88, blue: 0.96, alpha: 0.94)
+
+        let titleAttr = NSAttributedString(
+            string: name,
+            attributes: [
+                kCTFontAttributeName as NSAttributedString.Key: titleFont,
+                kCTForegroundColorAttributeName as NSAttributedString.Key: whiteColor
+            ]
+        )
+        let titleLine = CTLineCreateWithAttributedString(titleAttr)
+        let titleBounds = CTLineGetBoundsWithOptions(titleLine, .useGlyphPathBounds)
+
+        var subLine: CTLine?
+        var subBounds: CGRect = .zero
+        if let subtitle, !subtitle.isEmpty {
+            let subAttr = NSAttributedString(
+                string: subtitle,
+                attributes: [
+                    kCTFontAttributeName as NSAttributedString.Key: subFont,
+                    kCTForegroundColorAttributeName as NSAttributedString.Key: mutedColor
+                ]
+            )
+            let line = CTLineCreateWithAttributedString(subAttr)
+            subLine = line
+            subBounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        }
+
+        let textW = max(titleBounds.width, subBounds.width)
+        let cardW = min(maxCardW, ceil(accentW + padX * 2.2 + textW))
+        let lineGap: CGFloat = subLine != nil ? max(6, baseSize * 0.25) : 0
+        let cardH = ceil(padY * 2 + titleBounds.height + (subLine != nil ? (subBounds.height + lineGap) : 0) + 10)
+
+        let w = max(64, Int(cardW))
+        let h = max(48, Int(cardH))
+        guard let ctx = CGContext(
+            data: nil,
+            width: w,
+            height: h,
+            bitsPerComponent: 8,
+            bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        let rect = CGRect(x: 0, y: 0, width: CGFloat(w), height: CGFloat(h))
+        let corner = min(14, CGFloat(h) * 0.22)
+        let bgPath = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
+        ctx.addPath(bgPath)
+        ctx.setFillColor(CGColor(red: 0.06, green: 0.08, blue: 0.13, alpha: 0.84))
+        ctx.fillPath()
+
+        let accentRect = CGRect(x: 0, y: 0, width: accentW, height: CGFloat(h))
+        ctx.saveGState()
+        ctx.addPath(bgPath)
+        ctx.clip()
+        ctx.setFillColor(CGColor(red: 0.22, green: 0.62, blue: 1.0, alpha: 1.0))
+        ctx.fill(accentRect)
+        ctx.restoreGState()
+
+        ctx.textMatrix = .identity
+        let textX = accentW + padX
+        if let subLine {
+            let subY = padY + 4
+            ctx.textPosition = CGPoint(x: textX, y: subY)
+            CTLineDraw(subLine, ctx)
+            let titleY = subY + subBounds.height + lineGap + 2
+            ctx.textPosition = CGPoint(x: textX, y: titleY)
+            CTLineDraw(titleLine, ctx)
+        } else {
+            let titleY = (CGFloat(h) - titleBounds.height) * 0.5 + 2
+            ctx.textPosition = CGPoint(x: textX, y: titleY)
+            CTLineDraw(titleLine, ctx)
+        }
+        return ctx.makeImage()
+    }
+
+    // MARK: - 40. FFmpeg Broadcast Dynamics Compressor & Brickwall Peak Limiter
+
+    static func compressAndLimitAudio(
+        _ file: IntentFile,
+        preset: String = "podcast",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+        let outputDir = try studioOutputDirectory()
+        let isVideo = StudioWorkspaceModel.isVideoFile(file)
+        let src = try materialize(file, fallbackExtension: isVideo ? "mp4" : "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let norm = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let (filterChain, presetLabel): (String, String) = switch norm {
+        case "vocal", "voice":
+            ("acompressor=threshold=-20dB:ratio=3.5:attack=8:release=140:makeup=3dB,alimiter=limit=-1.0dB:attack=3:release=50", "Vocal Leveller")
+        case "broadcast", "radio":
+            ("acompressor=threshold=-22dB:ratio=5:attack=5:release=120:makeup=5dB,alimiter=limit=-1.0dB:attack=2:release=40", "Broadcast Limiter")
+        case "punchy", "music", "master":
+            ("acompressor=threshold=-16dB:ratio=3:attack=15:release=180:makeup=2.5dB,alimiter=limit=-0.8dB:attack=5:release=60", "Punchy Bus Comp")
+        case "gentle", "soft":
+            ("acompressor=threshold=-18dB:ratio=2:attack=20:release=220:makeup=1.5dB,alimiter=limit=-1.0dB:attack=5:release=80", "Gentle Glue Comp")
+        default: // podcast
+            ("highpass=f=75,acompressor=threshold=-21dB:ratio=4:attack=10:release=160:makeup=4dB,alimiter=limit=-1.0dB:attack=3:release=50", "Podcast Dynamics")
+        }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let slug = norm.filter { $0.isLetter || $0.isNumber }
+        let m4aURL = outputDir.appending(
+            path: "\(stem)_comp_\(slug.isEmpty ? "podcast" : slug)_\(UUID().uuidString.prefix(6)).m4a",
+            directoryHint: .notDirectory
+        )
+        onSubProgress?(0.2)
+
+        try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedURL in
+            let args = [
+                "-hide_banner", "-y",
+                "-i", stagedURL.path(percentEncoded: false),
+                "-vn",
+                "-af", filterChain,
+                "-c:a", "aac", "-b:a", "256k",
+                m4aURL.path(percentEncoded: false)
+            ]
+            let res = try await ffmpegContext.runtime.runCommand(arguments: args, outputLineHandler: nil)
+            guard res.terminationStatus == 0, FileManager.default.fileExists(atPath: m4aURL.path(percentEncoded: false)) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+        }
+        onSubProgress?(0.85)
+
+        let label = "Dynamics Compressor & Limiter · \(presetLabel)"
+        if isVideo {
+            let intent = IntentFile(fileURL: m4aURL, filename: "comp.m4a", type: .mpeg4Audio)
+            let muxed = try await StudioNativeMediaOperations.muxVideo(file, withAudio: intent)
+            try? OutputPathUtilities.removeFileIfExists(at: m4aURL)
+            onSubProgress?(1.0)
+            return VideoEnhanceOutput(output: muxed, usedHardwareVTFrameProcessor: true, detailLabel: label)
+        }
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_comp_\(slug.isEmpty ? "podcast" : slug).m4a"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 41. Apple Accelerate vDSP Stereo Imaging & Channel Processor
+
+    static func applyAudioStereoProcessor(
+        _ file: IntentFile,
+        mode: String = "widen",
+        width: Double = 1.45,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let isVideo = StudioWorkspaceModel.isVideoFile(file)
+        let src = try materialize(file, fallbackExtension: isVideo ? "mp4" : "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let norm = mode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let clampedWidth = Float(max(0.0, min(width, 2.5)))
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let slug = norm.filter { $0.isLetter || $0.isNumber }
+        let pcmInURL = URL.temporaryDirectory.appending(
+            path: "studio_stereo_in_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        let pcmOutURL = URL.temporaryDirectory.appending(
+            path: "studio_stereo_out_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: pcmInURL)
+            try? OutputPathUtilities.removeFileIfExists(at: pcmOutURL)
+        }
+
+        let inputURL = try await prepareStereoPCMForAudioProcessing(srcURL: src.url, isVideo: isVideo, tempCAFURL: pcmInURL)
+        onSubProgress?(0.25)
+
+        let modeLabel: String = switch norm {
+        case "mono", "folddown": "Mono Fold-Down"
+        case "swaplr", "swap": "Swap L/R Channels"
+        case "leftonly", "left": "Left Channel Only"
+        case "rightonly", "right": "Right Channel Only"
+        case "karaoke", "karaokecentercancel", "centercancel": "Mid/Side Center Cancel"
+        default: String(format: "vDSP Stereo Widen (%.2fx)", clampedWidth)
+        }
+
+        try SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            let sourceFile = try AVAudioFile(forReading: inputURL)
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sourceFile.processingFormat.sampleRate, channels: 2, interleaved: false)!
+            let outFile = try AVAudioFile(forWriting: pcmOutURL, settings: format.settings)
+            let totalFrames = sourceFile.length
+            guard totalFrames > 0 else { throw StudioAdvancedEngineError.noAudioTrackFound }
+
+            let chunkSize: AVAudioFrameCount = 8192
+            guard let readBuf = AVAudioPCMBuffer(pcmFormat: sourceFile.processingFormat, frameCapacity: chunkSize),
+                  let writeBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkSize) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            var processed: AVAudioFramePosition = 0
+            while sourceFile.framePosition < totalFrames {
+                try Task.checkCancellation()
+                try sourceFile.read(into: readBuf, frameCount: chunkSize)
+                let n = Int(readBuf.frameLength)
+                guard n > 0 else { break }
+                writeBuf.frameLength = readBuf.frameLength
+
+                guard let inCh = readBuf.floatChannelData, let outCh = writeBuf.floatChannelData else { break }
+                let leftIn = inCh[0]
+                let rightIn = sourceFile.processingFormat.channelCount >= 2 ? inCh[1] : inCh[0]
+                let leftOut = outCh[0]
+                let rightOut = outCh[1]
+                let count = vDSP_Length(n)
+
+                var half: Float = 0.5
+                switch norm {
+                case "mono", "folddown":
+                    vDSP_vadd(leftIn, 1, rightIn, 1, leftOut, 1, count)
+                    vDSP_vsmul(leftOut, 1, &half, leftOut, 1, count)
+                    rightOut.update(from: leftOut, count: n)
+                case "swaplr", "swap":
+                    leftOut.update(from: rightIn, count: n)
+                    rightOut.update(from: leftIn, count: n)
+                case "leftonly", "left":
+                    leftOut.update(from: leftIn, count: n)
+                    rightOut.update(from: leftIn, count: n)
+                case "rightonly", "right":
+                    leftOut.update(from: rightIn, count: n)
+                    rightOut.update(from: rightIn, count: n)
+                case "karaoke", "karaokecentercancel", "centercancel":
+                    vDSP_vsub(rightIn, 1, leftIn, 1, leftOut, 1, count)
+                    vDSP_vsmul(leftOut, 1, &half, leftOut, 1, count)
+                    rightOut.update(from: leftOut, count: n)
+                default:
+                    var mid = [Float](repeating: 0, count: n)
+                    var side = [Float](repeating: 0, count: n)
+                    vDSP_vadd(leftIn, 1, rightIn, 1, &mid, 1, count)
+                    vDSP_vsmul(mid, 1, &half, &mid, 1, count)
+                    vDSP_vsub(rightIn, 1, leftIn, 1, &side, 1, count)
+                    var sideGain: Float = 0.5 * clampedWidth
+                    vDSP_vsmul(side, 1, &sideGain, &side, 1, count)
+                    vDSP_vadd(mid, 1, side, 1, leftOut, 1, count)
+                    vDSP_vsub(side, 1, mid, 1, rightOut, 1, count)
+                }
+
+                var low: Float = -0.99
+                var high: Float = 0.99
+                vDSP_vclip(leftOut, 1, &low, &high, leftOut, 1, count)
+                vDSP_vclip(rightOut, 1, &low, &high, rightOut, 1, count)
+
+                try outFile.write(from: writeBuf)
+                processed += AVAudioFramePosition(n)
+                onSubProgress?(0.25 + 0.55 * min(1.0, Double(processed) / Double(max(1, totalFrames))))
+            }
+        }
+
+        let m4aURL = outputDir.appending(
+            path: "\(stem)_stereo_\(slug.isEmpty ? "widen" : slug)_\(UUID().uuidString.prefix(6)).m4a",
+            directoryHint: .notDirectory
+        )
+        let outAsset = AVURLAsset(url: pcmOutURL)
+        guard let exporter = AVAssetExportSession(asset: outAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+
+        let label = "Accelerate vDSP · \(modeLabel)"
+        if isVideo {
+            let intent = IntentFile(fileURL: m4aURL, filename: "stereo.m4a", type: .mpeg4Audio)
+            let muxed = try await StudioNativeMediaOperations.muxVideo(file, withAudio: intent)
+            try? OutputPathUtilities.removeFileIfExists(at: m4aURL)
+            onSubProgress?(1.0)
+            return VideoEnhanceOutput(output: muxed, usedHardwareVTFrameProcessor: true, detailLabel: label)
+        }
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_stereo_\(slug.isEmpty ? "widen" : slug).m4a"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: label
+        )
+    }
+
+    // MARK: - 42. Apple Native Offline AVAudioEngine Delay & Echo (`AVAudioUnitDelay`)
+
+    static func applyAudioDelayEcho(
+        _ file: IntentFile,
+        preset: String = "studioEcho",
+        wetDryMix: Double = 32.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> VideoEnhanceOutput {
+        let norm = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let clampedMix = Float(max(5.0, min(wetDryMix, 100.0)))
+        let (delayTime, feedback, lowPassCutoff, tailSec, presetLabel): (TimeInterval, Float, Float, Double, String) = switch norm {
+        case "slapback", "slap":
+            (0.11, 18.0, 9500.0, 0.45, "Slapback Delay")
+        case "dub", "dubdelay":
+            (0.375, 58.0, 3200.0, 1.8, "Dub Tape Echo")
+        case "space", "spaceecho", "ambient":
+            (0.48, 65.0, 5200.0, 2.2, "Space Echo")
+        default: // studioEcho
+            (0.26, 36.0, 7500.0, 1.1, "Studio Echo")
+        }
+        let slug = norm.filter { $0.isLetter || $0.isNumber }
+        return try await runOfflineAVAudioUnitPipeline(
+            file,
+            outputSuffix: "delay_\(slug.isEmpty ? "echo" : slug)",
+            detailLabel: "AVAudioUnitDelay · \(presetLabel) (\(Int(clampedMix.rounded()))%)",
+            tailSeconds: tailSec,
+            onSubProgress: onSubProgress
+        ) {
+            let delay = AVAudioUnitDelay()
+            delay.delayTime = delayTime
+            delay.feedback = feedback
+            delay.lowPassCutoff = lowPassCutoff
+            delay.wetDryMix = clampedMix
+            return delay
+        }
+    }
+
+    // MARK: - Shared Offline AVAudioEngine Pipeline Helper
+
+    private static func prepareStereoPCMForAudioProcessing(
+        srcURL: URL,
+        isVideo: Bool,
+        tempCAFURL: URL
+    ) async throws -> URL {
+        try await SecurityScopedResourceAccess.withAccess(to: srcURL) {
+            if !isVideo, (try? AVAudioFile(forReading: srcURL)) != nil {
+                return srcURL
+            }
+            let asset = AVURLAsset(url: srcURL)
+            guard let audioTrack = try await asset.loadTracks(withMediaType: .audio).first else {
+                throw StudioAdvancedEngineError.noAudioTrackFound
+            }
+            let reader = try AVAssetReader(asset: asset)
+            let pcmSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: 48000,
+                AVNumberOfChannelsKey: 2,
+                AVLinearPCMBitDepthKey: 32,
+                AVLinearPCMIsFloatKey: true,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            let trackOut = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: pcmSettings)
+            guard reader.canAdd(trackOut) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(trackOut)
+            guard reader.startReading() else { throw StudioAdvancedEngineError.exportFailed }
+
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
+            let outFile = try AVAudioFile(forWriting: tempCAFURL, settings: format.settings)
+            while let sb = trackOut.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+                let byteLen = CMBlockBufferGetDataLength(block)
+                let frameCount = AVAudioFrameCount(byteLen / (MemoryLayout<Float>.size * 2))
+                guard frameCount > 0, let pcmBuf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { continue }
+                pcmBuf.frameLength = frameCount
+                var interleaved = [Float](repeating: 0, count: Int(frameCount) * 2)
+                interleaved.withUnsafeMutableBytes { raw in
+                    if let base = raw.baseAddress {
+                        _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: byteLen, destination: base)
+                    }
+                }
+                if let ch = pcmBuf.floatChannelData {
+                    for i in 0..<Int(frameCount) {
+                        ch[0][i] = interleaved[i * 2]
+                        ch[1][i] = interleaved[i * 2 + 1]
+                    }
+                }
+                try outFile.write(from: pcmBuf)
+            }
+            return tempCAFURL
+        }
+    }
+
+    private static func runOfflineAVAudioUnitPipeline(
+        _ file: IntentFile,
+        outputSuffix: String,
+        detailLabel: String,
+        tailSeconds: Double = 0.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil,
+        makeAudioUnit: () -> AVAudioNode
+    ) async throws -> VideoEnhanceOutput {
+        let outputDir = try studioOutputDirectory()
+        let isVideo = StudioWorkspaceModel.isVideoFile(file)
+        let src = try materialize(file, fallbackExtension: isVideo ? "mp4" : "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "audio")
+        let wavURL = URL.temporaryDirectory.appending(
+            path: "studio_au_in_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        let outCAFURL = URL.temporaryDirectory.appending(
+            path: "studio_au_out_\(UUID().uuidString.prefix(8)).caf",
+            directoryHint: .notDirectory
+        )
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: wavURL)
+            try? OutputPathUtilities.removeFileIfExists(at: outCAFURL)
+        }
+
+        let inputForEngineURL = try await prepareStereoPCMForAudioProcessing(
+            srcURL: src.url,
+            isVideo: isVideo,
+            tempCAFURL: wavURL
+        )
+        onSubProgress?(0.25)
+
+        try SecurityScopedResourceAccess.withAccess(to: inputForEngineURL) {
+            let sourceFile = try AVAudioFile(forReading: inputForEngineURL)
+            let format = sourceFile.processingFormat
+            let tailFrames = AVAudioFramePosition(max(0.0, tailSeconds) * format.sampleRate)
+            let totalFrames = sourceFile.length + tailFrames
+            guard sourceFile.length > 0 else { throw StudioAdvancedEngineError.noAudioTrackFound }
+
+            let engine = AVAudioEngine()
+            let player = AVAudioPlayerNode()
+            let effectNode = makeAudioUnit()
+
+            engine.attach(player)
+            engine.attach(effectNode)
+            engine.connect(player, to: effectNode, format: format)
+            engine.connect(effectNode, to: engine.mainMixerNode, format: format)
+
+            let maxFrames: AVAudioFrameCount = 4096
+            try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: maxFrames)
+            try engine.start()
+
+            player.scheduleFile(sourceFile, at: nil)
+            player.play()
+
+            let outputFile = try AVAudioFile(forWriting: outCAFURL, settings: format.settings)
+            guard let renderBuffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: maxFrames) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            while engine.manualRenderingSampleTime < totalFrames {
+                try Task.checkCancellation()
+                let remaining = totalFrames - engine.manualRenderingSampleTime
+                let framesToRender = min(maxFrames, AVAudioFrameCount(remaining))
+                let status = try engine.renderOffline(framesToRender, to: renderBuffer)
+                switch status {
+                case .success:
+                    try outputFile.write(from: renderBuffer)
+                case .insufficientDataFromInputNode:
+                    break
+                case .cannotDoInCurrentContext:
+                    continue
+                case .error:
+                    throw StudioAdvancedEngineError.exportFailed
+                @unknown default:
+                    break
+                }
+                let frac = Double(engine.manualRenderingSampleTime) / Double(max(1, totalFrames))
+                onSubProgress?(0.25 + 0.55 * min(1.0, frac))
+            }
+            player.stop()
+            engine.stop()
+        }
+
+        let m4aURL = outputDir.appending(
+            path: "\(stem)_\(outputSuffix)_\(UUID().uuidString.prefix(6)).m4a",
+            directoryHint: .notDirectory
+        )
+        let outAsset = AVURLAsset(url: outCAFURL)
+        guard let exporter = AVAssetExportSession(asset: outAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: m4aURL, as: .m4a)
+
+        if isVideo {
+            let intent = IntentFile(fileURL: m4aURL, filename: "processed.m4a", type: .mpeg4Audio)
+            let muxed = try await StudioNativeMediaOperations.muxVideo(file, withAudio: intent)
+            try? OutputPathUtilities.removeFileIfExists(at: m4aURL)
+            onSubProgress?(1.0)
+            return VideoEnhanceOutput(output: muxed, usedHardwareVTFrameProcessor: true, detailLabel: detailLabel)
+        }
+        onSubProgress?(1.0)
+        return VideoEnhanceOutput(
+            output: makeOutputFile(url: m4aURL, filename: "\(stem)_\(outputSuffix).m4a"),
+            usedHardwareVTFrameProcessor: true,
+            detailLabel: detailLabel
+        )
     }
 
     private static func studioOutputDirectory() throws -> URL {

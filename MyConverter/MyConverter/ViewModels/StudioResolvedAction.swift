@@ -372,6 +372,16 @@ nonisolated enum StudioResolvedAction: Sendable {
     case matchPhotoColorStyle(strength: Double)
     case makeSeamlessTexture
     case extractFacePortraits(outputSizePx: Int)
+    case generateEditProxyVideo(profile: String)
+    case detectVideoBlackAndFreezeFrames(blackDuration: Double, freezeDuration: Double)
+    case applyVideoVignetteAndGrain(style: String, intensity: Double)
+    case burnLowerThirdTitle(name: String, subtitle: String?, startSeconds: Double, durationSeconds: Double)
+    case compressAndLimitAudio(preset: String)
+    case applyAudioStereoProcessor(mode: String, width: Double)
+    case applyAudioDelayEcho(preset: String, wetDryMix: Double)
+    case simulateColorBlindness(mode: String)
+    case generateImageDiffHeatmap
+    case dehazeAndLocalClarity(strength: Double)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -840,6 +850,16 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .matchPhotoColorStyle: String(localized: "Transferring reference color grading with vDSP…")
         case .makeSeamlessTexture: String(localized: "Generating seamless tileable texture on Metal…")
         case .extractFacePortraits: String(localized: "Detecting & cropping face portraits with Vision…")
+        case .generateEditProxyVideo: String(localized: "Generating hardware NLE editing proxy with VideoToolbox…")
+        case .detectVideoBlackAndFreezeFrames: String(localized: "Scanning video for blackouts & frozen frames…")
+        case .applyVideoVignetteAndGrain: String(localized: "Rendering analog film grain & vignette on Metal…")
+        case .burnLowerThirdTitle: String(localized: "Burning CoreText broadcast lower-third chyron…")
+        case .compressAndLimitAudio: String(localized: "Applying broadcast dynamics compressor & limiter…")
+        case .applyAudioStereoProcessor: String(localized: "Processing stereo imaging with Accelerate vDSP…")
+        case .applyAudioDelayEcho: String(localized: "Rendering offline AVAudioUnitDelay echo…")
+        case .simulateColorBlindness: String(localized: "Simulating color-vision deficiency with CoreImage…")
+        case .generateImageDiffHeatmap: String(localized: "Computing pixel-level diff heatmap & PSNR with vDSP…")
+        case .dehazeAndLocalClarity: String(localized: "Dehazing & enhancing local clarity on Metal GPU…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1332,6 +1352,26 @@ nonisolated enum StudioResolvedAction: Sendable {
             "square.grid.2x2.fill"
         case .extractFacePortraits:
             "person.crop.square.fill"
+        case .generateEditProxyVideo:
+            "film.stack"
+        case .detectVideoBlackAndFreezeFrames:
+            "exclamationmark.triangle.fill"
+        case .applyVideoVignetteAndGrain:
+            "camera.filters"
+        case .burnLowerThirdTitle:
+            "rectangle.bottomthird.inset.filled"
+        case .compressAndLimitAudio:
+            "waveform.badge.plus"
+        case .applyAudioStereoProcessor:
+            "hifispeaker.2.fill"
+        case .applyAudioDelayEcho:
+            "waveform.path"
+        case .simulateColorBlindness:
+            "eye.fill"
+        case .generateImageDiffHeatmap:
+            "square.on.square.intersection.dashed"
+        case .dehazeAndLocalClarity:
+            "sun.haze.fill"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

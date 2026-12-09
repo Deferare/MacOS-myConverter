@@ -649,28 +649,28 @@ enum StudioCapabilityRegistry {
             func appendEnums(from node: [String: Any]) {
                 if let constVal = node["const"] as? String, seen.insert(constVal).inserted {
                     ops.append(constVal)
-                    if ops.count >= 40 { return }
+                    if ops.count >= 64 { return }
                 }
                 if let enumValues = node["enum"] as? [String] {
                     for val in enumValues where seen.insert(val).inserted {
                         ops.append(val)
-                        if ops.count >= 40 { return }
+                        if ops.count >= 64 { return }
                     }
                 }
                 if let items = node["items"] as? [String: Any] {
                     appendEnums(from: items)
-                    if ops.count >= 40 { return }
+                    if ops.count >= 64 { return }
                 }
                 if let anyOf = node["anyOf"] as? [[String: Any]] {
                     for branch in anyOf {
                         appendEnums(from: branch)
-                        if ops.count >= 40 { return }
+                        if ops.count >= 64 { return }
                     }
                 }
                 if let oneOf = node["oneOf"] as? [[String: Any]] {
                     for branch in oneOf {
                         appendEnums(from: branch)
-                        if ops.count >= 40 { return }
+                        if ops.count >= 64 { return }
                     }
                 }
                 if let ref = node["$ref"] as? String {
@@ -684,13 +684,13 @@ enum StudioCapabilityRegistry {
             for anchor in anchorCandidates {
                 if let prop = properties[anchor] as? [String: Any] {
                     appendEnums(from: prop)
-                    if ops.count >= 40 { return ops }
+                    if ops.count >= 64 { return ops }
                 }
             }
             for key in properties.keys.sorted() where !anchorSet.contains(key) {
                 if let prop = properties[key] as? [String: Any] {
                     appendEnums(from: prop)
-                    if ops.count >= 40 { return ops }
+                    if ops.count >= 64 { return ops }
                 }
             }
             return ops
@@ -720,7 +720,7 @@ enum StudioCapabilityRegistry {
                 let token = nsTail.substring(with: match.range(at: 1))
                 guard !ignoredKeys.contains(token), seen.insert(token).inserted else { continue }
                 ops.append(token)
-                if ops.count >= 40 { return ops }
+                if ops.count >= 64 { return ops }
             }
         }
         return ops

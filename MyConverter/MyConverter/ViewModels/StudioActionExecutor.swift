@@ -5861,6 +5861,234 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .generateEditProxyVideo(profile):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.generateEditProxyVideo(
+                    videoFile,
+                    profile: profile,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Generated \(saved.count) NLE editing proxy videos (\(lastDetail)).")
+                    : String(localized: "Generated NLE editing proxy for \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "NLE Editing Proxy"),
+                systemImage: "film.stack",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .detectVideoBlackAndFreezeFrames(blackDuration, freezeDuration):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.detectVideoBlackAndFreezeFrames(
+                videoFile,
+                blackDuration: blackDuration,
+                freezeDuration: freezeDuration,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Broadcast QC scan on \(videoFile.filename): \(res.blackCount) blackout(s), \(res.freezeCount) frozen-frame interval(s)."),
+                actionLabel: String(localized: "Black & Freeze QC"),
+                systemImage: "exclamationmark.triangle.fill",
+                textOutput: res.reportText,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .applyVideoVignetteAndGrain(style, intensity):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyVideoVignetteAndGrain(
+                    videoFile,
+                    style: style,
+                    intensity: intensity,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied analog film grain & vignette to \(saved.count) videos (\(lastDetail)).")
+                    : String(localized: "Applied \(lastDetail) to \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "Film Grain & Vignette"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .burnLowerThirdTitle(name, subtitle, startSeconds, durationSeconds):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.burnLowerThirdTitle(
+                videoFile,
+                name: name,
+                subtitle: subtitle,
+                startSeconds: startSeconds,
+                durationSeconds: durationSeconds,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Burned broadcast lower-third chyron onto \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Lower-Third Chyron"),
+                systemImage: "rectangle.bottomthird.inset.filled",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .compressAndLimitAudio(preset):
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, mediaFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.compressAndLimitAudio(
+                    mediaFile,
+                    preset: preset,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Compressed & limited \(saved.count) audio files (\(lastDetail)).")
+                    : String(localized: "Processed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Dynamics Compressor"),
+                systemImage: "waveform.badge.plus",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyAudioStereoProcessor(mode, width):
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, mediaFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioStereoProcessor(
+                    mediaFile,
+                    mode: mode,
+                    width: width,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied stereo processing to \(saved.count) files (\(lastDetail)).")
+                    : String(localized: "Processed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Stereo Processor"),
+                systemImage: "hifispeaker.2.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyAudioDelayEcho(preset, wetDryMix):
+            let targetFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, mediaFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioDelayEcho(
+                    mediaFile,
+                    preset: preset,
+                    wetDryMix: wetDryMix,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied offline delay/echo to \(saved.count) files (\(lastDetail)).")
+                    : String(localized: "Processed \(targetFiles[0].filename) (\(lastDetail))."),
+                actionLabel: String(localized: "Audio Delay & Echo"),
+                systemImage: "waveform.path",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .simulateColorBlindness(mode):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioImageIOAppleEngines.simulateColorBlindness(
+                targetFiles,
+                mode: mode,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered \(res.modeLabel) simulation for \(res.outputs.count) image(s)."),
+                actionLabel: String(localized: "Color-Vision Simulator"),
+                systemImage: "eye.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .generateImageDiffHeatmap:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let res = try await StudioImageIOAppleEngines.generateImageDiffHeatmap(
+                targetFiles,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Computed pixel-level diff heatmap (PSNR \(String(format: "%.2f dB", res.psnrDB)), \(String(format: "%.2f%%", res.changedPercent)) changed)."),
+                actionLabel: String(localized: "Image Diff Heatmap"),
+                systemImage: "square.on.square.intersection.dashed",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .dehazeAndLocalClarity(strength):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.dehazeAndLocalClarity(
+                targetFiles,
+                strength: strength,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: saved.count > 1
+                    ? String(localized: "Dehazed and enhanced local clarity on \(saved.count) photos on Metal GPU.")
+                    : String(localized: "Dehazed and enhanced local clarity on \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "Dehaze & Clarity"),
+                systemImage: "sun.haze.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

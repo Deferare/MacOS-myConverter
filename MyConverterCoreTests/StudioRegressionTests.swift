@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 359)
+        #expect(actions.count == 369)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -396,6 +396,15 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("applyAudioEQ"))
         #expect(vtEngineText.contains("AVAudioUnitEQ"))
         #expect(vtEngineText.contains("splitAudioBySilence"))
+        #expect(vtEngineText.contains("generateEditProxyVideo"))
+        #expect(vtEngineText.contains("detectVideoBlackAndFreezeFrames"))
+        #expect(vtEngineText.contains("applyVideoVignetteAndGrain"))
+        #expect(vtEngineText.contains("burnLowerThirdTitle"))
+        #expect(vtEngineText.contains("compressAndLimitAudio"))
+        #expect(vtEngineText.contains("applyAudioStereoProcessor"))
+        #expect(vtEngineText.contains("applyAudioDelayEcho"))
+        #expect(vtEngineText.contains("AVAudioUnitDelay"))
+        #expect(vtEngineText.contains("runOfflineAVAudioUnitPipeline"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -412,6 +421,9 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("matchPhotoColorStyle"))
         #expect(imageIOEngineText.contains("makeSeamlessTexture"))
         #expect(imageIOEngineText.contains("extractFacePortraits"))
+        #expect(imageIOEngineText.contains("simulateColorBlindness"))
+        #expect(imageIOEngineText.contains("generateImageDiffHeatmap"))
+        #expect(imageIOEngineText.contains("dehazeAndLocalClarity"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(
@@ -443,7 +455,7 @@ struct StudioRegressionTests {
         #expect(profileText.contains("let mountedTier1Tools = tier1ToolsLive"))
         #expect(profileText.contains("!expandedTools.isEmpty"))
         #expect(profileText.contains("!mountedTier1Tools.isEmpty"))
-        #expect(registryText.contains("ops.count >= 40"))
+        #expect(registryText.contains("ops.count >= 64"))
         #expect(registryText.contains("registeredLiveToolNames: Set<String>"))
         #expect(registryText.contains("aac_at/alac_at/libmp3lame"))
         #expect(agentText.contains("guard StudioOnDeviceModelProvider.isAvailable else { return }"))
