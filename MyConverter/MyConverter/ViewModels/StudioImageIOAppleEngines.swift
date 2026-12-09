@@ -3966,6 +3966,422 @@ nonisolated enum StudioImageIOAppleEngines {
         )
     }
 
+    // MARK: - 37. Metal CoreImage Darkroom Cross-Process, Bleach Bypass & Cyanotype Emulsion
+
+    static func applyPhotoCrossProcess(
+        _ files: [IntentFile],
+        style: String = "e6ToC41",
+        intensity: Double = 0.78,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let norm = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = CGFloat(max(0.15, min(intensity, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let base = CIImage(cgImage: cgImage)
+            let extent = base.extent
+            var processed = base
+
+            switch norm {
+            case "bleachbypass", "bleach", "silver":
+                // Silver-retention bleach bypass: high-contrast desaturated overlay
+                let mono = CIFilter.colorControls()
+                mono.inputImage = base
+                mono.saturation = 0.0
+                mono.contrast = 1.38
+                if let mOut = mono.outputImage?.cropped(to: extent) {
+                    let over = CIFilter.overlayBlendMode()
+                    over.inputImage = mOut
+                    over.backgroundImage = base
+                    if let blended = over.outputImage?.cropped(to: extent) {
+                        let sat = CIFilter.colorControls()
+                        sat.inputImage = blended
+                        sat.saturation = 0.45
+                        processed = sat.outputImage?.cropped(to: extent) ?? blended
+                    }
+                }
+            case "cyanotype", "prussian", "blueprint":
+                // Classic Prussian-blue iron salt cyanotype print
+                let fc = CIFilter.falseColor()
+                fc.inputImage = base
+                fc.color0 = CIColor(red: 0.04, green: 0.14, blue: 0.34, alpha: 1.0)
+                fc.color1 = CIColor(red: 0.94, green: 0.97, blue: 0.99, alpha: 1.0)
+                processed = fc.outputImage?.cropped(to: extent) ?? base
+            case "c41toe6", "coolcross":
+                // C-41 developed in E-6: cool magenta-blue highlights, warm amber shadows
+                let mat = CIFilter.colorMatrix()
+                mat.inputImage = base
+                mat.rVector = CIVector(x: 0.96, y: 0.08, z: 0.06, w: 0)
+                mat.gVector = CIVector(x: 0.02, y: 0.90, z: 0.10, w: 0)
+                mat.bVector = CIVector(x: 0.10, y: 0.04, z: 1.12, w: 0)
+                mat.biasVector = CIVector(x: 0.03, y: -0.02, z: 0.04, w: 0)
+                processed = mat.outputImage?.cropped(to: extent) ?? base
+            default: // e6ToC41 classic slide-in-negative-chemistry look (yellow-green highlights, cyan-blue shadows)
+                let mat = CIFilter.colorMatrix()
+                mat.inputImage = base
+                mat.rVector = CIVector(x: 1.14, y: 0.06, z: -0.10, w: 0)
+                mat.gVector = CIVector(x: 0.04, y: 1.08, z: -0.04, w: 0)
+                mat.bVector = CIVector(x: -0.08, y: 0.14, z: 0.88, w: 0)
+                mat.biasVector = CIVector(x: -0.03, y: 0.02, z: 0.06, w: 0)
+                let tinted = mat.outputImage?.cropped(to: extent) ?? base
+                let curve = CIFilter.toneCurve()
+                curve.inputImage = tinted
+                curve.point0 = CGPoint(x: 0.0, y: 0.02)
+                curve.point1 = CGPoint(x: 0.25, y: 0.18)
+                curve.point2 = CGPoint(x: 0.50, y: 0.52)
+                curve.point3 = CGPoint(x: 0.75, y: 0.84)
+                curve.point4 = CGPoint(x: 1.0, y: 1.0)
+                processed = curve.outputImage?.cropped(to: extent) ?? tinted
+            }
+
+            // Blend with original by intensity
+            let alphaMat = CIFilter.colorMatrix()
+            alphaMat.inputImage = processed
+            alphaMat.aVector = CIVector(x: 0, y: 0, z: 0, w: amt)
+            let comp = CIFilter.sourceOverCompositing()
+            comp.inputImage = alphaMat.outputImage?.cropped(to: extent) ?? processed
+            comp.backgroundImage = base
+            let finalImg = comp.outputImage?.cropped(to: extent) ?? processed
+
+            guard let outCG = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let slug = norm.filter { $0.isLetter || $0.isNumber }
+            let outURL = outputDir.appending(path: "\(stem)_xproc_\(slug.isEmpty ? "e6c41" : slug)_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_xproc_\(slug.isEmpty ? "e6c41" : slug).png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 38. Metal CoreImage Creative Optical RGB Chromatic Aberration
+
+    static func applyPhotoChromaticAberration(
+        _ files: [IntentFile],
+        shiftPx: Double = 6.0,
+        intensity: Double = 0.85,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let px = CGFloat(max(1.0, min(shiftPx, 24.0)))
+        let amt = CGFloat(max(0.15, min(intensity, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let base = CIImage(cgImage: cgImage)
+            let extent = base.extent
+
+            let rImg = base.clampedToExtent().transformed(by: CGAffineTransform(translationX: px, y: 0)).cropped(to: extent)
+            let bImg = base.clampedToExtent().transformed(by: CGAffineTransform(translationX: -px, y: 0)).cropped(to: extent)
+
+            let rMat = CIFilter.colorMatrix()
+            rMat.inputImage = rImg
+            rMat.rVector = CIVector(x: 1, y: 0, z: 0, w: 0)
+            rMat.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            rMat.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            rMat.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+            let gMat = CIFilter.colorMatrix()
+            gMat.inputImage = base
+            gMat.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            gMat.gVector = CIVector(x: 0, y: 1, z: 0, w: 0)
+            gMat.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            gMat.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+            let bMat = CIFilter.colorMatrix()
+            bMat.inputImage = bImg
+            bMat.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            bMat.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            bMat.bVector = CIVector(x: 0, y: 0, z: 1, w: 0)
+            bMat.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+            var finalImg = base
+            if let rOut = rMat.outputImage, let gOut = gMat.outputImage, let bOut = bMat.outputImage {
+                let rg = CIFilter.additionCompositing()
+                rg.inputImage = rOut
+                rg.backgroundImage = gOut
+                if let rgImg = rg.outputImage {
+                    let rgb = CIFilter.additionCompositing()
+                    rgb.inputImage = bOut
+                    rgb.backgroundImage = rgImg
+                    if let fringing = rgb.outputImage?.cropped(to: extent) {
+                        let aMat = CIFilter.colorMatrix()
+                        aMat.inputImage = fringing
+                        aMat.aVector = CIVector(x: 0, y: 0, z: 0, w: amt)
+                        let comp = CIFilter.sourceOverCompositing()
+                        comp.inputImage = aMat.outputImage?.cropped(to: extent) ?? fringing
+                        comp.backgroundImage = base
+                        finalImg = comp.outputImage?.cropped(to: extent) ?? fringing
+                    }
+                }
+            }
+
+            guard let outCG = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_chromatic_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_chromatic.png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 39. Metal CoreImage Radial Studio Dodge & Burn Lighting Sculptor
+
+    static func applyPhotoRadialDodgeBurn(
+        _ files: [IntentFile],
+        centerEV: Double = 0.45,
+        edgeEV: Double = -0.65,
+        radius: Double = 0.58,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let cEV = Float(max(-2.0, min(centerEV, 2.5)))
+        let eEV = Float(max(-3.0, min(edgeEV, 2.0)))
+        let radFrac = CGFloat(max(0.2, min(radius, 1.2)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let base = CIImage(cgImage: cgImage)
+            let extent = base.extent
+
+            let dodge = CIFilter.exposureAdjust()
+            dodge.inputImage = base
+            dodge.ev = cEV
+            let dodged = dodge.outputImage?.cropped(to: extent) ?? base
+
+            let burn = CIFilter.exposureAdjust()
+            burn.inputImage = base
+            burn.ev = eEV
+            let burned = burn.outputImage?.cropped(to: extent) ?? base
+
+            let grad = CIFilter.radialGradient()
+            grad.center = CGPoint(x: extent.midX, y: extent.midY)
+            grad.radius0 = Float(min(extent.width, extent.height) * radFrac * 0.32)
+            grad.radius1 = Float(hypot(extent.width, extent.height) * radFrac * 0.65)
+            grad.color0 = CIColor(red: 1, green: 1, blue: 1, alpha: 1)
+            grad.color1 = CIColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+            var finalImg = base
+            if let mask = grad.outputImage?.cropped(to: extent) {
+                let blend = CIFilter.blendWithMask()
+                blend.inputImage = dodged
+                blend.backgroundImage = burned
+                blend.maskImage = mask
+                finalImg = blend.outputImage?.cropped(to: extent) ?? base
+            }
+
+            guard let outCG = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_dodge_burn_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_dodge_burn.png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 40. Accelerate vDSP Photo Color Wheel Harmony & Palette Balance QC
+
+    struct PhotoColorHarmonyQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let harmonyScheme: String
+        let warmPercent: Double
+    }
+
+    static func analyzePhotoColorHarmonyQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PhotoColorHarmonyQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "photo")
+        let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        onSubProgress?(0.25)
+
+        // Downsample to 256x256 for fast 12-sector HSV hue-wheel distribution
+        let w = 256, h = 256
+        let cs = CGColorSpaceCreateDeviceRGB()
+        var rgba = [UInt8](repeating: 0, count: w * h * 4)
+        guard let sampleCtx = CGContext(data: &rgba, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        sampleCtx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+        var hueBins = [Double](repeating: 0, count: 12) // 30° per sector
+        var sectorR = [Double](repeating: 0, count: 12)
+        var sectorG = [Double](repeating: 0, count: 12)
+        var sectorB = [Double](repeating: 0, count: 12)
+        var satSum = 0.0
+        var chromaticPixels = 0.0
+        var warmPixels = 0.0
+
+        let count = w * h
+        for i in 0..<count {
+            let o = i * 4
+            let r = Double(rgba[o]) / 255.0
+            let g = Double(rgba[o + 1]) / 255.0
+            let b = Double(rgba[o + 2]) / 255.0
+            let maxC = max(r, max(g, b))
+            let minC = min(r, min(g, b))
+            let delta = maxC - minC
+            let sat = maxC > 0.001 ? (delta / maxC) : 0.0
+            satSum += sat
+            if sat >= 0.15 && maxC >= 0.12 {
+                var hueDeg: Double
+                if maxC == r {
+                    hueDeg = 60.0 * (((g - b) / max(1e-6, delta)).truncatingRemainder(dividingBy: 6.0))
+                } else if maxC == g {
+                    hueDeg = 60.0 * (((b - r) / max(1e-6, delta)) + 2.0)
+                } else {
+                    hueDeg = 60.0 * (((r - g) / max(1e-6, delta)) + 4.0)
+                }
+                if hueDeg < 0 { hueDeg += 360.0 }
+                let sector = min(11, Int(hueDeg / 30.0))
+                hueBins[sector] += 1.0
+                sectorR[sector] += r
+                sectorG[sector] += g
+                sectorB[sector] += b
+                chromaticPixels += 1.0
+                if hueDeg < 75.0 || hueDeg >= 295.0 {
+                    warmPixels += 1.0
+                }
+            }
+        }
+
+        let avgSatPct = (satSum / Double(count)) * 100.0
+        let warmPct = chromaticPixels > 1.0 ? (warmPixels / chromaticPixels) * 100.0 : 50.0
+        let sortedSectors = (0..<12).sorted { hueBins[$0] > hueBins[$1] }
+        let topSectors = sortedSectors.prefix(3).filter { hueBins[$0] > chromaticPixels * 0.08 }
+
+        // Classify color harmony scheme from top chromatic hue sectors
+        let harmonyScheme: String
+        if chromaticPixels < Double(count) * 0.06 || topSectors.count <= 1 {
+            harmonyScheme = "Monochromatic / Neutral"
+        } else if topSectors.count == 2 {
+            let diff = min(abs(topSectors[0] - topSectors[1]), 12 - abs(topSectors[0] - topSectors[1]))
+            if diff <= 2 { harmonyScheme = "Analogous" }
+            else if diff >= 5 { harmonyScheme = "Complementary" }
+            else { harmonyScheme = "Split-Accent" }
+        } else {
+            let d01 = min(abs(topSectors[0] - topSectors[1]), 12 - abs(topSectors[0] - topSectors[1]))
+            let d02 = min(abs(topSectors[0] - topSectors[2]), 12 - abs(topSectors[0] - topSectors[2]))
+            if d01 <= 2 && d02 <= 2 { harmonyScheme = "Analogous" }
+            else if d01 >= 4 && d02 >= 4 { harmonyScheme = "Triadic / Split-Complementary" }
+            else { harmonyScheme = "Polychromatic" }
+        }
+        onSubProgress?(0.65)
+
+        // Render dark-mode 12-Sector Color Wheel & Dominant Swatch QC PNG
+        let chartW = 1200, chartH = 560
+        guard let ctx = CGContext(data: nil, width: chartW, height: chartH, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.setFillColor(CGColor(red: 0.07, green: 0.08, blue: 0.11, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: chartW, height: chartH))
+
+        let padL: CGFloat = 64, padR: CGFloat = 44, padB: CGFloat = 72, padT: CGFloat = 56
+        let plotW = CGFloat(chartW) - padL - padR
+        let plotH = CGFloat(chartH) - padB - padT
+        ctx.setFillColor(CGColor(red: 0.11, green: 0.13, blue: 0.18, alpha: 1.0))
+        ctx.fill(CGRect(x: padL, y: padB, width: plotW, height: plotH))
+
+        let maxBin = max(1.0, hueBins.max() ?? 1.0)
+        let colW = plotW / 12.0
+        for s in 0..<12 {
+            let frac = CGFloat(hueBins[s] / maxBin)
+            let barH = max(8.0, frac * (plotH - 28))
+            let x = padL + CGFloat(s) * colW + 10
+            let wBar = colW - 20
+            let cnt = max(1.0, hueBins[s])
+            let r = hueBins[s] > 0 ? CGFloat(sectorR[s] / cnt) : 0.35
+            let g = hueBins[s] > 0 ? CGFloat(sectorG[s] / cnt) : 0.38
+            let b = hueBins[s] > 0 ? CGFloat(sectorB[s] / cnt) : 0.45
+            ctx.setFillColor(CGColor(red: r, green: g, blue: b, alpha: 0.94))
+            ctx.fill(CGRect(x: x, y: padB + 8, width: wBar, height: barH))
+        }
+
+        guard let outCG = ctx.makeImage() else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outURL = outputDir.appending(path: "\(stem)_color_harmony_qc_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+        try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+
+        let swatchHexes: [String] = topSectors.map { s in
+            let c = max(1.0, hueBins[s])
+            let ri = Int(min(255, max(0, (sectorR[s] / c * 255.0).rounded())))
+            let gi = Int(min(255, max(0, (sectorG[s] / c * 255.0).rounded())))
+            let bi = Int(min(255, max(0, (sectorB[s] / c * 255.0).rounded())))
+            return String(format: "`#%02X%02X%02X` (%.0f%%)", ri, gi, bi, (hueBins[s] / max(1.0, chromaticPixels)) * 100.0)
+        }
+        let report = """
+        ### Photo Color Wheel Harmony & Palette Balance QC (Accelerate)
+        - **File**: `\(file.filename)` (\(cgImage.width)×\(cgImage.height) px)
+        - **Detected Harmony Scheme**: **\(harmonyScheme)**
+        - **Warm vs. Cool Balance**: **\(String(format: "%.1f%%", warmPct)) Warm** · **\(String(format: "%.1f%%", 100.0 - warmPct)) Cool**
+        - **Average Saturation**: **\(String(format: "%.1f%%", avgSatPct))**
+        - **Dominant Hue Swatches**: \(swatchHexes.isEmpty ? "Neutral / Achromatic" : swatchHexes.joined(separator: " · "))
+        """
+        return PhotoColorHarmonyQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            harmonyScheme: harmonyScheme,
+            warmPercent: warmPct
+        )
+    }
+
     private static func makeCIContext() -> CIContext {
         CIContext(options: [.useSoftwareRenderer: false])
     }

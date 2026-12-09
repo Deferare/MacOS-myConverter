@@ -1437,7 +1437,14 @@ actor StudioAgentContext {
         if !result.outputFiles.isEmpty {
             let verified = await verifyProducedOutputs(result.outputFiles, inputBytes: inputBytesBeforeStep)
             let activeNames = currentFiles.map(\.filename).joined(separator: ", ")
-            report += " Produced \(result.outputFiles.count) file(s).\nVerified outputs:\n\(verified)\n\(workspacePoolSummary())\nActive files are STILL: \(activeNames). To process the new output(s) next, call manageWorkspaceFiles(operation: \"useLatestOutputs\") FIRST (or \"selectByIndices\" / \"selectByNames\" / \"useAllProducedOutputs\"). If all requested steps are done, stop calling tools and reply."
+            let chainingHint: String
+            if !mirroredPendingDomains.isEmpty {
+                let pendingList = mirroredPendingDomains.map(\.rawValue).joined(separator: ", ")
+                chainingHint = "Pending mounted toolkit(s): \(pendingList). Call manageWorkspaceFiles(operation: \"useLatestOutputs\") FIRST to chain the next stage onto the new output(s) (or \"selectByIndices\" / \"selectByNames\" / \"useAllProducedOutputs\")."
+            } else {
+                chainingHint = "To chain another refinement or stage onto the new output(s), call manageWorkspaceFiles(operation: \"useLatestOutputs\") FIRST (or \"selectByIndices\" / \"selectByNames\" / \"useAllProducedOutputs\")."
+            }
+            report += " Produced \(result.outputFiles.count) file(s).\nVerified outputs:\n\(verified)\n\(workspacePoolSummary())\nActive files are STILL: \(activeNames). \(chainingHint)"
         }
         if let text = result.textOutput, !text.isEmpty {
             let maxStored = 60_000

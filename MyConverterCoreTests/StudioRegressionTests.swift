@@ -104,7 +104,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 428)
+        #expect(actions.count == 440)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -226,8 +226,8 @@ struct StudioRegressionTests {
         #expect(registryText.contains("completedStepLabels: [String]"))
         #expect(registryText.contains("case \"useAllProducedOutputs\":"))
         #expect(registryText.contains("func updateMirroredPendingDomains("))
-        #expect(workspaceText.contains("func runPrompt(preferPreviousOutputs: Bool = false)"))
-        #expect(workspaceText.contains("runPrompt(preferPreviousOutputs: !latestOutputFiles.isEmpty)"))
+        #expect(workspaceText.contains("func runPrompt(preserveContext: Bool = false)"))
+        #expect(workspaceText.contains("runPrompt(preserveContext: true)"))
         #expect(registryText.contains("func compactDomainHint(for domain: StudioMediaDomain) -> String"))
         #expect(registryText.contains("isTranscodableMediaFilename"))
         #expect(registryText.contains("static let capabilityFingerprint: String"))
@@ -247,9 +247,7 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("let workspaceSig ="))
         #expect(workspaceText.contains("guard !isRunning, !urls.isEmpty else { return }"))
         #expect(workspaceText.contains("attachedExtensions: attachedExtsSnapshot"))
-        #expect(workspaceText.contains("func selectResultFromHistory"))
-        #expect(workspaceText.contains("preserveHistory: true"))
-        #expect(workspaceText.contains("lastExecutedPrompt = sourcePrompt"))
+        #expect(workspaceText.contains("lastExecutedPrompt = prompt"))
         #expect(workspaceText.contains("lastExecutedPrompt = nil"))
         #expect(workspaceText.contains("liveSuggestionTask?.cancel()"))
         #expect(workspaceText.contains("isRefreshingSuggestions"))
@@ -347,7 +345,7 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("if cacheKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty"))
 
         let profileText = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
-        #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0 && toolCallCount.wrappedValue == 0"))
+        #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0 && (toolCallCount.wrappedValue == 0 || !pendingDomainQueue.wrappedValue.isEmpty)"))
         #expect(profileText.contains("let maxTier2ToolSchemaTokens: Int"))
         #expect(profileText.contains("addIfFitsBudget("))
         #expect(profileText.contains("let swapBudgetExhausted ="))
@@ -449,6 +447,14 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("applyAudioBitcrusher"))
         #expect(vtEngineText.contains("applyAudioResonantFilter"))
         #expect(vtEngineText.contains("analyzeAudioSpectralBalanceQC"))
+        #expect(vtEngineText.contains("applyVideoChromaticAberration"))
+        #expect(vtEngineText.contains("applyVideoToneCurve"))
+        #expect(vtEngineText.contains("applyVideoSelectiveColorPop"))
+        #expect(vtEngineText.contains("analyzeVideoExposureAndFrameRateQC"))
+        #expect(vtEngineText.contains("applyAudioMultiBandCompressor"))
+        #expect(vtEngineText.contains("applyAudioMonoBassAnchor"))
+        #expect(vtEngineText.contains("applyAudioRingModulator"))
+        #expect(vtEngineText.contains("analyzeAudioClippingAndSilenceQC"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -475,6 +481,10 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("applyPhotoToneCurve"))
         #expect(imageIOEngineText.contains("applyPhotoFilmGrainAndVignette"))
         #expect(imageIOEngineText.contains("analyzePhotoCompositionQC"))
+        #expect(imageIOEngineText.contains("applyPhotoCrossProcess"))
+        #expect(imageIOEngineText.contains("applyPhotoChromaticAberration"))
+        #expect(imageIOEngineText.contains("applyPhotoRadialDodgeBurn"))
+        #expect(imageIOEngineText.contains("analyzePhotoColorHarmonyQC"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(
@@ -625,7 +635,11 @@ struct StudioRegressionTests {
             "applyVideoSplitToning", "sharpenVideoClarity", "applyVideoTiltShift",
             "analyzeVideoColorHistogramQC", "applyAudioHarmonicExciter", "applyAudioBitcrusher",
             "applyAudioResonantFilter", "analyzeAudioSpectralBalanceQC", "applyPhotoFilmHalation",
-            "applyPhotoToneCurve", "applyPhotoFilmGrainAndVignette", "analyzePhotoCompositionQC"
+            "applyPhotoToneCurve", "applyPhotoFilmGrainAndVignette", "analyzePhotoCompositionQC",
+            "applyVideoChromaticAberration", "applyVideoToneCurve", "applyVideoSelectiveColorPop",
+            "analyzeVideoExposureQC", "applyAudioMultiBandCompressor", "applyAudioMonoBassAnchor",
+            "applyAudioRingModulator", "analyzeAudioClippingQC", "applyPhotoCrossProcess",
+            "applyPhotoChromaticAberration", "applyPhotoRadialDodgeBurn", "analyzePhotoColorHarmonyQC"
         ]
         for action in expectedActions {
             #expect(actionsSrc.contains("case \(action)"), "Missing action case \(action)")
@@ -646,14 +660,17 @@ struct StudioRegressionTests {
             "ortonGlow", "correctPerspective", "channelMixer", "analyzePhotoNoiseQC",
             "tiltShift", "analyzeVideoColorQC", "harmonicExciter", "bitcrusher",
             "resonantFilter", "analyzeAudioSpectralQC", "toneCurve", "filmGrainVignette",
-            "analyzePhotoCompositionQC"
+            "analyzePhotoCompositionQC",
+            "chromaticAberration", "selectiveColorPop", "analyzeVideoExposureQC",
+            "multiBandCompress", "monoBassAnchor", "ringModulator", "analyzeAudioClippingQC",
+            "crossProcess", "radialDodgeBurn", "analyzePhotoColorHarmonyQC"
         ]
         for op in expectedOps {
             #expect(toolsSrc.contains("\"\(op)\""), "Missing tool operation \(op)")
             #expect(skillDoc.contains(op), "Missing SKILL.md entry for \(op)")
         }
 
-        #expect(skillDoc.contains("428 `StudioResolvedAction`"))
+        #expect(skillDoc.contains("440 `StudioResolvedAction`"))
         #expect(toolsSrc.contains("cropMargins requires at least one positive margin percentage"))
         #expect(toolsSrc.contains("highlightKeywords requires at least one keyword in textOrPassword"))
         #expect(toolsSrc.contains("addHeaderFooter requires header and/or footer text in textOrPassword"))
@@ -689,7 +706,8 @@ struct StudioRegressionTests {
         #expect(!agentSrc.contains("selectCodexReasoningLevel"))
         #expect(agentSrc.contains("stripLeadingInternalToolPrefix("))
         #expect(agentSrc.contains("NEVER include raw filenames or internal tool/operation identifiers"))
-        #expect(agentSrc.contains("do NOT call inspection tools unless the user explicitly asks"))
+        #expect(agentSrc.contains("skip inspection tools when the metadata above already has what you need"))
+        #expect(profileSrc.contains("let needsLatestOutputSelection ="))
         #expect(toolsSrc.contains("Unknown operation '\\(arguments.operation)' for \\(name)."))
 
         // Prevent macOS 27 ImageIO 20-byte JPEG/PNG corruption from kCFNull in CGImageDestinationAddImage
@@ -853,6 +871,17 @@ struct StudioRegressionTests {
         #expect(toolsSrc.contains("introTitleVideo requires a non-empty title in titleOrHint"))
         #expect(toolsSrc.contains("quoteCardPNG requires non-empty quote text in titleOrName"))
         #expect(toolsSrc.contains("certificatePDF requires a non-empty recipient name in title"))
+        #expect(toolsSrc.contains("checkCompatibility requires a non-empty targetFormat"))
+        #expect(toolsSrc.contains("replaceColorHue requires a target color in styleOrMode"))
+        #expect(toolsSrc.contains("freezeFrame requires a timestamp in startSeconds"))
+        #expect(toolsSrc.contains("speedRamp requires startSeconds and/or endSeconds"))
+        #expect(toolsSrc.contains("captureFrameAtTimestamp requires a non-negative timestampSeconds"))
+        #expect(toolsSrc.contains("editSubtitles in 'shift' mode requires a non-zero shiftSeconds"))
+        #expect(toolsSrc.contains("translate requires a non-empty target language code"))
+        #expect(toolsSrc.contains("calendarICS requires a non-empty event title"))
+        #expect(toolsSrc.contains("contactVCard requires a non-empty contact name"))
+        #expect(toolsSrc.contains("businessCardPNG requires a non-empty person name"))
+        #expect(toolsSrc.contains("socialCarouselPNGs requires non-empty slide headlines"))
 
         // 3. Siri intent reflects 22 domains and 29 tools
         #expect(intentSrc.contains("29 native & FFmpeg tools across 22 domains"))

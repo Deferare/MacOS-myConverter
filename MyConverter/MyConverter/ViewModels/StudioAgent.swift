@@ -441,15 +441,15 @@ enum StudioAgentRunner {
 
             Rules:
             1. Act immediately via tools for any request to convert, edit, extract, package, export, or process files — never ask for permission or confirmation in text, and never claim a file task is done without calling a tool. Answer directly without tools only for pure questions answerable from the attached preview, metadata above, or general media knowledge.
-            2. File metadata above is already loaded — skip inspection tools when the metadata above already has what you need. Perform only what was requested, leave unmentioned optional parameters nil for Auto, and never repeat a completed step.
-            3. After each tool step, check `Verified outputs:` against every requested requirement. Stop calling tools once all requested outputs are verified and reply in the user's language (concisely for simple file edits, or with clear structured detail for analysis/comparison).
+            2. File metadata above is already loaded — skip inspection tools when the metadata above already has what you need. Chain as many atomic steps as needed (using `manageWorkspaceFiles(operation: "useLatestOutputs")` when a follow-up step should operate on the previous output, and swapping toolkits via `activateMediaToolkit` as needed). Leave unmentioned optional parameters nil for Auto, and never repeat a completed step.
+            3. After each tool step, inspect `Verified outputs:` — if another step is needed to fulfill the user's request, continue; otherwise stop calling tools and reply in the user's language (concisely for simple file edits, or with clear structured detail for analysis/comparison).
             4. Never ask which internal toolkit or approach to use — pick the best one and act immediately. If a user-specific parameter, track, or target file is genuinely ambiguous, NEVER ask or list options in plain text; always call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
             """
         }
         let tier1Instructions = """
         \(coreSystemPrompt)
 
-        Toolkit menu — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) matching domain(s) in stage order (set `replaceExisting: true` when switching stages; never ask the user which toolkit to pick):
+        Toolkit menu — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) domain(s) as needed (set `replaceExisting: true` when switching stages; never ask the user which toolkit to pick):
         \(domainMenu)
         """
 

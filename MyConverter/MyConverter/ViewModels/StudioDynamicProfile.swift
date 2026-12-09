@@ -81,6 +81,7 @@ extension SessionPropertyValues {
     @SessionPropertyEntry
     nonisolated var studioPlannedStepLabels: [String] = []
 
+
     /// Tracks whether `initialActiveDomains` / `initialPendingDomains` (used by compact
     /// continuation sessions) have been seeded into the live `@SessionProperty` queues.
     @SessionPropertyEntry
@@ -248,7 +249,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             ? "\nUse `manageWorkspaceFiles` to select specific files, reorder inputs, or switch to produced outputs."
             : ""
         let recoveryNote = lastToolCallFailed.wrappedValue
-            ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
+            ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry."
             : ""
         guard canActivateToolkit else {
             return "\(coreSystemPrompt)\(liveFilesNote)\(workspaceNote)\(recoveryNote)"
@@ -265,7 +266,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         return """
         \(coreSystemPrompt)\(liveFilesNote)\(workspaceNote)\(recoveryNote)
 
-        Toolkit menu — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) matching domain(s) in stage order (set `replaceExisting: true` when switching stages; never ask the user which toolkit to pick):
+        Toolkit menu — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) domain(s) as needed (set `replaceExisting: true` when switching stages; never ask the user which toolkit to pick):
         \(dynamicMenu)
         """
     }
@@ -405,19 +406,22 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             ? "Use `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint), or `returnToCore: true` to view the full toolkit menu."
             : ""
         let recoveryNote = lastToolCallFailed.wrappedValue
-            ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
+            ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry."
             : ""
         let duplicateNote = lastToolWasDuplicate.wrappedValue
             ? "\nYour last call repeated a completed step and was skipped. Switch toolkits if another step remains, or stop calling tools and reply now."
             : ""
-        let chainingCue = (hasUnselectedLatestOutput.wrappedValue && mountedTools.contains(where: { $0.name == "manageWorkspaceFiles" }))
+        let needsLatestOutputSelection = hasUnselectedLatestOutput.wrappedValue && mountedTools.contains(where: { $0.name == "manageWorkspaceFiles" })
+        let chainingCue = needsLatestOutputSelection
             ? "\nTool outputs were added to the workspace pool without replacing active files. Call `manageWorkspaceFiles(operation: \"useLatestOutputs\")` first if the next step should run on the latest output."
             : ""
         let actionDirective: String
-        if toolCallCount.wrappedValue == 0 || effectiveAwaitingMountedToolExecution || lastToolCallFailed.wrappedValue {
-            actionDirective = "Run the mounted tool now using sensible defaults for unmentioned options.\(stageHint.isEmpty ? "" : " \(stageHint)")"
+        if needsLatestOutputSelection {
+            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). If another step should refine the newly produced output, call `manageWorkspaceFiles(operation: \"useLatestOutputs\")` first; otherwise run the next tool or reply in the user's language.\(stageHint.isEmpty ? "" : " \(stageHint)")"
+        } else if toolCallCount.wrappedValue == 0 || effectiveAwaitingMountedToolExecution || lastToolCallFailed.wrappedValue {
+            actionDirective = "Execute the next tool step now using sensible defaults for unmentioned options.\(stageHint.isEmpty ? "" : " \(stageHint)")"
         } else {
-            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). If `Verified outputs:` satisfies the entire request, stop calling tools and reply in the user's language. Otherwise continue only the remaining requested step(s)\(stageHint.isEmpty ? "." : " — \(stageHint)")"
+            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). Continue with another tool if needed\(stageHint.isEmpty ? "," : " (\(stageHint))") or stop calling tools and reply in the user's language."
         }
         return """
         \(coreSystemPrompt)\(liveFilesNote)\(pendingNote)\(chainingCue)\(recoveryNote)\(duplicateNote)
@@ -519,9 +523,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 liveFileCount.wrappedValue = state.fileCount
                 livePoolCount.wrappedValue = state.poolCount
                 liveProducedOutputCount.wrappedValue = state.producedOutputCount
-                // Only enforce .required after workspace selection before the first processing step;
-                // once at least one step has completed, keep .allowed so the model can freely stop or continue.
-                awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0 && toolCallCount.wrappedValue == 0
+                // Keep .required active after workspace selection whenever no processing step has run yet
+                // OR the model still has unexecuted pending domain(s) in its own multi-stage queue.
+                awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0 && (toolCallCount.wrappedValue == 0 || !pendingDomainQueue.wrappedValue.isEmpty)
             } else if toolCall.toolName == "askUserClarification" {
                 awaitingMountedToolExecution.wrappedValue = false
                 lastToolCallFailed.wrappedValue = false

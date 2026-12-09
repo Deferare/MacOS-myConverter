@@ -442,6 +442,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case applyPhotoToneCurve(preset: String, contrast: Double)
     case applyPhotoFilmGrainAndVignette(style: String, intensity: Double)
     case analyzePhotoCompositionQC
+    case applyVideoChromaticAberration(shiftPx: Double, radialFalloff: Double)
+    case applyVideoToneCurve(preset: String, strength: Double)
+    case applyVideoSelectiveColorPop(targetHueDegrees: Double, toleranceDegrees: Double)
+    case analyzeVideoExposureQC
+    case applyAudioMultiBandCompressor(preset: String, strength: Double)
+    case applyAudioMonoBassAnchor(cutoffHz: Double, sideGain: Double)
+    case applyAudioRingModulator(carrierHz: Double, wetDryMix: Double)
+    case analyzeAudioClippingQC
+    case applyPhotoCrossProcess(style: String, intensity: Double)
+    case applyPhotoChromaticAberration(shiftPx: Double, intensity: Double)
+    case applyPhotoRadialDodgeBurn(centerEV: Double, edgeEV: Double, radius: Double)
+    case analyzePhotoColorHarmonyQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
 
     /// Returns `false` for standalone creation actions that work with zero attached files.
@@ -979,6 +991,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .applyPhotoToneCurve: String(localized: "Grading photo with 5-point filmic tone curve on Metal GPU…")
         case .applyPhotoFilmGrainAndVignette: String(localized: "Applying organic film grain & optical lens vignette on Metal GPU…")
         case .analyzePhotoCompositionQC: String(localized: "Analyzing photo composition, horizon tilt & Rule-of-Thirds with Vision…")
+        case .applyVideoChromaticAberration: String(localized: "Rendering anamorphic chromatic aberration on Metal GPU…")
+        case .applyVideoToneCurve: String(localized: "Grading video with 5-point filmic tone curve on Metal GPU…")
+        case .applyVideoSelectiveColorPop: String(localized: "Isolating selective color hue across video on Metal GPU…")
+        case .analyzeVideoExposureQC: String(localized: "Auditing video exposure stability & frame-timing cadence…")
+        case .applyAudioMultiBandCompressor: String(localized: "Processing 3-band Linkwitz-Riley multiband compression with Accelerate…")
+        case .applyAudioMonoBassAnchor: String(localized: "Anchoring sub-bass to phase-coherent mono with Accelerate…")
+        case .applyAudioRingModulator: String(localized: "Synthesizing ring modulation carrier with Accelerate vDSP…")
+        case .analyzeAudioClippingQC: String(localized: "Scanning digital clipping, DC offset & silence segments with Accelerate…")
+        case .applyPhotoCrossProcess: String(localized: "Developing darkroom cross-process emulsion on Metal GPU…")
+        case .applyPhotoChromaticAberration: String(localized: "Rendering optical RGB chromatic aberration on Metal GPU…")
+        case .applyPhotoRadialDodgeBurn: String(localized: "Sculpting radial dodge & burn studio lighting on Metal GPU…")
+        case .analyzePhotoColorHarmonyQC: String(localized: "Analyzing photo color wheel harmony & swatch balance…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         }
     }
@@ -1610,6 +1634,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "camera.filters"
         case .analyzePhotoCompositionQC:
             "viewfinder"
+        case .applyVideoChromaticAberration:
+            "camera.aperture"
+        case .applyVideoToneCurve:
+            "chart.xyaxis.line"
+        case .applyVideoSelectiveColorPop:
+            "eyedropper.halffull"
+        case .analyzeVideoExposureQC:
+            "sun.max.trianglebadge.exclamationmark"
+        case .applyAudioMultiBandCompressor:
+            "slider.vertical.3"
+        case .applyAudioMonoBassAnchor:
+            "speaker.wave.2.circle"
+        case .applyAudioRingModulator:
+            "waveform.path.ecg"
+        case .analyzeAudioClippingQC:
+            "waveform.badge.exclamationmark"
+        case .applyPhotoCrossProcess:
+            "camera.filters"
+        case .applyPhotoChromaticAberration:
+            "camera.aperture"
+        case .applyPhotoRadialDodgeBurn:
+            "light.max"
+        case .analyzePhotoColorHarmonyQC:
+            "paintpalette"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:
