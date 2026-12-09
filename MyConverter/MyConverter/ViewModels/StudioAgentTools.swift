@@ -300,16 +300,16 @@ nonisolated struct StudioTranscodeMediaTool: Tool {
 /// Media Inspection, Stream Indices, SSIM/PSNR Quality, EXIF & Checksum Tool
 nonisolated struct StudioMediaInspectTool: Tool {
     let name = "inspectOrCompareMedia"
-    let description = "Inspect codecs, HDR, streams, LUFS, scopes, bitrate/GOP, video color/motion/exposure QC, audio phase/BPM/DR/speech/spectral/clipping QC, image histogram/noise/sharpness/composition/harmony QC, blackout/freeze, diff/SSIM, EXIF, tags, compatibility, SHA-256."
+    let description = "Inspect codecs, HDR, streams, LUFS, scopes, bitrate/GOP, video color/motion/exposure/sharpness QC, audio phase/BPM/DR/speech/spectral/clipping/stereo QC, photo histogram/noise/sharpness/comp/harmony/DR QC, blackout/freeze, diff/SSIM, EXIF, tags, compat, SHA-256."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Inspection operation.", .anyOf([
             "inspectBatch", "inspectStreams", "measureLoudnessLUFS", "generateColorScopes",
-            "analyzeBitrateProfile", "analyzeVideoMotionQC", "analyzeVideoColorQC", "analyzeVideoExposureQC",
-            "analyzeAudioPhaseQC", "analyzeAudioBPMAndKey", "analyzeAudioDynamicRangeQC", "analyzeAudioSpeechQC", "analyzeAudioSpectralQC", "analyzeAudioClippingQC",
-            "analyzeImageHistogramQC", "analyzePhotoSharpnessGamutQC", "analyzePhotoNoiseQC", "analyzePhotoCompositionQC", "analyzePhotoColorHarmonyQC",
+            "analyzeBitrateProfile", "analyzeVideoMotionQC", "analyzeVideoColorQC", "analyzeVideoExposureQC", "analyzeVideoSharpnessQC",
+            "analyzeAudioPhaseQC", "analyzeAudioBPMAndKey", "analyzeAudioDynamicRangeQC", "analyzeAudioSpeechQC", "analyzeAudioSpectralQC", "analyzeAudioClippingQC", "analyzeAudioStereoQC",
+            "analyzeImageHistogramQC", "analyzePhotoSharpnessGamutQC", "analyzePhotoNoiseQC", "analyzePhotoCompositionQC", "analyzePhotoColorHarmonyQC", "analyzePhotoDynamicRangeQC",
             "detectBlackAndFreezeFrames", "compareImageDiffHeatmap", "compareQualitySSIM", "inspectPhotoEXIF",
             "tagContent", "compareFiles", "checkCompatibility", "computeChecksums"
         ]))
@@ -336,6 +336,8 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .analyzeVideoColorHistogramQC
         case "analyzeVideoExposureQC":
             action = .analyzeVideoExposureQC
+        case "analyzeVideoSharpnessQC":
+            action = .analyzeVideoSharpnessAndNoiseQC
         case "analyzeAudioPhaseQC":
             action = .analyzeAudioPhaseAndClipping
         case "analyzeAudioBPMAndKey":
@@ -348,6 +350,8 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .analyzeAudioSpectralBalanceQC
         case "analyzeAudioClippingQC":
             action = .analyzeAudioClippingQC
+        case "analyzeAudioStereoQC":
+            action = .analyzeAudioStereoFieldQC
         case "analyzeImageHistogramQC":
             action = .analyzeImageHistogramQC
         case "analyzePhotoSharpnessGamutQC":
@@ -358,6 +362,8 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .analyzePhotoCompositionQC
         case "analyzePhotoColorHarmonyQC":
             action = .analyzePhotoColorHarmonyQC
+        case "analyzePhotoDynamicRangeQC":
+            action = .analyzePhotoDynamicRangeQC
         case "detectBlackAndFreezeFrames":
             action = .detectVideoBlackAndFreezeFrames(blackDuration: 0.5, freezeDuration: 1.5)
         case "compareImageDiffHeatmap":
@@ -655,7 +661,7 @@ nonisolated struct StudioImageDesignTool: Tool {
 // 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
 nonisolated struct StudioProColorAndRAWTool: Tool {
     let name = "proColorAndRAW"
-    let description = "CoreImage/Metal/ImageIO color, HDR & RAW lab: RAW develop, HDR/focus merge, 3D LUTs, ICC, lens/sharpen/split-tone/hue/Orton/halation/tone-curve/grain/cross-process/chromatic/dodge-burn/channel-mixer grading, EXIF edit, bokeh, packshot, palette, SVG, filters."
+    let description = "CoreImage/Metal/ImageIO color, HDR & RAW lab: RAW develop, HDR/focus merge, 3D LUTs, ICC, lens/sharpen/split-tone/hue/Orton/halation/curve/grain/cross-process/chromatic/dodge-burn/flare/infrared/Pro-Mist/channel-mixer, EXIF edit, bokeh, packshot, palette, SVG."
     let context: StudioAgentContext
 
     @Generable
@@ -663,7 +669,7 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
         @Guide(description: "Pro color/RAW/HDR/Metal operation.", .anyOf([
             "developCameraRAW", "extractAuxiliaryMaps", "convertHDRGainMap", "mergeExposureHDR", "mergeFocusStack",
             "matchColorStyle", "autoWhiteBalance", "recoverShadowsHighlights", "replaceColorHue",
-            "correctLensAberration", "sharpenClarity", "splitToning", "ortonGlow", "halationGlow", "toneCurve", "filmGrainVignette", "crossProcess", "chromaticAberration", "radialDodgeBurn", "channelMixer",
+            "correctLensAberration", "sharpenClarity", "splitToning", "ortonGlow", "halationGlow", "toneCurve", "filmGrainVignette", "crossProcess", "chromaticAberration", "radialDodgeBurn", "anamorphicFlare", "infraredAerochrome", "blackProMist", "channelMixer",
             "dehazeAndClarity", "simulateColorBlindness", "editPhotoMetadata",
             "extractCinematicLUT", "applyColorLUT", "inspectOrConvertICC",
             "dynamicWallpaperHEIC", "computationalLongExposure", "cinematicDepthBokeh",
@@ -805,6 +811,20 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
                 edgeEV: edgeEV,
                 radius: max(0.2, min(normRad, 1.2))
             )
+        case "anamorphicFlare":
+            let rawInt = arguments.primaryValue ?? 0.72
+            let normInt = rawInt > 2.0 ? (rawInt / 100.0) : rawInt
+            let tint = (arguments.styleOrMode?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "#3BA4FF"
+            action = .applyPhotoAnamorphicFlare(intensity: max(0.15, min(normInt, 1.5)), tintHex: tint)
+        case "infraredAerochrome":
+            let rawInt = arguments.primaryValue ?? 0.85
+            let normInt = rawInt > 1.0 ? (rawInt / 100.0) : rawInt
+            action = .applyPhotoInfraredFalseColor(style: arguments.styleOrMode ?? "aerochrome", intensity: max(0.15, min(normInt, 1.0)))
+        case "blackProMist":
+            let rawStr = arguments.primaryValue ?? 0.55
+            let normStr = rawStr > 1.0 ? (rawStr / 100.0) : rawStr
+            let warm = max(-0.5, min(arguments.contrast ?? 0.25, 1.0))
+            action = .applyPhotoSoftFocusDiffusion(strength: max(0.10, min(normStr, 1.0)), warmth: warm)
         case "channelMixer":
             action = .applyPhotoChannelMixer(preset: arguments.styleOrMode ?? "bwRedFilter")
         case "splitToning":
@@ -1454,15 +1474,15 @@ nonisolated struct StudioVideoVisualTool: Tool {
 // 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration & Intelligence Tool (`videoEnhance`)
 nonisolated struct StudioVideoEnhanceTool: Tool {
     let name = "enhanceVideo"
-    let description = "VideoToolbox/Vision/CoreImage video lab: 2x/4x upscale, FPS interp, denoise/stabilize, Log-to-Rec.709, split-tone/clarity/tilt-shift/tone-curve/chromatic/color-pop, WB/shadows/dehaze/LUT/HDR, lens fix, proxy, face/text/bg edits, chroma key, reframe, spatial."
+    let description = "VideoToolbox/Vision/CoreImage video lab: 2x/4x upscale, FPS interp, denoise/stabilize, Log-to-Rec.709, split-tone/clarity/tilt-shift/curve/chromatic/color-pop/flare/false-color/CRT, WB/shadows/dehaze/LUT/HDR, lens fix, proxy, face/text/bg edits, chroma key, spatial."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Video restoration, Log/color/lens/curve/chromatic/selective-pop grading, HDR tone-mapping, NLE proxy, privacy, matting, chroma-key, LUT grading, Spatial MV-HEVC, or subject-tracking operation.", .anyOf([
+        @Guide(description: "Video restoration, Log/color/lens/curve/chromatic/selective-pop/flare/false-color/CRT grading, HDR tone-mapping, NLE proxy, privacy, matting, chroma-key, LUT grading, Spatial MV-HEVC, or subject-tracking operation.", .anyOf([
             "superResolution", "frameInterpolation", "temporalDenoise", "deflicker", "deinterlace",
             "motionBlur", "stabilize", "autoEnhance", "autoWhiteBalance", "recoverShadowsHighlights", "dehaze",
-            "logToRec709", "splitToning", "sharpenClarity", "tiltShift", "chromaticAberration", "toneCurve", "selectiveColorPop", "colorCorrect", "correctLensDistortion",
+            "logToRec709", "splitToning", "sharpenClarity", "tiltShift", "chromaticAberration", "toneCurve", "selectiveColorPop", "anamorphicFlare", "falseColorThermal", "crtScanlines", "colorCorrect", "correctLensDistortion",
             "toneMapHDRToSDR", "generateEditProxy",
             "blurFaces", "redactText", "blurBackground", "replaceBackground",
             "removeBackgroundAlpha", "chromaKey", "smartTrackReframe", "colorGradeLUT", "convertSpatialVideo"
@@ -1563,8 +1583,12 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
                 strength: max(0.15, min(normStr, 1.0))
             )
         case "selectiveColorPop":
-            let hueDeg: Double = {
-                switch arguments.aspectOrBackdrop?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            let parsedHue: Double? = {
+                guard let raw = arguments.aspectOrBackdrop?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !raw.isEmpty else {
+                    return nil
+                }
+                switch raw {
+                case "red": return 0.0
                 case "orange": return 30.0
                 case "yellow": return 58.0
                 case "green": return 120.0
@@ -1572,16 +1596,27 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
                 case "blue": return 225.0
                 case "purple", "violet": return 280.0
                 case "magenta", "pink": return 325.0
-                case "red": return 0.0
-                default:
-                    if let raw = arguments.aspectOrBackdrop, let parsed = Double(raw) {
-                        return parsed
-                    }
-                    return 0.0
+                default: return Double(raw)
                 }
             }()
+            guard let hueDeg = parsedHue else {
+                return await context.markRecoverableToolFailure("selectiveColorPop requires aspectOrBackdrop specifying the target hue name (red/orange/yellow/green/cyan/blue/purple/magenta) or hue angle in degrees (0-360). Specify the color to isolate or ask the user.")
+            }
             let tol = max(12.0, min(arguments.strength ?? 28.0, 90.0))
             action = .applyVideoSelectiveColorPop(targetHueDegrees: hueDeg, toleranceDegrees: tol)
+        case "anamorphicFlare":
+            let rawInt = arguments.strength ?? 0.72
+            let normInt = rawInt > 2.0 ? (rawInt / 100.0) : rawInt
+            let tint = (arguments.aspectOrBackdrop?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "#3BA4FF"
+            action = .applyVideoAnamorphicFlare(intensity: max(0.15, min(normInt, 1.5)), tintHex: tint)
+        case "falseColorThermal":
+            let rawInt = arguments.strength ?? 1.0
+            let normInt = rawInt > 1.0 ? (rawInt / 100.0) : rawInt
+            action = .applyVideoThermalFalseColor(mode: arguments.aspectOrBackdrop ?? "ireExposure", intensity: max(0.15, min(normInt, 1.0)))
+        case "crtScanlines":
+            let rawInt = arguments.strength ?? 0.65
+            let normInt = rawInt > 1.0 ? (rawInt / 100.0) : rawInt
+            action = .applyVideoGlitchScanlines(style: arguments.aspectOrBackdrop ?? "crt", intensity: max(0.15, min(normInt, 1.0)))
         case "generateEditProxy":
             action = .generateEditProxyVideo(profile: arguments.aspectOrBackdrop ?? "proresProxy")
         case "blurFaces":
@@ -1775,13 +1810,13 @@ nonisolated struct StudioAudioEditTool: Tool {
 // 8. Pro Audio DSP, Spatial Audio, Stems, MIDI & CoreHaptics Tool (`proAudioDSP`)
 nonisolated struct StudioProAudioDSPTool: Tool {
     let name = "proAudioDSP"
-    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: LUFS master, comp/multiband, gate, transient, tape, exciter, bitcrusher, filter, mono-bass, ring-mod, de-ess, hum/click fix, sub-bass, vocal FX, mod, stereo/delay/pitch/EQ/reverb, stems, 3D HRTF, MIDI, haptics."
+    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: LUFS master, comp/multiband, gate, transient, tape, exciter, bitcrusher, filter/auto-wah, mono-bass/sub-synth, ring-mod, de-ess, hum/click fix, sub-bass, vocal FX, mod, Haas/stereo/delay/pitch/EQ/reverb, stems, 3D, MIDI."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Pro audio DSP operation.", .anyOf([
-            "masterAudio", "compressAndLimit", "multiBandCompress", "applyNoiseGate", "transientShaper", "tapeSaturation", "harmonicExciter", "bitcrusher", "resonantFilter", "monoBassAnchor", "ringModulator", "deEssAudio", "removeMainsHum", "repairClicksAndDC",
+            "masterAudio", "compressAndLimit", "multiBandCompress", "applyNoiseGate", "transientShaper", "tapeSaturation", "harmonicExciter", "bitcrusher", "resonantFilter", "autoWah", "monoBassAnchor", "haasWidener", "subHarmonicSynth", "ringModulator", "deEssAudio", "removeMainsHum", "repairClicksAndDC",
             "enhanceSubBass", "applyVocalEffect", "audioModulation",
             "stereoProcessor", "applyDelayEcho",
             "pitchShiftAudio", "applyAudioEQ", "applyReverb", "separateStems", "spatial3DAudio", "spectrogram",
@@ -1862,6 +1897,21 @@ nonisolated struct StudioProAudioDSPTool: Tool {
             let cutoff = max(50.0, min(arguments.targetLUFS ?? 120.0, 320.0))
             let sideGain = max(0.5, min(arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 1.15, 2.0))
             action = .applyAudioMonoBassAnchor(cutoffHz: cutoff, sideGain: sideGain)
+        case "autoWah":
+            let sensRaw = arguments.targetLUFS ?? 0.72
+            let sensNorm = sensRaw > 1.0 ? (sensRaw / 100.0) : sensRaw
+            let q = max(1.2, min(arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 4.5, 10.0))
+            action = .applyAudioAutoWahFilter(sensitivity: max(0.15, min(sensNorm, 1.0)), resonanceQ: q)
+        case "haasWidener":
+            let delayMs = max(3.0, min(arguments.targetLUFS ?? 14.0, 35.0))
+            let mixRaw = arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0.75
+            let mixNorm = mixRaw > 1.0 ? (mixRaw / 100.0) : mixRaw
+            action = .applyAudioStereoHaasWidener(delayMs: delayMs, mix: max(0.10, min(mixNorm, 1.0)))
+        case "subHarmonicSynth":
+            let mixRaw = arguments.targetLUFS ?? 0.45
+            let mixNorm = mixRaw > 1.0 ? (mixRaw / 100.0) : mixRaw
+            let cutoff = max(55.0, min(arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 110.0, 180.0))
+            action = .applyAudioSubHarmonicSynth(subMix: max(0.10, min(mixNorm, 1.0)), cutoffHz: cutoff)
         case "ringModulator":
             let carrier = max(15.0, min(arguments.targetLUFS ?? 180.0, 2400.0))
             let mixRaw = arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0.65
@@ -2228,7 +2278,9 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        let fmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "md"
+        let rawFmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nonEmptyFmt = (rawFmt?.isEmpty == false) ? rawFmt : nil
+        let fmt = nonEmptyFmt ?? "md"
         if arguments.operation == "analyzeLongText" {
             let requestedFmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let allowedExts: Set<String> = ["md", "txt", "pdf", "html"]
@@ -2284,13 +2336,17 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
         case "toMarkdown":
             action = .convertDocumentToMarkdown
         case "wordDOCX":
-            action = .createOrConvertWordDOCX(targetFormat: fmt, titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
+            action = .createOrConvertWordDOCX(targetFormat: nonEmptyFmt ?? "docx", titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
         case "excelXLSX":
-            action = .createOrConvertExcelXLSX(targetFormat: fmt, titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
+            action = .createOrConvertExcelXLSX(targetFormat: nonEmptyFmt ?? "xlsx", titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
         case "powerPointPPTX":
-            action = .createOrConvertPresentationPPTX(targetFormat: fmt, theme: "modern", slideCount: max(3, min(20, arguments.countOrStartLine ?? 8)), titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
+            action = .createOrConvertPresentationPPTX(targetFormat: nonEmptyFmt ?? "pptx", theme: "modern", slideCount: max(3, min(20, arguments.countOrStartLine ?? 8)), titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
         case "convertStructuredConfig":
-            action = .convertStructuredConfig(targetFormat: fmt)
+            let allowedConfigExts: Set<String> = ["json", "yaml", "yml", "toml"]
+            guard let targetCfg = nonEmptyFmt?.lowercased(), allowedConfigExts.contains(targetCfg) else {
+                return await context.markRecoverableToolFailure("convertStructuredConfig requires targetFormatOrMode set to json, yaml, or toml. Specify the target config format or ask the user.")
+            }
+            action = .convertStructuredConfig(targetFormat: targetCfg)
         case "extractTableToCSV":
             action = .extractTableToCSV
         case "extractJSON":
@@ -2304,9 +2360,14 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
         case "publishEPUB":
             action = .publishEBookEPUB
         case "sqliteReport":
-            action = .exportSQLiteStudioReport(format: fmt, tableFilter: arguments.queryOrTitle)
+            action = .exportSQLiteStudioReport(format: nonEmptyFmt ?? "html", tableFilter: arguments.queryOrTitle)
         case "vaultEncryptDecrypt":
-            action = .encryptOrDecryptVault(mode: fmt, passphrase: arguments.queryOrTitle, hint: nil)
+            let vaultMode = (nonEmptyFmt ?? "auto").lowercased()
+            let allowedVaultModes: Set<String> = ["auto", "encrypt", "decrypt", "unlock", "lock"]
+            guard allowedVaultModes.contains(vaultMode) else {
+                return await context.markRecoverableToolFailure("vaultEncryptDecrypt requires targetFormatOrMode set to encrypt, decrypt, unlock, or auto (received '\(vaultMode)'). Specify the vault mode or ask the user.")
+            }
+            action = .encryptOrDecryptVault(mode: vaultMode, passphrase: arguments.queryOrTitle, hint: nil)
         case "redactSensitiveDoc":
             action = .redactSensitiveDocument
         case "cleanDocumentScan":

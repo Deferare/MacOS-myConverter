@@ -7306,6 +7306,297 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .applyVideoAnamorphicFlare(intensity, tintHex):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyVideoAnamorphicFlare(
+                    videoFile,
+                    intensity: intensity,
+                    tintHex: tintHex,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Rendered anamorphic lens flare on \(saved.count) videos on Metal GPU.")
+                    : String(localized: "Rendered \(lastDetail) on \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "Video Anamorphic Flare"),
+                systemImage: "sparkle",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyVideoThermalFalseColor(mode, intensity):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyVideoThermalFalseColor(
+                    videoFile,
+                    mode: mode,
+                    intensity: intensity,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Rendered false-color / thermal map on \(saved.count) videos on Metal GPU.")
+                    : String(localized: "Rendered \(lastDetail) on \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "False-Color & Thermal"),
+                systemImage: "thermometer.sun.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyVideoGlitchScanlines(style, intensity):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, videoFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyVideoGlitchScanlines(
+                    videoFile,
+                    style: style,
+                    intensity: intensity,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied retro CRT scanlines & bloom to \(saved.count) videos on Metal GPU.")
+                    : String(localized: "Applied \(lastDetail) to \(targetFiles[0].filename)."),
+                actionLabel: String(localized: "CRT Scanlines"),
+                systemImage: "tv",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzeVideoSharpnessAndNoiseQC:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeVideoSharpnessAndNoiseQC(
+                videoFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Audited sharpness (\(String(format: "%.1f", res.avgSharpness))) & sensor noise σ (\(String(format: "%.2f", res.avgNoiseSigma))) for \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Sharpness & Noise QC"),
+                systemImage: "scope",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioAutoWahFilter(sensitivity, resonanceQ):
+            let audioFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, audioFile) in audioFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioAutoWahFilter(
+                    audioFile,
+                    sensitivity: sensitivity,
+                    resonanceQ: resonanceQ,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, audioFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: audioFiles.count > 1
+                    ? String(localized: "Applied envelope auto-wah filter to \(saved.count) audio files.")
+                    : String(localized: "Applied \(lastDetail) to \(audioFiles[0].filename)."),
+                actionLabel: String(localized: "Auto-Wah Filter"),
+                systemImage: "waveform.path",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyAudioStereoHaasWidener(delayMs, mix):
+            let audioFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, audioFile) in audioFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioStereoHaasWidener(
+                    audioFile,
+                    delayMs: delayMs,
+                    mix: mix,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, audioFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: audioFiles.count > 1
+                    ? String(localized: "Applied Haas psychoacoustic stereo widening to \(saved.count) audio files.")
+                    : String(localized: "Applied \(lastDetail) to \(audioFiles[0].filename)."),
+                actionLabel: String(localized: "Haas Stereo Widener"),
+                systemImage: "hifispeaker.2.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyAudioSubHarmonicSynth(subMix, cutoffHz):
+            let audioFiles = preferredAudioOrVideoFiles(files)
+            var saved: [StudioOutputFile] = []
+            var lastDetail = ""
+            for (index, audioFile) in audioFiles.enumerated() {
+                try Task.checkCancellation()
+                let res = try await StudioVideoToolboxAppleEngines.applyAudioSubHarmonicSynth(
+                    audioFile,
+                    subMix: subMix,
+                    cutoffHz: cutoffHz,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, audioFiles.count)))
+                    }
+                )
+                saved.append(res.output)
+                lastDetail = res.detailLabel
+            }
+            return StudioExecutionResult(
+                summary: audioFiles.count > 1
+                    ? String(localized: "Synthesized octave-down sub-harmonic bass on \(saved.count) audio files.")
+                    : String(localized: "Applied \(lastDetail) to \(audioFiles[0].filename)."),
+                actionLabel: String(localized: "Sub-Harmonic Bass Synth"),
+                systemImage: "speaker.wave.3.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzeAudioStereoFieldQC:
+            let audioFile = preferredAudioOrVideoFiles(files).first ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeAudioStereoFieldQC(
+                audioFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed stereo field (phase \(String(format: "%+.2f", res.phaseCorrelation)), width \(String(format: "%.0f%%", res.stereoWidthPercent))) for \(audioFile.filename)."),
+                actionLabel: String(localized: "Stereo Goniometer QC"),
+                systemImage: "circle.circle",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyPhotoAnamorphicFlare(intensity, tintHex):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            var saved: [StudioOutputFile] = []
+            for (index, imageFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let out = try await StudioImageIOAppleEngines.applyPhotoAnamorphicFlare(
+                    imageFile,
+                    intensity: intensity,
+                    tintHex: tintHex,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(out)
+            }
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered horizontal anamorphic lens flare on \(saved.count) photo(s)."),
+                actionLabel: String(localized: "Photo Anamorphic Flare"),
+                systemImage: "sparkle",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyPhotoInfraredFalseColor(style, intensity):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            var saved: [StudioOutputFile] = []
+            for (index, imageFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let out = try await StudioImageIOAppleEngines.applyPhotoInfraredFalseColor(
+                    imageFile,
+                    style: style,
+                    intensity: intensity,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(out)
+            }
+            return StudioExecutionResult(
+                summary: String(localized: "Developed infrared false-color emulsion (\(style)) on \(saved.count) photo(s)."),
+                actionLabel: String(localized: "Infrared Aerochrome"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyPhotoSoftFocusDiffusion(strength, warmth):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            var saved: [StudioOutputFile] = []
+            for (index, imageFile) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let out = try await StudioImageIOAppleEngines.applyPhotoSoftFocusDiffusion(
+                    imageFile,
+                    strength: strength,
+                    warmth: warmth,
+                    onSubProgress: { sub in
+                        onSubProgress?((Double(index) + sub) / Double(max(1, targetFiles.count)))
+                    }
+                )
+                saved.append(out)
+            }
+            return StudioExecutionResult(
+                summary: String(localized: "Applied Black Pro-Mist highlight diffusion to \(saved.count) photo(s)."),
+                actionLabel: String(localized: "Black Pro-Mist Diffusion"),
+                systemImage: "sun.haze.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzePhotoDynamicRangeQC:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioImageIOAppleEngines.analyzePhotoDynamicRangeQC(
+                imageFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Measured \(String(format: "%.1f EV", res.effectiveEVStops)) dynamic range & \(String(format: "%.2f", res.tonalEntropyBits)) bits tonal entropy for \(imageFile.filename)."),
+                actionLabel: String(localized: "Dynamic Range QC"),
+                systemImage: "chart.bar.xaxis",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

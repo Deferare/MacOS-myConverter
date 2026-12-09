@@ -104,7 +104,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 440)
+        #expect(actions.count == 452)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -455,6 +455,14 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("applyAudioMonoBassAnchor"))
         #expect(vtEngineText.contains("applyAudioRingModulator"))
         #expect(vtEngineText.contains("analyzeAudioClippingAndSilenceQC"))
+        #expect(vtEngineText.contains("applyVideoAnamorphicFlare"))
+        #expect(vtEngineText.contains("applyVideoThermalFalseColor"))
+        #expect(vtEngineText.contains("applyVideoGlitchScanlines"))
+        #expect(vtEngineText.contains("analyzeVideoSharpnessAndNoiseQC"))
+        #expect(vtEngineText.contains("applyAudioAutoWahFilter"))
+        #expect(vtEngineText.contains("applyAudioStereoHaasWidener"))
+        #expect(vtEngineText.contains("applyAudioSubHarmonicSynth"))
+        #expect(vtEngineText.contains("analyzeAudioStereoFieldQC"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -485,6 +493,10 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("applyPhotoChromaticAberration"))
         #expect(imageIOEngineText.contains("applyPhotoRadialDodgeBurn"))
         #expect(imageIOEngineText.contains("analyzePhotoColorHarmonyQC"))
+        #expect(imageIOEngineText.contains("applyPhotoAnamorphicFlare"))
+        #expect(imageIOEngineText.contains("applyPhotoInfraredFalseColor"))
+        #expect(imageIOEngineText.contains("applyPhotoSoftFocusDiffusion"))
+        #expect(imageIOEngineText.contains("analyzePhotoDynamicRangeQC"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(
@@ -639,7 +651,11 @@ struct StudioRegressionTests {
             "applyVideoChromaticAberration", "applyVideoToneCurve", "applyVideoSelectiveColorPop",
             "analyzeVideoExposureQC", "applyAudioMultiBandCompressor", "applyAudioMonoBassAnchor",
             "applyAudioRingModulator", "analyzeAudioClippingQC", "applyPhotoCrossProcess",
-            "applyPhotoChromaticAberration", "applyPhotoRadialDodgeBurn", "analyzePhotoColorHarmonyQC"
+            "applyPhotoChromaticAberration", "applyPhotoRadialDodgeBurn", "analyzePhotoColorHarmonyQC",
+            "applyVideoAnamorphicFlare", "applyVideoThermalFalseColor", "applyVideoGlitchScanlines",
+            "analyzeVideoSharpnessAndNoiseQC", "applyAudioAutoWahFilter", "applyAudioStereoHaasWidener",
+            "applyAudioSubHarmonicSynth", "analyzeAudioStereoFieldQC", "applyPhotoAnamorphicFlare",
+            "applyPhotoInfraredFalseColor", "applyPhotoSoftFocusDiffusion", "analyzePhotoDynamicRangeQC"
         ]
         for action in expectedActions {
             #expect(actionsSrc.contains("case \(action)"), "Missing action case \(action)")
@@ -663,14 +679,17 @@ struct StudioRegressionTests {
             "analyzePhotoCompositionQC",
             "chromaticAberration", "selectiveColorPop", "analyzeVideoExposureQC",
             "multiBandCompress", "monoBassAnchor", "ringModulator", "analyzeAudioClippingQC",
-            "crossProcess", "radialDodgeBurn", "analyzePhotoColorHarmonyQC"
+            "crossProcess", "radialDodgeBurn", "analyzePhotoColorHarmonyQC",
+            "anamorphicFlare", "falseColorThermal", "crtScanlines", "analyzeVideoSharpnessQC",
+            "autoWah", "haasWidener", "subHarmonicSynth", "analyzeAudioStereoQC",
+            "infraredAerochrome", "blackProMist", "analyzePhotoDynamicRangeQC"
         ]
         for op in expectedOps {
             #expect(toolsSrc.contains("\"\(op)\""), "Missing tool operation \(op)")
             #expect(skillDoc.contains(op), "Missing SKILL.md entry for \(op)")
         }
 
-        #expect(skillDoc.contains("440 `StudioResolvedAction`"))
+        #expect(skillDoc.contains("452 `StudioResolvedAction`"))
         #expect(toolsSrc.contains("cropMargins requires at least one positive margin percentage"))
         #expect(toolsSrc.contains("highlightKeywords requires at least one keyword in textOrPassword"))
         #expect(toolsSrc.contains("addHeaderFooter requires header and/or footer text in textOrPassword"))
@@ -882,6 +901,10 @@ struct StudioRegressionTests {
         #expect(toolsSrc.contains("contactVCard requires a non-empty contact name"))
         #expect(toolsSrc.contains("businessCardPNG requires a non-empty person name"))
         #expect(toolsSrc.contains("socialCarouselPNGs requires non-empty slide headlines"))
+        #expect(toolsSrc.contains("selectiveColorPop requires aspectOrBackdrop specifying the target hue name"))
+        #expect(toolsSrc.contains("convertStructuredConfig requires targetFormatOrMode set to json, yaml, or toml"))
+        #expect(toolsSrc.contains("vaultEncryptDecrypt requires targetFormatOrMode set to encrypt, decrypt, unlock, or auto"))
+        #expect(!toolsSrc.contains("case \"vaultEncryptDecrypt\":\n            action = .encryptOrDecryptVault(mode: fmt,"))
 
         // 3. Siri intent reflects 22 domains and 29 tools
         #expect(intentSrc.contains("29 native & FFmpeg tools across 22 domains"))

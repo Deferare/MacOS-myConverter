@@ -454,6 +454,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case applyPhotoChromaticAberration(shiftPx: Double, intensity: Double)
     case applyPhotoRadialDodgeBurn(centerEV: Double, edgeEV: Double, radius: Double)
     case analyzePhotoColorHarmonyQC
+    case applyVideoAnamorphicFlare(intensity: Double, tintHex: String)
+    case applyVideoThermalFalseColor(mode: String, intensity: Double)
+    case applyVideoGlitchScanlines(style: String, intensity: Double)
+    case analyzeVideoSharpnessAndNoiseQC
+    case applyAudioAutoWahFilter(sensitivity: Double, resonanceQ: Double)
+    case applyAudioStereoHaasWidener(delayMs: Double, mix: Double)
+    case applyAudioSubHarmonicSynth(subMix: Double, cutoffHz: Double)
+    case analyzeAudioStereoFieldQC
+    case applyPhotoAnamorphicFlare(intensity: Double, tintHex: String)
+    case applyPhotoInfraredFalseColor(style: String, intensity: Double)
+    case applyPhotoSoftFocusDiffusion(strength: Double, warmth: Double)
+    case analyzePhotoDynamicRangeQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
 
     /// Returns `false` for standalone creation actions that work with zero attached files.
@@ -1003,6 +1015,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .applyPhotoChromaticAberration: String(localized: "Rendering optical RGB chromatic aberration on Metal GPU…")
         case .applyPhotoRadialDodgeBurn: String(localized: "Sculpting radial dodge & burn studio lighting on Metal GPU…")
         case .analyzePhotoColorHarmonyQC: String(localized: "Analyzing photo color wheel harmony & swatch balance…")
+        case .applyVideoAnamorphicFlare: String(localized: "Rendering cinema anamorphic lens flare streaks on Metal GPU…")
+        case .applyVideoThermalFalseColor: String(localized: "Rendering IRE false-color & FLIR thermal map on Metal GPU…")
+        case .applyVideoGlitchScanlines: String(localized: "Rendering retro CRT phosphor scanlines & RGB bloom on Metal GPU…")
+        case .analyzeVideoSharpnessAndNoiseQC: String(localized: "Auditing video focus sharpness & sensor noise floor with vDSP…")
+        case .applyAudioAutoWahFilter: String(localized: "Processing envelope-following resonant auto-wah with Accelerate…")
+        case .applyAudioStereoHaasWidener: String(localized: "Widening stereo image via Haas micro-delay with Accelerate…")
+        case .applyAudioSubHarmonicSynth: String(localized: "Synthesizing octave-down sub-harmonic bass with Accelerate…")
+        case .analyzeAudioStereoFieldQC: String(localized: "Rendering stereo goniometer & multi-band phase QC with Accelerate…")
+        case .applyPhotoAnamorphicFlare: String(localized: "Rendering optical horizontal anamorphic lens flare on Metal GPU…")
+        case .applyPhotoInfraredFalseColor: String(localized: "Developing Aerochrome false-color infrared emulsion on Metal GPU…")
+        case .applyPhotoSoftFocusDiffusion: String(localized: "Applying optical Black Pro-Mist highlight diffusion on Metal GPU…")
+        case .analyzePhotoDynamicRangeQC: String(localized: "Measuring photo EV dynamic range & tonal entropy with Accelerate…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         }
     }
@@ -1658,6 +1682,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "light.max"
         case .analyzePhotoColorHarmonyQC:
             "paintpalette"
+        case .applyVideoAnamorphicFlare:
+            "sparkle"
+        case .applyVideoThermalFalseColor:
+            "thermometer.sun.fill"
+        case .applyVideoGlitchScanlines:
+            "tv"
+        case .analyzeVideoSharpnessAndNoiseQC:
+            "scope"
+        case .applyAudioAutoWahFilter:
+            "waveform.path"
+        case .applyAudioStereoHaasWidener:
+            "hifispeaker.2.fill"
+        case .applyAudioSubHarmonicSynth:
+            "speaker.wave.3.fill"
+        case .analyzeAudioStereoFieldQC:
+            "circle.circle"
+        case .applyPhotoAnamorphicFlare:
+            "sparkle"
+        case .applyPhotoInfraredFalseColor:
+            "camera.filters"
+        case .applyPhotoSoftFocusDiffusion:
+            "sun.haze.fill"
+        case .analyzePhotoDynamicRangeQC:
+            "chart.bar.xaxis"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

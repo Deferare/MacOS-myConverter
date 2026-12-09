@@ -4382,6 +4382,416 @@ nonisolated enum StudioImageIOAppleEngines {
         )
     }
 
+    // MARK: - 25. Metal GPU Photo Anamorphic Cinema Lens Flare
+
+    static func applyPhotoAnamorphicFlare(
+        _ file: IntentFile,
+        intensity: Double = 0.72,
+        tintHex: String = "#3BA4FF",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> StudioOutputFile {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let amt = max(0.15, min(intensity, 1.5))
+        let ciContext = makeCIContext()
+        var outURL: URL?
+
+        try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cgImage = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            onSubProgress?(0.25)
+
+            // Parse tint hex cleanly
+            let cleanHex = tintHex.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+            let tintColor: CIColor = {
+                if cleanHex.count == 6, let val = UInt32(cleanHex, radix: 16) {
+                    return CIColor(
+                        red: CGFloat((val >> 16) & 0xFF) / 255.0,
+                        green: CGFloat((val >> 8) & 0xFF) / 255.0,
+                        blue: CGFloat(val & 0xFF) / 255.0,
+                        alpha: 1.0
+                    )
+                }
+                return CIColor(red: 0.23, green: 0.64, blue: 1.0, alpha: 1.0)
+            }()
+
+            let img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+            let streakRadius = min(max(extent.width * 0.10 * CGFloat(amt), 20.0), 180.0)
+
+            // Isolate bright specular highlights
+            let thresh = CIFilter.colorMatrix()
+            thresh.inputImage = img
+            thresh.rVector = CIVector(x: 2.8, y: 0, z: 0, w: 0)
+            thresh.gVector = CIVector(x: 0, y: 2.8, z: 0, w: 0)
+            thresh.bVector = CIVector(x: 0, y: 0, z: 2.8, w: 0)
+            thresh.biasVector = CIVector(x: -2.05, y: -2.05, z: -2.05, w: 0)
+            let highlights = (thresh.outputImage ?? img).clampedToExtent()
+
+            let s1 = CIFilter.motionBlur()
+            s1.inputImage = highlights
+            s1.radius = Float(streakRadius)
+            s1.angle = 0.0
+            let pass1 = (s1.outputImage ?? highlights).cropped(to: extent)
+
+            let s2 = CIFilter.motionBlur()
+            s2.inputImage = pass1.clampedToExtent()
+            s2.radius = Float(streakRadius * 0.65)
+            s2.angle = 0.0
+            let pass2 = (s2.outputImage ?? pass1).cropped(to: extent)
+
+            let tint = CIFilter.colorMatrix()
+            tint.inputImage = pass2
+            let gain = CGFloat(0.68 * amt)
+            tint.rVector = CIVector(x: tintColor.red * gain, y: 0, z: 0, w: 0)
+            tint.gVector = CIVector(x: 0, y: tintColor.green * gain, z: 0, w: 0)
+            tint.bVector = CIVector(x: 0, y: 0, z: tintColor.blue * gain, w: 0)
+            tint.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+            let add = CIFilter.additionCompositing()
+            add.inputImage = (tint.outputImage ?? pass2).cropped(to: extent)
+            add.backgroundImage = img
+            let finalImg = (add.outputImage ?? img).cropped(to: extent)
+            onSubProgress?(0.75)
+
+            guard let rendered = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let dest = outputDir.appending(path: "\(safeStem(from: file.filename, fallback: "photo"))_anamorphic_flare_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+            try writeCGImage(rendered, to: dest, utType: UTType.png.identifier as CFString)
+            outURL = dest
+            onSubProgress?(1.0)
+        }
+
+        guard let url = outURL else { throw StudioAdvancedEngineError.exportFailed }
+        return makeOutputFile(url: url, filename: url.lastPathComponent)
+    }
+
+    // MARK: - 26. Metal GPU Kodak Aerochrome / False-Color Infrared Emulsion
+
+    static func applyPhotoInfraredFalseColor(
+        _ file: IntentFile,
+        style: String = "aerochrome",
+        intensity: Double = 0.85,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> StudioOutputFile {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let norm = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = Float(max(0.15, min(intensity, 1.0)))
+        let styleKey = norm.contains("mono") || norm.contains("bw") || norm.contains("720") ? "bw720nm"
+            : (norm.contains("gold") || norm.contains("590") ? "goldie590nm" : "aerochrome")
+
+        // Build 33x33x33 3D ColorCube simulating optical IR channel response
+        let dim = 33
+        var cube = [Float](repeating: 0, count: dim * dim * dim * 4)
+        var idx = 0
+        for bIdx in 0..<dim {
+            let b = Float(bIdx) / Float(dim - 1)
+            for gIdx in 0..<dim {
+                let g = Float(gIdx) / Float(dim - 1)
+                for rIdx in 0..<dim {
+                    let r = Float(rIdx) / Float(dim - 1)
+                    // Foliage greenness proxy for Wood Effect infrared reflectance
+                    let foliage = max(0.0, g - max(r, b) * 0.78)
+                    let skyBlue = max(0.0, b - max(r, g) * 0.85)
+                    let (or, og, ob): (Float, Float, Float)
+                    if styleKey == "bw720nm" {
+                        // High-contrast 720nm B&W infrared: glowing white foliage, dramatic dark sky
+                        let irLuma = min(1.0, max(0.0, 0.35 * r + 0.82 * g - 0.32 * b + foliage * 1.15 - skyBlue * 0.55))
+                        (or, og, ob) = (irLuma, irLuma, irLuma)
+                    } else if styleKey == "goldie590nm" {
+                        // 590nm Goldie channel swap: golden foliage & deep cyan-blue sky
+                        let nr = min(1.0, max(0.0, 0.25 * b + 0.95 * g + foliage * 0.55))
+                        let ng = min(1.0, max(0.0, 0.18 * b + 0.78 * g + foliage * 0.28))
+                        let nb = min(1.0, max(0.0, 0.92 * r + skyBlue * 0.45 - foliage * 0.35))
+                        (or, og, ob) = (nr, ng, nb)
+                    } else {
+                        // Kodak Aerochrome EIR: crimson/magenta foliage, deep cobalt sky, warm skin preservation
+                        let nr = min(1.0, max(0.0, 0.75 * r + 0.65 * g + foliage * 0.95 - skyBlue * 0.25))
+                        let ng = min(1.0, max(0.0, 0.48 * r + 0.18 * g + 0.22 * b - foliage * 0.40))
+                        let nb = min(1.0, max(0.0, 0.12 * r + 0.28 * g + 0.82 * b + foliage * 0.22))
+                        (or, og, ob) = (nr, ng, nb)
+                    }
+                    cube[idx] = r + (or - r) * amt
+                    cube[idx + 1] = g + (og - g) * amt
+                    cube[idx + 2] = b + (ob - b) * amt
+                    cube[idx + 3] = 1.0
+                    idx += 4
+                }
+            }
+        }
+        let cubeData = Data(bytes: &cube, count: cube.count * MemoryLayout<Float>.size)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+
+        let ciContext = makeCIContext()
+        var outURL: URL?
+
+        try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cgImage = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            onSubProgress?(0.30)
+
+            let img = CIImage(cgImage: cgImage)
+            let f = CIFilter.colorCubeWithColorSpace()
+            f.inputImage = img
+            f.cubeDimension = Float(dim)
+            f.cubeData = cubeData
+            f.colorSpace = colorSpace
+            let finalImg = (f.outputImage ?? img).cropped(to: img.extent)
+            onSubProgress?(0.75)
+
+            guard let rendered = ciContext.createCGImage(finalImg, from: img.extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let dest = outputDir.appending(path: "\(safeStem(from: file.filename, fallback: "photo"))_ir_\(styleKey)_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+            try writeCGImage(rendered, to: dest, utType: UTType.png.identifier as CFString)
+            outURL = dest
+            onSubProgress?(1.0)
+        }
+
+        guard let url = outURL else { throw StudioAdvancedEngineError.exportFailed }
+        return makeOutputFile(url: url, filename: url.lastPathComponent)
+    }
+
+    // MARK: - 27. Metal GPU Optical Black Pro-Mist Highlight Diffusion
+
+    static func applyPhotoSoftFocusDiffusion(
+        _ file: IntentFile,
+        strength: Double = 0.55,
+        warmth: Double = 0.25,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> StudioOutputFile {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let amt = max(0.10, min(strength, 1.0))
+        let warm = max(-0.5, min(warmth, 1.0))
+        let ciContext = makeCIContext()
+        var outURL: URL?
+
+        try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cgImage = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            onSubProgress?(0.25)
+
+            let img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+            let blurRadius = max(8.0, min(extent.width, extent.height) * 0.022 * CGFloat(amt))
+
+            // 1. Subtle Black Pro-Mist shadow lift & gentle contrast softening
+            let curve = CIFilter.toneCurve()
+            curve.inputImage = img
+            curve.point0 = CGPoint(x: 0.0, y: 0.025 * amt)
+            curve.point1 = CGPoint(x: 0.25, y: 0.25 + 0.015 * amt)
+            curve.point2 = CGPoint(x: 0.50, y: 0.50)
+            curve.point3 = CGPoint(x: 0.75, y: 0.75)
+            curve.point4 = CGPoint(x: 1.0, y: 1.0)
+            let lifted = (curve.outputImage ?? img).cropped(to: extent)
+
+            // 2. Extract bright highlight halo and diffuse via Gaussian blur
+            let thresh = CIFilter.colorMatrix()
+            thresh.inputImage = lifted
+            thresh.rVector = CIVector(x: 2.2, y: 0, z: 0, w: 0)
+            thresh.gVector = CIVector(x: 0, y: 2.2, z: 0, w: 0)
+            thresh.bVector = CIVector(x: 0, y: 0, z: 2.2, w: 0)
+            thresh.biasVector = CIVector(x: -1.35, y: -1.35, z: -1.35, w: 0)
+
+            let blur = CIFilter.gaussianBlur()
+            blur.inputImage = (thresh.outputImage ?? lifted).clampedToExtent()
+            blur.radius = Float(blurRadius)
+            let diffusedHalo = (blur.outputImage ?? lifted).cropped(to: extent)
+
+            // 3. Apply optical warmth tint and blend strength to highlight bloom
+            let haloTint = CIFilter.colorMatrix()
+            haloTint.inputImage = diffusedHalo
+            let gain = CGFloat(0.42 * amt)
+            haloTint.rVector = CIVector(x: gain * CGFloat(1.0 + 0.20 * warm), y: 0, z: 0, w: 0)
+            haloTint.gVector = CIVector(x: 0, y: gain * CGFloat(1.0 + 0.05 * warm), z: 0, w: 0)
+            haloTint.bVector = CIVector(x: 0, y: 0, z: gain * CGFloat(1.0 - 0.18 * warm), w: 0)
+            haloTint.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+
+            let screen = CIFilter.screenBlendMode()
+            screen.inputImage = (haloTint.outputImage ?? diffusedHalo).cropped(to: extent)
+            screen.backgroundImage = lifted
+            let finalImg = (screen.outputImage ?? lifted).cropped(to: extent)
+            onSubProgress?(0.75)
+
+            guard let rendered = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let dest = outputDir.appending(path: "\(safeStem(from: file.filename, fallback: "photo"))_black_promist_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+            try writeCGImage(rendered, to: dest, utType: UTType.png.identifier as CFString)
+            outURL = dest
+            onSubProgress?(1.0)
+        }
+
+        guard let url = outURL else { throw StudioAdvancedEngineError.exportFailed }
+        return makeOutputFile(url: url, filename: url.lastPathComponent)
+    }
+
+    // MARK: - 28. Photo Dynamic Range (EV Stops) & Shannon Tonal Entropy QC (Accelerate vDSP)
+
+    struct PhotoDynamicRangeQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let effectiveEVStops: Double
+        let tonalEntropyBits: Double
+    }
+
+    static func analyzePhotoDynamicRangeQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PhotoDynamicRangeQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let ciContext = makeCIContext()
+        var lumaHist = [Int](repeating: 0, count: 256)
+        var totalPixels = 0
+        var imgW = 0, imgH = 0
+
+        try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cgImage = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            imgW = cgImage.width
+            imgH = cgImage.height
+            onSubProgress?(0.25)
+
+            let sampleW = min(512, max(32, imgW))
+            let sampleH = min(512, max(32, imgH))
+            var rgba = [UInt8](repeating: 0, count: sampleW * sampleH * 4)
+            let cs = CGColorSpaceCreateDeviceRGB()
+            guard let ctx = CGContext(data: &rgba, width: sampleW, height: sampleH, bitsPerComponent: 8, bytesPerRow: sampleW * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: sampleW, height: sampleH))
+            totalPixels = sampleW * sampleH
+
+            for i in 0..<totalPixels {
+                let r = Double(rgba[i * 4])
+                let g = Double(rgba[i * 4 + 1])
+                let b = Double(rgba[i * 4 + 2])
+                let luma = min(255, max(0, Int((0.2126 * r + 0.7152 * g + 0.0722 * b).rounded())))
+                lumaHist[luma] += 1
+            }
+            onSubProgress?(0.60)
+        }
+
+        guard totalPixels > 0 else { throw StudioAdvancedEngineError.imageProcessingFailed }
+
+        // Compute P1 and P99 percentiles in linear light (approximate sRGB gamma 2.2) for effective EV stops
+        func percentileBin(_ p: Double) -> Int {
+            let target = Int(Double(totalPixels) * p)
+            var acc = 0
+            for b in 0..<256 {
+                acc += lumaHist[b]
+                if acc >= target { return b }
+            }
+            return 255
+        }
+        let p1 = max(1, percentileBin(0.01))
+        let p99 = max(p1 + 1, percentileBin(0.99))
+        let linLow = pow(Double(p1) / 255.0, 2.2)
+        let linHigh = pow(Double(p99) / 255.0, 2.2)
+        let effectiveEV = max(0.0, log2(max(1e-5, linHigh) / max(1e-5, linLow)))
+
+        // Shannon tonal entropy (0..8 bits) & tonal zone percentages
+        var entropy = 0.0
+        var shadowPx = 0, midtonePx = 0, highlightPx = 0
+        for b in 0..<256 {
+            let c = lumaHist[b]
+            if c > 0 {
+                let p = Double(c) / Double(totalPixels)
+                entropy -= p * log2(p)
+            }
+            if b < 64 { shadowPx += c }
+            else if b < 192 { midtonePx += c }
+            else { highlightPx += c }
+        }
+        let shadowPct = Double(shadowPx) / Double(totalPixels) * 100.0
+        let midPct = Double(midtonePx) / Double(totalPixels) * 100.0
+        let highPct = Double(highlightPx) / Double(totalPixels) * 100.0
+
+        // Render 1200x600 dark-mode Dynamic Range & Tonal Distribution Chart PNG
+        let cw = 1200, ch = 600
+        let outURL = outputDir.appending(path: "\(safeStem(from: file.filename, fallback: "photo"))_dynamic_range_qc_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        ctx.setFillColor(CGColor(red: 0.06, green: 0.07, blue: 0.10, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: cw, height: ch))
+
+        let plot = CGRect(x: 70, y: 80, width: cw - 140, height: ch - 160)
+        ctx.setFillColor(CGColor(red: 0.10, green: 0.12, blue: 0.16, alpha: 1.0))
+        ctx.fill(plot)
+
+        let maxBin = max(1, lumaHist.max() ?? 1)
+        let barW = plot.width / 256.0
+        for b in 0..<256 {
+            let h = plot.height * CGFloat(Double(lumaHist[b]) / Double(maxBin))
+            if b < 64 {
+                ctx.setFillColor(CGColor(red: 0.30, green: 0.56, blue: 0.98, alpha: 0.90))
+            } else if b < 192 {
+                ctx.setFillColor(CGColor(red: 0.25, green: 0.86, blue: 0.65, alpha: 0.90))
+            } else {
+                ctx.setFillColor(CGColor(red: 0.98, green: 0.72, blue: 0.24, alpha: 0.90))
+            }
+            ctx.fill(CGRect(x: plot.minX + CGFloat(b) * barW, y: plot.minY, width: max(1.0, barW), height: h))
+        }
+
+        // Draw P1 and P99 vertical EV span markers
+        ctx.setStrokeColor(CGColor(red: 1.0, green: 0.35, blue: 0.45, alpha: 0.95))
+        ctx.setLineWidth(2.0)
+        let x1 = plot.minX + CGFloat(p1) * barW
+        let x99 = plot.minX + CGFloat(p99) * barW
+        ctx.move(to: CGPoint(x: x1, y: plot.minY)); ctx.addLine(to: CGPoint(x: x1, y: plot.maxY))
+        ctx.move(to: CGPoint(x: x99, y: plot.minY)); ctx.addLine(to: CGPoint(x: x99, y: plot.maxY))
+        ctx.strokePath()
+
+        guard let outCG = ctx.makeImage() else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+
+        let verdict: String
+        if effectiveEV < 4.5 {
+            verdict = "Low-contrast / compressed tonal range (\(String(format: "%.1f EV", effectiveEV))) — recommend toneCurve or dehazeAndClarity"
+        } else if entropy < 5.5 {
+            verdict = "Narrow tonal diversity (entropy \(String(format: "%.2f", entropy)) bits) — possible heavy clipping or flat scene"
+        } else {
+            verdict = "Rich wide dynamic range (\(String(format: "%.1f EV", effectiveEV))) with balanced tonal distribution"
+        }
+
+        let report = """
+        ### Photo Dynamic Range (EV Stops) & Tonal Entropy QC (Accelerate)
+        - **File**: `\(file.filename)` (\(imgW)×\(imgH) px)
+        - **Effective Dynamic Range (P1–P99)**: **\(String(format: "%.2f EV stops", effectiveEV))** (Luma bins `\(p1)` – `\(p99)`)
+        - **Shannon Tonal Entropy**: **\(String(format: "%.2f / 8.00 bits", entropy))**
+        - **Tonal Zone Split**: Shadows **\(String(format: "%.1f%%", shadowPct))** · Midtones **\(String(format: "%.1f%%", midPct))** · Highlights **\(String(format: "%.1f%%", highPct))**
+        - **QC Assessment**: \(verdict)
+        """
+        return PhotoDynamicRangeQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            effectiveEVStops: effectiveEV,
+            tonalEntropyBits: entropy
+        )
+    }
+
     private static func makeCIContext() -> CIContext {
         CIContext(options: [.useSoftwareRenderer: false])
     }
