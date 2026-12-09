@@ -418,6 +418,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case sharpenPhotoClarity(amount: Double, radius: Double)
     case applyPhotoSplitToning(highlightHex: String, shadowHex: String, balance: Double)
     case analyzePhotoSharpnessAndGamutQC
+    case convertVideoLogToRec709(profile: String, exposureEV: Double, saturation: Double)
+    case applyVideoHalationGlow(style: String, intensity: Double)
+    case normalizeVideoFrameRate(targetFPS: Double)
+    case analyzeVideoMotionAndExposureQC
+    case applyAudioTransientShaper(attack: Double, sustain: Double)
+    case applyAudioTapeSaturation(style: String, drive: Double, mix: Double)
+    case applyAudioShapedFade(fadeInSeconds: Double, fadeOutSeconds: Double, curve: String)
+    case analyzeAudioSpeechClarityQC
+    case applyPhotoOrtonGlow(radius: Double, strength: Double)
+    case correctPhotoPerspective(verticalTilt: Double, horizontalTilt: Double)
+    case applyPhotoChannelMixer(preset: String)
+    case analyzePhotoNoiseAndExposureQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
 
     /// Returns `false` for standalone creation actions that work with zero attached files.
@@ -931,6 +943,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .sharpenPhotoClarity: String(localized: "Sharpening photo luminance & clarity on Metal GPU…")
         case .applyPhotoSplitToning: String(localized: "Applying dual-color split toning on Metal GPU…")
         case .analyzePhotoSharpnessAndGamutQC: String(localized: "Analyzing photo focus sharpness & P3 wide-gamut QC with vDSP…")
+        case .convertVideoLogToRec709: String(localized: "Converting Log footage to Rec.709 color space on Metal GPU…")
+        case .applyVideoHalationGlow: String(localized: "Rendering 35mm cinema halation & highlight bloom on Metal GPU…")
+        case .normalizeVideoFrameRate: String(localized: "Normalizing VFR video to constant frame rate (CFR)…")
+        case .analyzeVideoMotionAndExposureQC: String(localized: "Analyzing video camera motion & exposure flicker QC with Vision…")
+        case .applyAudioTransientShaper: String(localized: "Shaping audio transient attack & sustain with Accelerate vDSP…")
+        case .applyAudioTapeSaturation: String(localized: "Applying analog tape & tube saturation with Accelerate vDSP…")
+        case .applyAudioShapedFade: String(localized: "Applying shaped audio fade curves with Accelerate vDSP…")
+        case .analyzeAudioSpeechClarityQC: String(localized: "Measuring speech clarity, SNR & sibilance QC with Accelerate vDSP…")
+        case .applyPhotoOrtonGlow: String(localized: "Applying dreamy Orton highlight glow on Metal GPU…")
+        case .correctPhotoPerspective: String(localized: "Correcting architectural perspective keystone on Metal GPU…")
+        case .applyPhotoChannelMixer: String(localized: "Applying RGB channel mixer & film filter preset on Metal GPU…")
+        case .analyzePhotoNoiseAndExposureQC: String(localized: "Analyzing photo ISO noise & 11-zone exposure QC with vDSP…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         }
     }
@@ -1514,6 +1538,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "paintpalette.fill"
         case .analyzePhotoSharpnessAndGamutQC:
             "viewfinder"
+        case .convertVideoLogToRec709:
+            "camera.filters"
+        case .applyVideoHalationGlow:
+            "sun.max.fill"
+        case .normalizeVideoFrameRate:
+            "timelapse"
+        case .analyzeVideoMotionAndExposureQC:
+            "gyroscope"
+        case .applyAudioTransientShaper:
+            "waveform.path.ecg"
+        case .applyAudioTapeSaturation:
+            "recordingtape"
+        case .applyAudioShapedFade:
+            "waveform.badge.plus"
+        case .analyzeAudioSpeechClarityQC:
+            "waveform.badge.mic"
+        case .applyPhotoOrtonGlow:
+            "sparkles"
+        case .correctPhotoPerspective:
+            "perspective"
+        case .applyPhotoChannelMixer:
+            "slider.horizontal.3"
+        case .analyzePhotoNoiseAndExposureQC:
+            "chart.bar.xaxis"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

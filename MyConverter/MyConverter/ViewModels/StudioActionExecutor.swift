@@ -6696,6 +6696,208 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .convertVideoLogToRec709(profile, exposureEV, saturation):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.convertVideoLogToRec709(
+                videoFile,
+                profile: profile,
+                exposureEV: exposureEV,
+                saturation: saturation,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Converted \(videoFile.filename) using \(res.detailLabel)."),
+                actionLabel: String(localized: "Log to Rec.709"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyVideoHalationGlow(style, intensity):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyVideoHalationGlow(
+                videoFile,
+                style: style,
+                intensity: intensity,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(res.detailLabel) to \(videoFile.filename)."),
+                actionLabel: String(localized: "Halation Glow"),
+                systemImage: "sun.max.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .normalizeVideoFrameRate(targetFPS):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.normalizeVideoFrameRate(
+                videoFile,
+                targetFPS: targetFPS,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Normalized \(videoFile.filename) to \(res.detailLabel)."),
+                actionLabel: String(localized: "CFR Frame Rate"),
+                systemImage: "timelapse",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeVideoMotionAndExposureQC:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeVideoMotionAndExposureQC(
+                videoFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed motion (\(String(format: "%.1f px", res.avgMotionPx))) & exposure flicker (\(String(format: "%.2f%%", res.flickerIndex))) for \(videoFile.filename)."),
+                actionLabel: String(localized: "Motion & Exposure QC"),
+                systemImage: "gyroscope",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioTransientShaper(attack, sustain):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioTransientShaper(
+                audioFile,
+                attack: attack,
+                sustain: sustain,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(audioFile.filename) with \(res.detailLabel)."),
+                actionLabel: String(localized: "Transient Shaper"),
+                systemImage: "waveform.path.ecg",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioTapeSaturation(style, drive, mix):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioTapeSaturation(
+                audioFile,
+                style: style,
+                drive: drive,
+                mix: mix,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(audioFile.filename) with \(res.detailLabel)."),
+                actionLabel: String(localized: "Tape Saturation"),
+                systemImage: "recordingtape",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioShapedFade(fadeInSeconds, fadeOutSeconds, curve):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioShapedFade(
+                audioFile,
+                fadeInSeconds: fadeInSeconds,
+                fadeOutSeconds: fadeOutSeconds,
+                curve: curve,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(audioFile.filename) with \(res.detailLabel)."),
+                actionLabel: String(localized: "Shaped Fade"),
+                systemImage: "waveform.badge.plus",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeAudioSpeechClarityQC:
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeAudioSpeechClarityQC(
+                audioFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Scored speech clarity \(res.clarityScore)/100 (SNR \(String(format: "%.1f dB", res.snrDB))) for \(audioFile.filename)."),
+                actionLabel: String(localized: "Speech Clarity QC"),
+                systemImage: "waveform.badge.mic",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyPhotoOrtonGlow(radius, strength):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            let saved = try await StudioImageIOAppleEngines.applyPhotoOrtonGlow(
+                targetFiles,
+                radius: radius,
+                strength: strength,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied dreamy Orton highlight glow to \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Orton Glow"),
+                systemImage: "sparkles",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .correctPhotoPerspective(verticalTilt, horizontalTilt):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            let saved = try await StudioImageIOAppleEngines.correctPhotoPerspective(
+                targetFiles,
+                verticalTilt: verticalTilt,
+                horizontalTilt: horizontalTilt,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Corrected architectural perspective keystone on \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Perspective Correction"),
+                systemImage: "perspective",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyPhotoChannelMixer(preset):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            let saved = try await StudioImageIOAppleEngines.applyPhotoChannelMixer(
+                targetFiles,
+                preset: preset,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied RGB channel mixer (\(preset)) to \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Channel Mixer"),
+                systemImage: "slider.horizontal.3",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzePhotoNoiseAndExposureQC:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioImageIOAppleEngines.analyzePhotoNoiseAndExposureQC(
+                imageFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Measured sensor noise σ=\(String(format: "%.2f", res.noiseSigma)) & exposure \(String(format: "%+.2f EV", res.exposureEVOffset)) for \(imageFile.filename)."),
+                actionLabel: String(localized: "Noise & Exposure QC"),
+                systemImage: "chart.bar.xaxis",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

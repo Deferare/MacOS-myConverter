@@ -3186,6 +3186,381 @@ nonisolated enum StudioImageIOAppleEngines {
         )
     }
 
+    // MARK: - 29. Metal CoreImage Orton Dreamy Highlight Glow Effect
+
+    static func applyPhotoOrtonGlow(
+        _ files: [IntentFile],
+        radius: Double = 18.0,
+        strength: Double = 0.55,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let blurRadius = Float(max(4.0, min(radius, 60.0)))
+        let mixAmt = CGFloat(max(0.15, min(strength, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let base = CIImage(cgImage: cgImage)
+            let extent = base.extent
+
+            // Classic Orton: bright, slightly saturated dreamy bloom layer
+            let exp = CIFilter.exposureAdjust()
+            exp.inputImage = base
+            exp.ev = 0.55
+            var bloom = exp.outputImage?.cropped(to: extent) ?? base
+
+            let sat = CIFilter.colorControls()
+            sat.inputImage = bloom
+            sat.saturation = 1.28
+            sat.contrast = 1.12
+            if let out = sat.outputImage?.cropped(to: extent) { bloom = out }
+
+            let blur = CIFilter.gaussianBlur()
+            blur.inputImage = bloom.clampedToExtent()
+            blur.radius = blurRadius
+            if let out = blur.outputImage?.cropped(to: extent) { bloom = out }
+
+            let screen = CIFilter.screenBlendMode()
+            screen.inputImage = bloom
+            screen.backgroundImage = base
+            let screened = screen.outputImage?.cropped(to: extent) ?? base
+
+            // Blend Orton layer with original using strength alpha
+            let alphaMatrix = CIFilter.colorMatrix()
+            alphaMatrix.inputImage = screened
+            alphaMatrix.aVector = CIVector(x: 0, y: 0, z: 0, w: mixAmt)
+            let faded = alphaMatrix.outputImage?.cropped(to: extent) ?? screened
+
+            let comp = CIFilter.sourceOverCompositing()
+            comp.inputImage = faded
+            comp.backgroundImage = base
+            let finalImg = comp.outputImage?.cropped(to: extent) ?? base
+
+            guard let outCG = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_orton_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_orton.png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 30. Metal CoreImage Architectural Perspective Keystone Correction
+
+    static func correctPhotoPerspective(
+        _ files: [IntentFile],
+        verticalTilt: Double = 0.15,
+        horizontalTilt: Double = 0.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let vTilt = max(-0.45, min(verticalTilt, 0.45))
+        let hTilt = max(-0.45, min(horizontalTilt, 0.45))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let img = CIImage(cgImage: cgImage)
+            let w = img.extent.width
+            let h = img.extent.height
+
+            // Map inward source corners to correct converging verticals / horizontals cleanly
+            let topInset = vTilt > 0 ? w * CGFloat(vTilt) * 0.35 : 0
+            let botInset = vTilt < 0 ? w * CGFloat(-vTilt) * 0.35 : 0
+            let rightInset = hTilt > 0 ? h * CGFloat(hTilt) * 0.35 : 0
+            let leftInset = hTilt < 0 ? h * CGFloat(-hTilt) * 0.35 : 0
+
+            let corr = CIFilter.perspectiveCorrection()
+            corr.inputImage = img
+            corr.topLeft = CGPoint(x: topInset, y: h - leftInset)
+            corr.topRight = CGPoint(x: w - topInset, y: h - rightInset)
+            corr.bottomLeft = CGPoint(x: botInset, y: leftInset)
+            corr.bottomRight = CGPoint(x: w - botInset, y: rightInset)
+
+            let corrected = corr.outputImage ?? img
+            guard let outCG = ciContext.createCGImage(corrected, from: corrected.extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_perspective_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_perspective.png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 31. Metal CoreImage RGB Channel Mixer & B&W / Infrared Film Filters
+
+    static func applyPhotoChannelMixer(
+        _ files: [IntentFile],
+        preset: String = "bwRedFilter",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let normPreset = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+
+            let matrix = CIFilter.colorMatrix()
+            matrix.inputImage = img
+            switch normPreset {
+            case "bworangefilter", "orange":
+                let v = CIVector(x: 0.72, y: 0.38, z: -0.10, w: 0)
+                matrix.rVector = v; matrix.gVector = v; matrix.bVector = v
+            case "bwgreenfilter", "green":
+                let v = CIVector(x: 0.20, y: 0.75, z: 0.05, w: 0)
+                matrix.rVector = v; matrix.gVector = v; matrix.bVector = v
+            case "infrared720nm", "infrared", "ir":
+                // Classic Wood-effect 720nm IR: bright foliage (G), dark sky (B)
+                let v = CIVector(x: -0.35, y: 1.55, z: -0.20, w: 0)
+                matrix.rVector = v; matrix.gVector = v; matrix.bVector = v
+            case "swapredblue", "swaprb":
+                matrix.rVector = CIVector(x: 0, y: 0, z: 1, w: 0)
+                matrix.gVector = CIVector(x: 0, y: 1, z: 0, w: 0)
+                matrix.bVector = CIVector(x: 1, y: 0, z: 0, w: 0)
+            case "tealgold", "tealorange":
+                matrix.rVector = CIVector(x: 1.15, y: 0.12, z: -0.20, w: 0)
+                matrix.gVector = CIVector(x: 0.02, y: 0.96, z: 0.06, w: 0)
+                matrix.bVector = CIVector(x: -0.18, y: 0.25, z: 0.95, w: 0)
+            default:
+                // Classic B&W Red 25A filter (dramatic dark skies, high cloud contrast)
+                let v = CIVector(x: 0.95, y: 0.20, z: -0.15, w: 0)
+                matrix.rVector = v; matrix.gVector = v; matrix.bVector = v
+            }
+
+            let outImg = matrix.outputImage?.cropped(to: extent) ?? img
+            guard let outCG = ciContext.createCGImage(outImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_chmix_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            CGImageDestinationAddImage(dest, outCG, nil)
+            guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_chmix.png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 32. Accelerate vDSP Photo ISO Noise & 11-Zone Exposure QC
+
+    struct PhotoNoiseExposureQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let noiseSigma: Double
+        let exposureEVOffset: Double
+    }
+
+    static func analyzePhotoNoiseAndExposureQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PhotoNoiseExposureQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "photo")
+        let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        let origW = cgImage.width
+        let origH = cgImage.height
+        onSubProgress?(0.25)
+
+        // Downsample to max 640px for fast vDSP luminance & Laplacian noise estimation
+        let scale = min(1.0, 640.0 / Double(max(origW, origH)))
+        let w = max(32, Int(Double(origW) * scale))
+        let h = max(32, Int(Double(origH) * scale))
+        let cs = CGColorSpaceCreateDeviceRGB()
+        var rgba = [UInt8](repeating: 0, count: w * h * 4)
+        guard let sampleCtx = CGContext(
+            data: &rgba,
+            width: w,
+            height: h,
+            bitsPerComponent: 8,
+            bytesPerRow: w * 4,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        sampleCtx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+        let count = w * h
+        var luma = [Float](repeating: 0, count: count)
+        var zones = [Int](repeating: 0, count: 11) // Ansel Adams Zones 0..X
+        var hiClip = 0
+        var shClip = 0
+
+        for i in 0..<count {
+            let o = i * 4
+            let y = 0.2126 * Float(rgba[o]) + 0.7152 * Float(rgba[o + 1]) + 0.0722 * Float(rgba[o + 2])
+            luma[i] = y
+            let z = min(10, max(0, Int((y / 255.0) * 11.0)))
+            zones[z] += 1
+            if y >= 250 { hiClip += 1 }
+            if y <= 5 { shClip += 1 }
+        }
+
+        var meanLuma: Float = 0
+        vDSP_meanv(luma, 1, &meanLuma, vDSP_Length(count))
+        let exposureEVOffset = log2(max(0.05, Double(meanLuma) / 118.0))
+
+        // Immerkaer fast 3x3 noise estimator (Laplacian MAD)
+        var lapAbs: [Float] = []
+        lapAbs.reserveCapacity((w - 2) * (h - 2))
+        for y in 1..<(h - 1) {
+            let row = y * w
+            for x in 1..<(w - 1) {
+                let c = luma[row + x]
+                let n = luma[row - w + x]
+                let s = luma[row + w + x]
+                let l = luma[row + x - 1]
+                let r = luma[row + x + 1]
+                let nw = luma[row - w + x - 1]
+                let ne = luma[row - w + x + 1]
+                let sw = luma[row + w + x - 1]
+                let se = luma[row + w + x + 1]
+                let resp = abs(4.0 * c - 2.0 * (n + s + l + r) + (nw + ne + sw + se))
+                lapAbs.append(resp)
+            }
+        }
+        var meanLap: Float = 0
+        vDSP_meanv(lapAbs, 1, &meanLap, vDSP_Length(max(1, lapAbs.count)))
+        let noiseSigma = Double(meanLap) * sqrt(Double.pi / 2.0) / 6.0
+        let hiClipPct = Double(hiClip) * 100.0 / Double(count)
+        let shClipPct = Double(shClip) * 100.0 / Double(count)
+        onSubProgress?(0.65)
+
+        // Render dark-mode 11-Zone Exposure Distribution chart PNG
+        let chartW = 1100, chartH = 500
+        guard let ctx = CGContext(
+            data: nil,
+            width: chartW,
+            height: chartH,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.setFillColor(CGColor(red: 0.07, green: 0.08, blue: 0.11, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: chartW, height: chartH))
+
+        let padL: CGFloat = 64, padR: CGFloat = 44, padB: CGFloat = 68, padT: CGFloat = 48
+        let plotW = CGFloat(chartW) - padL - padR
+        let plotH = CGFloat(chartH) - padB - padT
+        ctx.setFillColor(CGColor(red: 0.11, green: 0.13, blue: 0.18, alpha: 1.0))
+        ctx.fill(CGRect(x: padL, y: padB, width: plotW, height: plotH))
+
+        let maxZ = max(1, zones.max() ?? 1)
+        let colW = plotW / 11.0
+        for z in 0..<11 {
+            let frac = CGFloat(zones[z]) / CGFloat(maxZ)
+            let x = padL + CGFloat(z) * colW + 8
+            let barW = colW - 16
+            let barH = max(4.0, frac * (plotH - 20))
+            // Color-code shadows (blue), midtones (green), highlights (amber/red)
+            if z <= 1 {
+                ctx.setFillColor(CGColor(red: 0.30, green: 0.56, blue: 0.98, alpha: 0.92))
+            } else if z >= 9 {
+                ctx.setFillColor(CGColor(red: 0.98, green: 0.42, blue: 0.34, alpha: 0.92))
+            } else {
+                let gray = 0.25 + 0.65 * (CGFloat(z) / 10.0)
+                ctx.setFillColor(CGColor(red: gray * 0.65, green: 0.78, blue: gray * 0.75 + 0.2, alpha: 0.92))
+            }
+            ctx.fill(CGRect(x: x, y: padB + 8, width: barW, height: barH))
+        }
+
+        guard let outCG = ctx.makeImage() else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outURL = outputDir.appending(path: "\(stem)_noise_exposure_qc_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+        guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        CGImageDestinationAddImage(dest, outCG, nil)
+        guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        onSubProgress?(1.0)
+
+        let noiseRating: String = noiseSigma < 2.2
+            ? "Ultra-clean low ISO"
+            : (noiseSigma < 5.5 ? "Moderate grain / mid ISO" : "High ISO sensor noise — recommend denoise / upscale")
+        let expRating: String = abs(exposureEVOffset) <= 0.35
+            ? "Well-balanced exposure"
+            : (exposureEVOffset > 0.35 ? "Overexposed — consider lowering EV or recovering highlights" : "Underexposed — consider boosting EV or recovering shadows")
+
+        let report = """
+        ### Photo ISO Noise & 11-Zone Exposure QC (Accelerate vDSP)
+        - **File**: `\(file.filename)` (\(origW)×\(origH) px)
+        - **Estimated Sensor Noise (σ)**: **\(String(format: "%.2f", noiseSigma))** (\(noiseRating))
+        - **Exposure Balance**: **\(String(format: "%+.2f EV", exposureEVOffset))** (\(expRating))
+        - **Clipping**: Highlights (Zone X) **\(String(format: "%.2f%%", hiClipPct))** · Shadows (Zone 0) **\(String(format: "%.2f%%", shClipPct))**
+        """
+        return PhotoNoiseExposureQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            noiseSigma: noiseSigma,
+            exposureEVOffset: exposureEVOffset
+        )
+    }
+
     private static func makeCIContext() -> CIContext {
         CIContext(options: [.useSoftwareRenderer: false])
     }

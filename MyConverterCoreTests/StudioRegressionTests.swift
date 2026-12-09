@@ -104,7 +104,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 404)
+        #expect(actions.count == 416)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -605,7 +605,11 @@ struct StudioRegressionTests {
             "autoWhiteBalanceVideo", "recoverVideoShadowsHighlights", "dehazeVideo",
             "cropVideoMargins", "applyAudioModulation", "repairAudioDCOffsetAndClicks",
             "enhanceAudioSubBass", "analyzeAudioDynamicRangeQC", "correctPhotoLensAberration",
-            "sharpenPhotoClarity", "applyPhotoSplitToning", "analyzePhotoSharpnessAndGamutQC"
+            "sharpenPhotoClarity", "applyPhotoSplitToning", "analyzePhotoSharpnessAndGamutQC",
+            "convertVideoLogToRec709", "applyVideoHalationGlow", "normalizeVideoFrameRate",
+            "analyzeVideoMotionAndExposureQC", "applyAudioTransientShaper", "applyAudioTapeSaturation",
+            "applyAudioShapedFade", "analyzeAudioSpeechClarityQC", "applyPhotoOrtonGlow",
+            "correctPhotoPerspective", "applyPhotoChannelMixer", "analyzePhotoNoiseAndExposureQC"
         ]
         for action in expectedActions {
             #expect(actionsSrc.contains("case \(action)"), "Missing action case \(action)")
@@ -620,14 +624,17 @@ struct StudioRegressionTests {
             "autoWhiteBalance", "dehaze", "cropMargins",
             "audioModulation", "repairClicksAndDC", "enhanceSubBass",
             "analyzeAudioDynamicRangeQC", "correctLensAberration", "sharpenClarity",
-            "splitToning", "analyzePhotoSharpnessGamutQC"
+            "splitToning", "analyzePhotoSharpnessGamutQC",
+            "logToRec709", "halationGlow", "normalizeFrameRate", "analyzeVideoMotionQC",
+            "transientShaper", "tapeSaturation", "shapeFadeCurve", "analyzeAudioSpeechQC",
+            "ortonGlow", "correctPerspective", "channelMixer", "analyzePhotoNoiseQC"
         ]
         for op in expectedOps {
             #expect(toolsSrc.contains("\"\(op)\""), "Missing tool operation \(op)")
             #expect(skillDoc.contains(op), "Missing SKILL.md entry for \(op)")
         }
 
-        #expect(skillDoc.contains("404 `StudioResolvedAction`"))
+        #expect(skillDoc.contains("416 `StudioResolvedAction`"))
         #expect(toolsSrc.contains("cropMargins requires at least one positive margin percentage"))
         #expect(toolsSrc.contains("highlightKeywords requires at least one keyword in textOrPassword"))
         #expect(toolsSrc.contains("addHeaderFooter requires header and/or footer text in textOrPassword"))
@@ -800,11 +807,17 @@ struct StudioRegressionTests {
             "primary.isEmpty ? [\"Question 1\"]",
             "primary.isEmpty ? [\"Experience\"]",
             "primary.isEmpty ? [\"Phase 1\"]",
-            "primary.isEmpty ? [\"Option A\", \"Option B\"]"
+            "primary.isEmpty ? [\"Option A\", \"Option B\"]",
+            "arguments.overlayText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? \"Speaker\"",
+            "arguments.coverTitle ?? \"Cover\""
         ]
         for forbidden in forbiddenFallbacks {
             #expect(!toolsSrc.contains(forbidden), "Found forbidden silent dummy fallback: \(forbidden)")
         }
+        #expect(toolsSrc.contains("trim requires at least startSeconds or endSeconds"))
+        #expect(toolsSrc.contains("trimAudio requires at least startSeconds or endSeconds"))
+        #expect(toolsSrc.contains("burnLowerThird requires a non-empty speaker name"))
+        #expect(toolsSrc.contains("createTitleThumbnail requires a non-empty coverTitle"))
 
         // 3. Siri intent reflects 22 domains and 29 tools
         #expect(intentSrc.contains("29 native & FFmpeg tools across 22 domains"))
