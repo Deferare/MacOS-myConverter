@@ -1289,7 +1289,7 @@ final class StudioWorkspaceModel {
     func runFollowUpPrompt(_ prompt: String) {
         promptText = prompt
         if canRun {
-            runPrompt()
+            runPrompt(preferPreviousOutputs: !latestOutputFiles.isEmpty)
         }
     }
 
@@ -1315,7 +1315,7 @@ final class StudioWorkspaceModel {
         return aiFollowUpPrompts
     }
 
-    func runPrompt() {
+    func runPrompt(preferPreviousOutputs: Bool = false) {
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isRunning else { return }
         guard !attachedURLs.isEmpty || StudioAgentRunner.isOnDeviceModelAvailable else { return }
@@ -1371,8 +1371,9 @@ final class StudioWorkspaceModel {
                 // 1. Primary path: Autonomous FoundationModels Tool-Calling Agent (multi-step + multi-turn memory)
                 let memorySnapshot = self.recentTurnMemory
                 let previousOutputsSnapshot = self.latestOutputFiles
+                let usePreviousOutputs = preferPreviousOutputs && !previousOutputsSnapshot.isEmpty
                 let currentPaths = urls.map { $0.standardizedFileURL.path(percentEncoded: false) }
-                let cachedRichContext: String? = (currentPaths == self.probedFilePaths && !self.attachedFileSignals.richContextSummary.isEmpty)
+                let cachedRichContext: String? = (!usePreviousOutputs && currentPaths == self.probedFilePaths && !self.attachedFileSignals.richContextSummary.isEmpty)
                     ? self.attachedFileSignals.richContextSummary
                     : nil
                 if let agentResult = try await StudioAgentRunner.run(
@@ -1385,6 +1386,7 @@ final class StudioWorkspaceModel {
                     hasTextDocuments: hasTextDoc,
                     recentTurns: memorySnapshot,
                     previousOutputFiles: previousOutputsSnapshot,
+                    usePreviousOutputsInitially: usePreviousOutputs,
                     precomputedRichFileContext: cachedRichContext,
                     onProgress: { [weak self] message in
                         Task { @MainActor [weak self] in

@@ -28,10 +28,15 @@ extension SessionPropertyValues {
     @SessionPropertyEntry
     nonisolated var studioWorkspaceSwitchCount: Int = 0
 
-    /// Strict 2-slot LRU queue of dynamically mounted `StudioMediaDomain`s updated
+    /// Strict LRU queue of dynamically mounted `StudioMediaDomain`s updated
     /// natively by `StudioActivateToolkitTool` via `@SessionProperty`.
     @SessionPropertyEntry
     nonisolated var studioActiveDomainQueue: [StudioMediaDomain] = []
+
+    /// Ordered queue of explicitly activated domains that have not yet executed a tool.
+    /// Ensures multi-stage cross-domain plans run every requested stage before exiting.
+    @SessionPropertyEntry
+    nonisolated var studioPendingDomainQueue: [StudioMediaDomain] = []
 
     @SessionPropertyEntry
     nonisolated var studioClarificationAsked: Bool = false
@@ -71,6 +76,11 @@ extension SessionPropertyValues {
     /// Live human-readable step labels emitted as the on-device agent mounts and executes tools.
     @SessionPropertyEntry
     nonisolated var studioPlannedStepLabels: [String] = []
+
+    /// Tracks whether `initialActiveDomains` / `initialPendingDomains` (used by compact
+    /// continuation sessions) have been seeded into the live `@SessionProperty` queues.
+    @SessionPropertyEntry
+    nonisolated var studioDidSeedInitialDomains: Bool = false
 }
 
 /// Declarative macOS 27 `LanguageModelSession.DynamicProfile` orchestrating 3 distinct
@@ -100,6 +110,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     let maxActiveDomains: Int
     let reasoningLevel: ContextOptions.ReasoningLevel?
     let compactHistoryMaxChars: Int
+    var initialActiveDomains: [StudioMediaDomain] = []
+    var initialPendingDomains: [StudioMediaDomain] = []
+    var initialPlannedStepLabels: [String] = []
 
     private var effectiveReasoningLevel: ContextOptions.ReasoningLevel? {
         model.capabilities.contains(.reasoning) ? reasoningLevel : nil
@@ -116,6 +129,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private let toolkitSwapCount = SessionProperty(\.studioToolkitSwapCount)
     private let workspaceSwitchCount = SessionProperty(\.studioWorkspaceSwitchCount)
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
+    private let pendingDomainQueue = SessionProperty(\.studioPendingDomainQueue)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
     private let awaitingMountedToolExecution = SessionProperty(\.studioAwaitingMountedToolExecution)
     private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
@@ -124,8 +138,28 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
     private let lastToolCallFailed = SessionProperty(\.studioLastToolCallFailed)
     private let plannedStepLabels = SessionProperty(\.studioPlannedStepLabels)
+    private let didSeedInitialDomains = SessionProperty(\.studioDidSeedInitialDomains)
     private var maxToolkitSwaps: Int { maxActiveDomains >= 3 ? 8 : 6 }
     private let maxWorkspaceSwitches = 4
+
+    private var effectiveActiveDomainQueue: [StudioMediaDomain] {
+        if !didSeedInitialDomains.wrappedValue && activeDomainQueue.wrappedValue.isEmpty && !initialActiveDomains.isEmpty {
+            return initialActiveDomains
+        }
+        return activeDomainQueue.wrappedValue
+    }
+
+    private var effectivePendingDomainQueue: [StudioMediaDomain] {
+        if !didSeedInitialDomains.wrappedValue && pendingDomainQueue.wrappedValue.isEmpty && !initialPendingDomains.isEmpty {
+            return initialPendingDomains
+        }
+        return pendingDomainQueue.wrappedValue
+    }
+
+    private var effectiveAwaitingMountedToolExecution: Bool {
+        awaitingMountedToolExecution.wrappedValue
+            || (!didSeedInitialDomains.wrappedValue && !initialPendingDomains.isEmpty)
+    }
 
     private var liveSupportsTranscode: Bool {
         effectiveFileCount > 0 && (
@@ -264,14 +298,33 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         """
     }
 
-    /// Mounts newly activated native domain tools first (most recently activated prioritized),
-    /// guarantees `activateMediaToolkit` stays available for stage switching, and strictly
-    /// enforces both `maxTier2Tools` and `maxTier2ToolSchemaTokens` so on-device 4K/8K
-    /// context budgets are never exceeded even with rich multi-parameter tool schemas.
+    /// Orders active domains so unexecuted (pending) stages run in their requested order first,
+    /// followed by any already-executed active domains in recency order.
+    private func prioritizedActiveDomains(for orderedDomains: [StudioMediaDomain]) -> [StudioMediaDomain] {
+        let activeSet = Set(orderedDomains)
+        var prioritized: [StudioMediaDomain] = []
+        var seen = Set<StudioMediaDomain>()
+        for pending in effectivePendingDomainQueue where activeSet.contains(pending) {
+            if seen.insert(pending).inserted {
+                prioritized.append(pending)
+            }
+        }
+        for domain in orderedDomains.reversed() where seen.insert(domain).inserted {
+            prioritized.append(domain)
+        }
+        return prioritized
+    }
+
+    /// Mounts explicitly activated native domain tools first (preserving pending stage order so
+    /// multi-domain requests are never starved by opportunistic core tools), guarantees
+    /// `activateMediaToolkit` stays available for stage switching, and strictly enforces
+    /// `maxTier2ToolSchemaTokens` so on-device 4K/8K context budgets are never exceeded.
     private func buildExpandedTools(for orderedDomains: [StudioMediaDomain]) -> [any Tool] {
         var combined: [any Tool] = []
         var seen = Set<String>()
         var usedSchemaTokens = 0
+        let prioritizedDomains = prioritizedActiveDomains(for: orderedDomains)
+        let effectiveMaxTools = prioritizedDomains.count >= 2 ? max(maxTier2Tools, 5) : maxTier2Tools
         let canSwitchWorkspace = workspaceSwitchCount.wrappedValue < maxWorkspaceSwitches
         let needsWorkspaceSelector = canSwitchWorkspace && (effectiveFileCount >= 2 || coreTools.contains(where: { $0.name == "manageWorkspaceFiles" }))
         func addRequired(_ tool: any Tool) {
@@ -281,8 +334,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             }
         }
         @discardableResult
-        func addIfFitsBudget(_ tool: any Tool) -> Bool {
-            guard combined.count < maxTier2Tools, !seen.contains(tool.name) else { return false }
+        func addIfFitsBudget(_ tool: any Tool, toolCap: Int = effectiveMaxTools) -> Bool {
+            guard combined.count < toolCap, !seen.contains(tool.name) else { return false }
             let cost = StudioCapabilityRegistry.estimatedSchemaTokens(forToolName: tool.name)
             guard usedSchemaTokens + cost <= maxTier2ToolSchemaTokens else { return false }
             seen.insert(tool.name)
@@ -290,9 +343,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             usedSchemaTokens += cost
             return true
         }
-        // 1. Most recently activated domain's tools always take top priority
-        if let latestDomain = orderedDomains.last {
-            for tool in StudioAgentRunner.buildDomainTools(for: latestDomain, context: context) {
+        // 1. Primary (next pending or most recent) activated domain always takes top priority
+        if let primaryDomain = prioritizedDomains.first {
+            for tool in StudioAgentRunner.buildDomainTools(for: primaryDomain, context: context) {
                 addRequired(tool)
             }
         }
@@ -301,40 +354,40 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             addRequired(makeLiveActivateToolkitTool())
         }
 
-        // 3. On 4K multi-file workflows with a 2-tool domain, prioritize manageWorkspaceFiles so
-        // the model never loses file-selection capability; otherwise mount transcodeMedia first
-        // when the live workspace contains transcodable media, the domain is transcode-adjacent
-        // (or a prior step newly produced transcodable media, e.g. PDF -> images or 0 files -> poster),
-        // and its schema fits within maxTier2ToolSchemaTokens.
-        let latestSupportsTranscodeChaining = orderedDomains.last.map(StudioCapabilityRegistry.isTranscodeAdjacentDomain) ?? true
+        // 3. Mount all other explicitly requested active domains BEFORE opportunistic core tools
+        // so multi-domain requests (e.g. stage1 + stage2) co-mount cleanly within the token budget.
+        if prioritizedDomains.count > 1 {
+            for secondaryDomain in prioritizedDomains.dropFirst() {
+                for tool in StudioAgentRunner.buildDomainTools(for: secondaryDomain, context: context) {
+                    guard combined.count < effectiveMaxTools else { break }
+                    addIfFitsBudget(tool)
+                }
+            }
+        }
+
+        // 4. On 4K multi-file workflows with a single active domain, prioritize manageWorkspaceFiles
+        // so the model never loses file-selection capability; otherwise mount transcodeMedia when
+        // the live workspace contains transcodable media, the domain is transcode-adjacent
+        // (or a prior step newly produced transcodable media), and its schema fits within budget.
+        let primarySupportsTranscodeChaining = prioritizedDomains.first.map(StudioCapabilityRegistry.isTranscodeAdjacentDomain) ?? true
         let workspaceGainedTranscodableMedia = liveSupportsTranscode && !hasTranscodableMedia
         let prioritizeSelectorOnConstrainedMultiFile = maxTier2Tools <= 4 && needsWorkspaceSelector && combined.count >= 3
         if prioritizeSelectorOnConstrainedMultiFile {
             let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
                 ?? StudioWorkspaceFilesTool(context: context)
-            addIfFitsBudget(selector)
+            addIfFitsBudget(selector, toolCap: maxTier2Tools)
         }
-        if liveSupportsTranscode && (maxTier2Tools > 4 || latestSupportsTranscodeChaining || workspaceGainedTranscodableMedia) {
+        if liveSupportsTranscode && (maxTier2Tools > 4 || primarySupportsTranscodeChaining || workspaceGainedTranscodableMedia) {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
-            addIfFitsBudget(transcodeTool)
+            addIfFitsBudget(transcodeTool, toolCap: maxTier2Tools)
         }
 
-        // 4. Mount manageWorkspaceFiles in multi-file / previous-output workflows when budget allows
+        // 5. Mount manageWorkspaceFiles in multi-file / previous-output workflows when budget allows
         if needsWorkspaceSelector {
             let selector = coreTools.first(where: { $0.name == "manageWorkspaceFiles" })
                 ?? StudioWorkspaceFilesTool(context: context)
-            addIfFitsBudget(selector)
-        }
-
-        // 5. Mount older domain's tools (if 2+ domains are active) while within slot & token budgets
-        if orderedDomains.count > 1 {
-            for olderDomain in orderedDomains.dropLast().reversed() {
-                for tool in StudioAgentRunner.buildDomainTools(for: olderDomain, context: context) {
-                    guard combined.count < maxTier2Tools else { break }
-                    addIfFitsBudget(tool)
-                }
-            }
+            addIfFitsBudget(selector, toolCap: maxTier2Tools)
         }
 
         // 6. Fill remaining slots up to maxTier2Tools & maxTier2ToolSchemaTokens with live-aware secondary core tools
@@ -342,22 +395,27 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         for preferredName in secondaryCoreOrder {
             guard combined.count < maxTier2Tools else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
-                addIfFitsBudget(coreTool)
+                addIfFitsBudget(coreTool, toolCap: maxTier2Tools)
             } else if preferredName == "inspectOrCompareMedia", effectiveFileCount > 0 {
-                addIfFitsBudget(StudioMediaInspectTool(context: context))
+                addIfFitsBudget(StudioMediaInspectTool(context: context), toolCap: maxTier2Tools)
             }
         }
         return combined
     }
 
-    /// Uses compact, file-relevant domain names instead of repeating the full Tier-1 menu,
+    /// Uses compact, live-tool-annotated domain hints instead of repeating the full Tier-1 menu,
     /// reclaiming ~450-550 tokens inside the 4K on-device context window for Tier-2 tool schemas.
     private func buildExpandedInstructions(for orderedDomains: [StudioMediaDomain], mountedTools: [any Tool]) -> String {
         let activeSet = Set(orderedDomains)
-        let activeNames = orderedDomains.map(\.rawValue).joined(separator: ", ")
+        let prioritizedDomains = prioritizedActiveDomains(for: orderedDomains)
+        let activeNames = prioritizedDomains.map(\.rawValue).joined(separator: ", ")
+        let pendingDomains = effectivePendingDomainQueue.filter { activeSet.contains($0) }
+        let pendingNote = pendingDomains.isEmpty
+            ? ""
+            : "\nPending activated toolkit(s) not yet executed: \(pendingDomains.map(\.rawValue).joined(separator: ", "))."
         let swappable = liveRelevantDomains
             .filter { !activeSet.contains($0) }
-            .map(\.rawValue)
+            .map(StudioCapabilityRegistry.compactDomainHint(for:))
             .joined(separator: ", ")
         let swapHint = swappable.isEmpty
             ? ""
@@ -388,10 +446,10 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
         return """
-        \(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)
+        \(coreSystemPrompt)\(liveFilesNote)\(pendingNote)\(recoveryNote)
 
         Active toolkits: \(activeNames).
-        Call the mounted tool(s) now. \(transcodeHint)Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
+        Call the mounted tool(s) now. \(transcodeHint)Before replying, check EVERY part of the user's request against `Verified outputs:` — if any requested step remains unfinished, call the next tool or switch stages instead of stopping; reply with one crisp sentence in the user's language ONLY after all requested steps are complete.
         """
     }
 
@@ -417,7 +475,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     }
 
     private func handleToolCall(_ toolCall: Transcript.ToolCall) {
-        let stepNum = toolCallCount.wrappedValue + 1
+        let stepNum = initialPlannedStepLabels.count + toolCallCount.wrappedValue + 1
         let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
         onReasoningWhisper(whisper)
         // Meta-orchestration tools do not emit onStepCompleted; excluding them prevents ghost steps
@@ -427,6 +485,9 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             || toolCall.toolName == "manageWorkspaceFiles"
         if !isMetaTool {
             var labels = plannedStepLabels.wrappedValue
+            if labels.isEmpty && !initialPlannedStepLabels.isEmpty {
+                labels = initialPlannedStepLabels
+            }
             let cleanLabel = friendlyToolStepName(toolName: toolCall.toolName)
             if labels.last != cleanLabel {
                 labels.append(cleanLabel)
@@ -438,6 +499,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
 
     private func handleToolOutput(_ toolCall: Transcript.ToolCall) async {
         if toolCall.toolName == "activateMediaToolkit" {
+            didSeedInitialDomains.wrappedValue = true
             // Count every activateMediaToolkit invocation (including invalid/duplicate ones)
             // so a confused model can never spin indefinitely before hitting maxToolkitSwaps.
             toolkitSwapCount.wrappedValue += 1
@@ -458,48 +520,66 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 }
             }
             lastToolkitSwapApplied.wrappedValue = false
-        } else if toolCall.toolName == "manageWorkspaceFiles" {
-            workspaceSwitchCount.wrappedValue += 1
-            let failed = await context.consumeRecoverableFailureFlag()
-            lastToolCallFailed.wrappedValue = failed
-            let state = await context.currentWorkspaceState()
-            liveMediaKinds.wrappedValue = state.kinds
-            liveFileCount.wrappedValue = state.fileCount
-            liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
-            // Enforce a follow-up processing step after switching active workspace files so
-            // multi-file branching (e.g. file 1 -> videoEdit, file 2 -> imageEdit) never exits early.
-            awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0
-        } else if toolCall.toolName == "askUserClarification" {
-            awaitingMountedToolExecution.wrappedValue = false
-            lastToolCallFailed.wrappedValue = false
+            await context.updateMirroredPendingDomains(pendingDomainQueue.wrappedValue)
         } else {
-            let wasRecoverableFailure = await context.consumeRecoverableFailureFlag()
-            if wasRecoverableFailure {
-                lastToolCallFailed.wrappedValue = true
-                let failedLabel = friendlyToolStepName(toolName: toolCall.toolName)
-                var labels = plannedStepLabels.wrappedValue
-                if labels.last == failedLabel {
-                    labels.removeLast()
-                    plannedStepLabels.wrappedValue = labels
-                    onPlannedSteps(labels)
+            if !didSeedInitialDomains.wrappedValue {
+                if activeDomainQueue.wrappedValue.isEmpty && !initialActiveDomains.isEmpty {
+                    activeDomainQueue.wrappedValue = initialActiveDomains
                 }
-            } else {
-                lastToolCallFailed.wrappedValue = false
-                toolCallCount.wrappedValue += 1
-                awaitingMountedToolExecution.wrappedValue = false
+                if pendingDomainQueue.wrappedValue.isEmpty && !initialPendingDomains.isEmpty {
+                    pendingDomainQueue.wrappedValue = initialPendingDomains
+                }
+                didSeedInitialDomains.wrappedValue = true
             }
-            let state = await context.currentWorkspaceState()
-            liveMediaKinds.wrappedValue = state.kinds
-            liveFileCount.wrappedValue = state.fileCount
-            liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
+            if toolCall.toolName == "manageWorkspaceFiles" {
+                workspaceSwitchCount.wrappedValue += 1
+                let failed = await context.consumeRecoverableFailureFlag()
+                lastToolCallFailed.wrappedValue = failed
+                let state = await context.currentWorkspaceState()
+                liveMediaKinds.wrappedValue = state.kinds
+                liveFileCount.wrappedValue = state.fileCount
+                liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
+                // Enforce a follow-up processing step after switching active workspace files so
+                // multi-file branching (e.g. file 1 -> videoEdit, file 2 -> imageEdit) never exits early.
+                awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0
+            } else if toolCall.toolName == "askUserClarification" {
+                awaitingMountedToolExecution.wrappedValue = false
+                lastToolCallFailed.wrappedValue = false
+            } else {
+                let wasRecoverableFailure = await context.consumeRecoverableFailureFlag()
+                if wasRecoverableFailure {
+                    lastToolCallFailed.wrappedValue = true
+                    let failedLabel = friendlyToolStepName(toolName: toolCall.toolName)
+                    var labels = plannedStepLabels.wrappedValue
+                    if labels.last == failedLabel {
+                        labels.removeLast()
+                        plannedStepLabels.wrappedValue = labels
+                        onPlannedSteps(labels)
+                    }
+                } else {
+                    lastToolCallFailed.wrappedValue = false
+                    toolCallCount.wrappedValue += 1
+                    if let executedDomain = StudioCapabilityRegistry.domain(forToolName: toolCall.toolName) {
+                        pendingDomainQueue.wrappedValue.removeAll { $0 == executedDomain }
+                    }
+                    awaitingMountedToolExecution.wrappedValue = !pendingDomainQueue.wrappedValue.isEmpty
+                    await context.updateMirroredPendingDomains(pendingDomainQueue.wrappedValue)
+                }
+                let state = await context.currentWorkspaceState()
+                liveMediaKinds.wrappedValue = state.kinds
+                liveFileCount.wrappedValue = state.fileCount
+                liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
+            }
         }
     }
 
     var body: some LanguageModelSession.DynamicProfile {
+        let activeDomains = effectiveActiveDomainQueue
+        let awaitingMounted = effectiveAwaitingMountedToolExecution
         let swapBudgetExhausted = toolkitSwapCount.wrappedValue > maxToolkitSwaps
-            || (toolkitSwapCount.wrappedValue >= maxToolkitSwaps && !awaitingMountedToolExecution.wrappedValue)
+            || (toolkitSwapCount.wrappedValue >= maxToolkitSwaps && !awaitingMounted)
         let workspaceBudgetExhausted = workspaceSwitchCount.wrappedValue > maxWorkspaceSwitches
-            || (workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches && !awaitingMountedToolExecution.wrappedValue)
+            || (workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches && !awaitingMounted)
         if clarificationAsked.wrappedValue
             || toolCallCount.wrappedValue >= maxToolCalls
             || swapBudgetExhausted
@@ -516,17 +596,17 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
-        } else if !activeDomainQueue.wrappedValue.isEmpty {
-            let expandedTools = buildExpandedTools(for: activeDomainQueue.wrappedValue)
+        } else if !activeDomains.isEmpty {
+            let expandedTools = buildExpandedTools(for: activeDomains)
             let supportsTools = model.capabilities.contains(.toolCalling)
             Profile {
-                Instructions(buildExpandedInstructions(for: activeDomainQueue.wrappedValue, mountedTools: expandedTools))
+                Instructions(buildExpandedInstructions(for: activeDomains, mountedTools: expandedTools))
                 expandedTools
             }
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((supportsTools && !expandedTools.isEmpty && (toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
+            .toolCallingMode((supportsTools && !expandedTools.isEmpty && (toolCallCount.wrappedValue == 0 || awaitingMounted || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -544,7 +624,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             let mountedTier1Tools = tier1ToolsLive
             let supportsTools = model.capabilities.contains(.toolCalling)
             let mustExecuteTool = (toolCallCount.wrappedValue == 0 && (requireInitialToolCall || (workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0)))
-                || awaitingMountedToolExecution.wrappedValue
+                || awaitingMounted
                 || lastToolCallFailed.wrappedValue
             Profile {
                 Instructions(tier1InstructionsText(mountedTools: mountedTier1Tools))

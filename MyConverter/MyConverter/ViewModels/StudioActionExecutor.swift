@@ -6089,6 +6089,209 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .toneMapHDRVideo(targetPeakNits, saturationBoost):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.toneMapHDRVideo(
+                videoFile,
+                targetPeakNits: targetPeakNits,
+                saturationBoost: saturationBoost,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Tone-mapped HDR video \(videoFile.filename) to Rec.709 SDR (\(res.detailLabel))."),
+                actionLabel: String(localized: "HDR→SDR Tone Map"),
+                systemImage: "sun.max.trianglebadge.exclamationmark.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .speedRampVideo(startSeconds, endSeconds, speedMultiplier):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.speedRampVideo(
+                videoFile,
+                startSeconds: startSeconds,
+                endSeconds: endSeconds,
+                speedMultiplier: speedMultiplier,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied speed ramp to \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Speed Ramp"),
+                systemImage: "gauge.with.needle.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .fixAVSyncOffset(offsetMilliseconds):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.fixAVSyncOffset(
+                videoFile,
+                offsetMilliseconds: offsetMilliseconds,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Adjusted A/V lip-sync offset on \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "A/V Sync Fix"),
+                systemImage: "waveform.and.magnifyingglass",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .addVideoProgressBar(position, colorHex, heightPixels):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.addVideoProgressBar(
+                videoFile,
+                position: position,
+                colorHex: colorHex,
+                heightPixels: heightPixels,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Added animated progress bar to \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Video Progress Bar"),
+                systemImage: "slider.horizontal.below.rectangle",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .addLetterboxBars(aspectRatio, colorHex):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.addLetterboxBars(
+                videoFile,
+                aspectRatio: aspectRatio,
+                colorHex: colorHex,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied cinematic letterbox bars to \(videoFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Cinematic Letterbox"),
+                systemImage: "rectangle.compress.vertical",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeVideoBitrateProfile:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeVideoBitrateProfile(
+                videoFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed bitrate profile for \(videoFile.filename) (avg \(String(format: "%.0f kbps", res.averageBitrateKbps)), \(res.keyframeCount) keyframes)."),
+                actionLabel: String(localized: "Bitrate & GOP Profile"),
+                systemImage: "chart.xyaxis.line",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioNoiseGate(thresholdDB, attackMs, releaseMs):
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioNoiseGate(
+                mediaFile,
+                thresholdDB: thresholdDB,
+                attackMs: attackMs,
+                releaseMs: releaseMs,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied Accelerate vDSP noise gate to \(mediaFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Audio Noise Gate"),
+                systemImage: "waveform.slash",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createSeamlessAudioLoop(crossfadeSeconds, loopCount):
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.createSeamlessAudioLoop(
+                mediaFile,
+                crossfadeSeconds: crossfadeSeconds,
+                loopCount: loopCount,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created seamless audio loop from \(mediaFile.filename) (\(res.detailLabel))."),
+                actionLabel: String(localized: "Seamless Audio Loop"),
+                systemImage: "repeat.circle.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeAudioPhaseAndClipping:
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeAudioPhaseAndClipping(
+                mediaFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed stereo phase & clipping for \(mediaFile.filename) (correlation \(String(format: "%+.2f", res.phaseCorrelation)), \(res.clippedSamples) clipped)."),
+                actionLabel: String(localized: "Audio Phase & Clipping QC"),
+                systemImage: "waveform.badge.magnifyingglass",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .autoWhiteBalancePhoto(strength):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.autoWhiteBalancePhoto(
+                targetFiles,
+                strength: strength,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: saved.count > 1
+                    ? String(localized: "Auto white-balanced \(saved.count) photos with vDSP & Metal GPU.")
+                    : String(localized: "Auto white-balanced \(targetFiles[0].filename) with vDSP & Metal GPU."),
+                actionLabel: String(localized: "Auto White Balance"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzeSaliencyHeatmap:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioImageIOAppleEngines.analyzeSaliencyHeatmap(
+                imageFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated Vision attention saliency heatmap for \(imageFile.filename) (\(res.focalRegionCount) focal regions)."),
+                actionLabel: String(localized: "Saliency Heatmap"),
+                systemImage: "eye.trianglebadge.exclamationmark.fill",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createAnimatedHEICS(fps, loopCount):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioImageIOAppleEngines.createAnimatedHEICS(
+                targetFiles,
+                fps: fps,
+                loopCount: loopCount,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created animated HEICS sequence from \(targetFiles.count) images (\(String(format: "%.1f fps", fps)))."),
+                actionLabel: String(localized: "Animated HEICS"),
+                systemImage: "photo.stack.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()

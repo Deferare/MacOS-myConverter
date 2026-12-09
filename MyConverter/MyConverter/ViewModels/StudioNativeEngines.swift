@@ -892,7 +892,8 @@ nonisolated enum StudioAdvancedEngines {
             let src = try materialize(file, fallbackExtension: "dat")
             defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
-            let rawName = file.filename.isEmpty ? "file_\(index + 1)" : file.filename
+            let rawLeaf = URL(filePath: file.filename).lastPathComponent
+            let rawName = rawLeaf.isEmpty || rawLeaf == "/" ? "file_\(index + 1)" : rawLeaf
             var targetName = rawName
             if usedNames.contains(targetName) {
                 let stem = URL(filePath: rawName).deletingPathExtension().lastPathComponent

@@ -303,6 +303,7 @@ enum StudioAgentRunner {
         hasTextDocuments: Bool = false,
         recentTurns: [StudioAgentTurnMemory] = [],
         previousOutputFiles: [IntentFile] = [],
+        usePreviousOutputsInitially: Bool = false,
         precomputedRichFileContext: String? = nil,
         onProgress: @escaping @Sendable (String) -> Void,
         onPhaseChanged: @escaping @Sendable (StudioExecutionPhase) -> Void = { _ in },
@@ -320,21 +321,27 @@ enum StudioAgentRunner {
         }
         try StudioOnDeviceModelProvider.verifyAvailability()
 
-        let workingFiles = files
+        let startWithPreviousOutputs = usePreviousOutputsInitially && !previousOutputFiles.isEmpty
+        let workingFiles = startWithPreviousOutputs ? previousOutputFiles : files
+        let effVideos = startWithPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isVideoFile($0) } : hasVideos
+        let effImages = startWithPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isImageFile($0) } : hasImages
+        let effAudio = startWithPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isAudioFile($0) } : hasAudio
+        let effPDFs = startWithPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isPDFFile($0) } : hasPDFs
         let effZIPs = workingFiles.contains { StudioWorkspaceModel.isZIPFile($0) }
+        let effTextDocs = startWithPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) } : hasTextDocuments
 
         var attachedKinds = Set<StudioMediaKind>()
-        if hasVideos { attachedKinds.insert(.video) }
-        if hasImages { attachedKinds.insert(.image) }
-        if hasAudio { attachedKinds.insert(.audio) }
-        if hasPDFs { attachedKinds.insert(.pdf) }
+        if effVideos { attachedKinds.insert(.video) }
+        if effImages { attachedKinds.insert(.image) }
+        if effAudio { attachedKinds.insert(.audio) }
+        if effPDFs { attachedKinds.insert(.pdf) }
         if effZIPs { attachedKinds.insert(.zip) }
-        if hasTextDocuments { attachedKinds.insert(.text) }
-        let hasTranscodableMedia = hasVideos || hasImages || hasAudio || workingFiles.contains {
+        if effTextDocs { attachedKinds.insert(.text) }
+        let hasTranscodableMedia = effVideos || effImages || effAudio || workingFiles.contains {
             StudioCapabilityRegistry.isTranscodableMediaFilename($0.filename)
         }
 
-        let trimmedPrecomputed = precomputedRichFileContext?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPrecomputed = startWithPreviousOutputs ? nil : precomputedRichFileContext?.trimmingCharacters(in: .whitespacesAndNewlines)
         let richFileContext: String
         if let trimmedPrecomputed, !trimmedPrecomputed.isEmpty, !workingFiles.isEmpty {
             richFileContext = trimmedPrecomputed
@@ -350,7 +357,7 @@ enum StudioAgentRunner {
         let context = StudioAgentContext(
             initialFiles: files,
             previousOutputFiles: previousOutputFiles,
-            usePreviousOutputsInitially: false,
+            usePreviousOutputsInitially: startWithPreviousOutputs,
             originalPrompt: prompt,
             onProgress: onProgress,
             onPhaseChanged: onPhaseChanged,
@@ -387,6 +394,13 @@ enum StudioAgentRunner {
             ? ""
             : "\nPrevious outputs available (\(previousOutputFiles.count)): call `manageWorkspaceFiles(operation: \"usePreviousOutputs\")` if the user refers to the previous turn's output."
 
+        let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192
+        let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4
+        let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2
+        let maxTier2ToolSchemaTokens = hasExpandedOnDeviceBudget
+            ? min(3_400, Int(Double(contextWindowTokens) * 0.42))
+            : min(1_650, Int(Double(contextWindowTokens) * 0.40))
+
         let domainMenu = StudioCapabilityRegistry.domainCatalogForAgent(
             attachedKinds: attachedKinds,
             fileCount: workingFiles.count
@@ -414,32 +428,28 @@ enum StudioAgentRunner {
             Rules:
             1. ALWAYS call tools to process, convert, inspect, analyze, or edit attached files — never claim a task was completed without calling a tool.
             2. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
-            3. Chain multiple tools in order whenever needed — each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
-            4. Self-verify `Verified outputs:` after every step against the requested format, extension, resolution, codec, duration, and size. If anything mismatches, immediately run a corrective step before finishing.
+            3. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
+            4. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any step remains unfinished or mismatches, immediately run the next or corrective step before finishing.
             5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
-            6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
+            6. ONLY after ALL requested tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
             """
         }
         let tier1Instructions = """
         \(coreSystemPrompt)
 
-        On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
+        On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) specialized toolkits in stage order (set `replaceExisting: true` when switching stages):
         \(domainMenu)
         """
 
-        let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192 || StudioOnDeviceModelProvider.isAdvancedOnDeviceVariant
         let visualAttachments: [(image: CGImage, filename: String)] = StudioOnDeviceModelProvider.supportsVisionInput
             ? await loadDownscaledVisionAttachments(
                 from: workingFiles,
-                hasImages: hasImages,
-                hasVideos: hasVideos,
-                hasPDFs: hasPDFs,
+                hasImages: effImages,
+                hasVideos: effVideos,
+                hasPDFs: effPDFs,
                 maxImageAttachments: hasExpandedOnDeviceBudget ? 2 : 1
             )
             : []
-
-        let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4
-        let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2
         var coreTools = buildCoreTools(
             context: context,
             fileCount: workingFiles.count,
@@ -475,7 +485,7 @@ enum StudioAgentRunner {
             requireInitialToolCall: requireInitialToolCall,
             maxToolCalls: 8,
             maxTier2Tools: maxTier2Tools,
-            maxTier2ToolSchemaTokens: hasExpandedOnDeviceBudget ? 4_200 : 1_850,
+            maxTier2ToolSchemaTokens: maxTier2ToolSchemaTokens,
             maxActiveDomains: maxActiveDomains,
             reasoningLevel: reasoningLevel,
             compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260,
@@ -562,6 +572,82 @@ enum StudioAgentRunner {
         } catch {
             let primaryError = error
             if let partial = await context.buildFinalResult(agentSummary: nil) {
+                // If an error (e.g. context-window pressure or tool decoding error) interrupted a multi-step
+                // pipeline after Step 1 completed, launch a fresh compact continuation session on the
+                // current workspace outputs so remaining requested stages finish instead of returning only Step 1.
+                if partial.clarification == nil, !isNonRetryableModelError(primaryError) {
+                    let snapshot = await context.continuationSnapshot()
+                    let shouldAttemptContinuation = !snapshot.pendingDomains.isEmpty
+                        || (!partial.outputFiles.isEmpty && snapshot.workspaceState.fileCount > 0)
+                    if shouldAttemptContinuation {
+                        await context.resetTransientFailureState()
+                        let contState = snapshot.workspaceState
+                        let contRelevant = StudioCapabilityRegistry.relevantDomains(
+                            attachedKinds: contState.kinds,
+                            fileCount: contState.fileCount
+                        )
+                        let resolvedContDomains = contRelevant.isEmpty ? StudioMediaDomain.allCases : contRelevant
+                        let contAllowed = resolvedContDomains.map(\.rawValue)
+                        let contDomainList = resolvedContDomains.map(\.rawValue).joined(separator: ", ")
+                        var contCoreTools: [any Tool] = []
+                        if contState.fileCount > 0 && contState.hasTranscodableMedia {
+                            contCoreTools.append(StudioTranscodeMediaTool(context: context))
+                        }
+                        contCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: contAllowed, maxActiveDomains: 2))
+                        if contState.fileCount > 0 {
+                            contCoreTools.append(StudioMediaInspectTool(context: context))
+                        }
+                        if contState.fileCount >= 2 || !previousOutputFiles.isEmpty {
+                            contCoreTools.append(StudioWorkspaceFilesTool(context: context))
+                        }
+                        let completedLines = snapshot.completedStepSummaries.suffix(3).joined(separator: " | ")
+                        let activeNames = snapshot.activeFilenames.prefix(6).joined(separator: ", ")
+                        let contSystemPrompt = """
+                        \(Self.sharedAgentSystemHeader)
+                        Completed step(s): \(completedLines)
+                        Current workspace files (\(contState.fileCount)): \(activeNames).
+                        Continue ONLY the remaining unfinished part(s) of the user's request using the current workspace files. Do NOT repeat completed steps. If every part of the user's request is already complete, reply with one crisp sentence in the user's language without calling tools.
+                        """
+                        let contModel: any LanguageModel = isGuardrailOrRefusalError(primaryError)
+                            ? StudioOnDeviceModelProvider.permissiveLocalLanguageModel
+                            : StudioOnDeviceModelProvider.localLanguageModel
+                        let contProfile = StudioCodexDynamicProfile(
+                            model: contModel,
+                            coreSystemPrompt: contSystemPrompt,
+                            tier1DomainMenu: "Domains: \(contDomainList)",
+                            coreTools: contCoreTools,
+                            context: context,
+                            attachedKinds: contState.kinds,
+                            fileCount: contState.fileCount,
+                            hasTranscodableMedia: contState.hasTranscodableMedia,
+                            requireInitialToolCall: !snapshot.pendingDomains.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
+                            maxToolCalls: 4,
+                            maxTier2Tools: contState.fileCount >= 2 ? 4 : 3,
+                            maxTier2ToolSchemaTokens: 1_450,
+                            maxActiveDomains: 2,
+                            reasoningLevel: nil,
+                            compactHistoryMaxChars: 180,
+                            initialActiveDomains: snapshot.pendingDomains,
+                            initialPendingDomains: snapshot.pendingDomains,
+                            initialPlannedStepLabels: snapshot.completedStepLabels,
+                            onReasoningWhisper: onReasoningWhisper,
+                            onPlanReady: onPlanReady,
+                            onPlannedSteps: onPlannedSteps
+                        )
+                        let contSession = StudioOnDeviceModelProvider.makeDynamicSession(profile: contProfile)
+                        do {
+                            let contText = try await streamFinalText(from: contSession, promptInput: Prompt(prompt))
+                            try Task.checkCancellation()
+                            if let continued = await context.buildFinalResult(agentSummary: contText) {
+                                return continued
+                            }
+                        } catch is CancellationError {
+                            throw CancellationError()
+                        } catch {
+                            // Fall through to partial-result handling below
+                        }
+                    }
+                }
                 if partial.outputFiles.isEmpty,
                    let rawExtracted = partial.textOutput,
                    !rawExtracted.isEmpty,
@@ -1014,9 +1100,9 @@ enum StudioAgentRunner {
             if case .reasoning = entries[idx] { return true }
             return false
         }
-        guard toolOutputIndices.count > 2 || reasoningIndices.count > 1 else { return entries }
+        guard toolOutputIndices.count >= 2 || reasoningIndices.count > 1 else { return entries }
 
-        let protectedToolOutputs = Set(toolOutputIndices.suffix(2))
+        let protectedToolOutputs = Set(toolOutputIndices.suffix(1))
         let latestReasoningIndex = reasoningIndices.last
 
         return entries.enumerated().compactMap { idx, entry -> Transcript.Entry? in

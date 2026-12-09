@@ -428,6 +428,31 @@ enum StudioCapabilityRegistry {
         return String(hash, radix: 16)
     }()
 
+    /// Resolves the owning `StudioMediaDomain` for any registered tool name (`nil` for Tier-1 core tools).
+    nonisolated static func domain(forToolName toolName: String) -> StudioMediaDomain? {
+        #if canImport(FoundationModels)
+        if let live = liveToolCatalogSnapshot.first(where: { $0.name == toolName }) {
+            return live.domain
+        }
+        #endif
+        return descriptors.first(where: { $0.toolNames.contains(toolName) })?.domain
+    }
+
+    /// Compact `domainName(tool1/tool2)` hint derived live from compiled tools so Tier-2
+    /// stage-switching instructions preserve tool visibility without repeating full menus.
+    nonisolated static func compactDomainHint(for domain: StudioMediaDomain) -> String {
+        #if canImport(FoundationModels)
+        let toolNames = liveToolCatalogSnapshot
+            .filter { $0.domain == domain }
+            .map(\.name)
+        #else
+        let toolNames = descriptors.first(where: { $0.domain == domain })?.toolNames ?? []
+        #endif
+        let meaningful = toolNames.filter { $0.caseInsensitiveCompare(domain.rawValue) != .orderedSame }
+        guard !meaningful.isEmpty else { return domain.rawValue }
+        return "\(domain.rawValue)(\(meaningful.joined(separator: "/")))"
+    }
+
     /// Returns true when a Tier-2 domain frequently chains with `transcodeMedia`
     /// so 4K on-device context budgets reserve a slot for `transcodeMedia` only when relevant.
     nonisolated static func isTranscodeAdjacentDomain(_ domain: StudioMediaDomain) -> Bool {
@@ -858,6 +883,9 @@ actor StudioAgentContext {
     private(set) var customFFmpegFailureCount: Int = 0
     private(set) var recoverableToolFailureCount: Int = 0
     private var lastToolStepWasRecoverableFailure: Bool = false
+    private var isExecutingToolAction: Bool = false
+    private var toolActionWaiters: [CheckedContinuation<Void, Never>] = []
+    private var mirroredPendingDomains: [StudioMediaDomain] = []
     private(set) var fullExtractedText: String = ""
     private(set) var pendingClarification: StudioClarificationRequest? = nil
     private let startedAt = Date()
@@ -890,6 +918,41 @@ actor StudioAgentContext {
         self.onSubProgress = onSubProgress
         self.onStepCompleted = onStepCompleted
         self.onStreamingText = onStreamingText
+    }
+
+    private func beginSerializedToolAction() async {
+        if isExecutingToolAction {
+            await withCheckedContinuation { continuation in
+                toolActionWaiters.append(continuation)
+            }
+        }
+        isExecutingToolAction = true
+    }
+
+    private func endSerializedToolAction() {
+        if !toolActionWaiters.isEmpty {
+            let next = toolActionWaiters.removeFirst()
+            next.resume()
+        } else {
+            isExecutingToolAction = false
+        }
+    }
+
+    func updateMirroredPendingDomains(_ domains: [StudioMediaDomain]) {
+        mirroredPendingDomains = domains
+    }
+
+    func continuationSnapshot() -> (
+        completedStepSummaries: [String],
+        completedStepLabels: [String],
+        activeFilenames: [String],
+        pendingDomains: [StudioMediaDomain],
+        workspaceState: (kinds: Set<StudioMediaKind>, fileCount: Int, hasTranscodableMedia: Bool)
+    ) {
+        let completed = steps.map { "\($0.actionLabel): \($0.summary)" }
+        let labels = stepTrace.map(\.label)
+        let filenames = currentFiles.map(\.filename)
+        return (completed, labels, filenames, mirroredPendingDomains, currentWorkspaceState())
     }
 
     func readFullExtractedText() -> String {
@@ -935,7 +998,9 @@ actor StudioAgentContext {
         operation: String,
         filenames: [String]?,
         indices: [Int]?
-    ) -> String {
+    ) async -> String {
+        await beginSerializedToolAction()
+        defer { endSerializedToolAction() }
         let op = operation.trimmingCharacters(in: .whitespacesAndNewlines)
         let pool = initialFiles.isEmpty ? currentFiles : initialFiles
         let resolvedSelection: [IntentFile]
@@ -982,6 +1047,32 @@ actor StudioAgentContext {
                 return "No previous turn output files are available; keeping current files."
             }
             resolvedSelection = previousOutputFiles
+        case "useAllProducedOutputs":
+            var unified: [StudioOutputFile] = []
+            var seenURLs = Set<URL>()
+            let activeSources = !activeProducedOutputs.isEmpty
+                ? activeProducedOutputs
+                : (steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? [])
+            for out in branchCollectedOutputs + activeSources {
+                if seenURLs.insert(out.url.standardizedFileURL).inserted {
+                    unified.append(out)
+                }
+            }
+            guard !unified.isEmpty else {
+                lastToolStepWasRecoverableFailure = true
+                return "No produced output files are available yet; keeping current files."
+            }
+            lastToolStepWasRecoverableFailure = false
+            currentFiles = unified.map { out in
+                let ext = out.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+            }
+            activeProducedOutputs = unified
+            branchCollectedOutputs = []
+            didSwitchFileBranch = false
+            let names = currentFiles.map(\.filename).joined(separator: ", ")
+            return "Active working files (\(currentFiles.count) unified outputs): \(names)"
         case "restoreOriginalFiles":
             resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
         default:
@@ -1123,6 +1214,8 @@ actor StudioAgentContext {
         _ action: StudioResolvedAction,
         allowGeneralRecovery: Bool = true
     ) async throws -> String {
+        await beginSerializedToolAction()
+        defer { endSerializedToolAction() }
         try Task.checkCancellation()
         let inputBytesBeforeStep = totalBytes(of: currentFiles)
         onStepStarted(action.progressLabel, action.stepSymbol)
@@ -1208,7 +1301,7 @@ actor StudioAgentContext {
                     let f = asIntent($0)
                     return !StudioWorkspaceModel.isImageFile(f) && !StudioWorkspaceModel.isPDFFile(f)
                 }
-            case .createSlideshowVideo, .createAnimatedGIFFromImages, .createAnimatedWebPOrAPNG:
+            case .createSlideshowVideo, .createAnimatedGIFFromImages, .createAnimatedWebPOrAPNG, .createAnimatedHEICS:
                 let preserved = currentFiles.filter {
                     !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isVideoFile($0)
                 }
@@ -1255,7 +1348,7 @@ actor StudioAgentContext {
         var report = "Completed \(result.actionLabel): \(result.summary)"
         if !result.outputFiles.isEmpty {
             let verified = await verifyProducedOutputs(result.outputFiles, inputBytes: inputBytesBeforeStep)
-            report += " Produced \(result.outputFiles.count) file(s).\nVerified outputs:\n\(verified)"
+            report += " Produced \(result.outputFiles.count) file(s).\nVerified outputs:\n\(verified)\nActive workspace outputs are ready for chaining if any part of the user's request remains."
         }
         if let text = result.textOutput, !text.isEmpty {
             let maxStored = 60_000
@@ -1324,6 +1417,8 @@ actor StudioAgentContext {
         saveAsFile: Bool,
         fileExtension: String
     ) async throws -> String {
+        await beginSerializedToolAction()
+        defer { endSerializedToolAction() }
         try Task.checkCancellation()
         let stepStart = Date()
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)

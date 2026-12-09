@@ -102,7 +102,7 @@ struct StudioRegressionTests {
         let regex = try Regex(#"(?m)^\s*case\s+([A-Za-z0-9_]+)"#)
         let actions = enumBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(actions.count == 369)
+        #expect(actions.count == 381)
 
         for removedLegacy in [
             "convertStructuredData",
@@ -177,8 +177,13 @@ struct StudioRegressionTests {
         let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
         let workspaceText = try Self.readText(Self.viewModelsDir.appending(path: "StudioWorkspaceModel.swift"))
 
-        #expect(agentText.contains("let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4"))
+        #expect(agentText.contains("let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192"))
+        #expect(agentText.contains("let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4"))
         #expect(agentText.contains("let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2"))
+        #expect(agentText.contains("let snapshot = await context.continuationSnapshot()"))
+        #expect(agentText.contains("initialActiveDomains: snapshot.pendingDomains"))
+        #expect(agentText.contains("initialPlannedStepLabels: snapshot.completedStepLabels"))
+        #expect(agentText.contains("usePreviousOutputsInitially: Bool = false"))
         #expect(agentText.contains("compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260"))
         #expect(agentText.contains("streamFinalText(from: session"))
         #expect(agentText.contains("attachedExtensions: [String] = []"))
@@ -201,9 +206,29 @@ struct StudioRegressionTests {
         #expect(profileText.contains("workspaceGainedTranscodableMedia"))
         #expect(profileText.contains("StudioCapabilityRegistry.isTranscodeAdjacentDomain"))
         #expect(profileText.contains("StudioCapabilityRegistry.stepDisplayName(forToolName:"))
+        #expect(profileText.contains("studioPendingDomainQueue"))
+        #expect(profileText.contains("studioDidSeedInitialDomains"))
+        #expect(profileText.contains("var initialActiveDomains: [StudioMediaDomain] = []"))
+        #expect(profileText.contains("var initialPendingDomains: [StudioMediaDomain] = []"))
+        #expect(profileText.contains("var initialPlannedStepLabels: [String] = []"))
+        #expect(profileText.contains("prioritizedActiveDomains(for:"))
+        #expect(profileText.contains("StudioCapabilityRegistry.compactDomainHint(for:)"))
+        #expect(profileText.contains("StudioCapabilityRegistry.domain(forToolName: toolCall.toolName)"))
         #expect(profileText.contains("workspaceSwitchCount.wrappedValue > 0 && effectiveFileCount > 0"))
         #expect(toolsText.contains("let maxActiveDomains: Int"))
+        #expect(toolsText.contains("studioPendingDomainQueue"))
+        #expect(toolsText.contains("updateMirroredPendingDomains"))
+        #expect(toolsText.contains("useAllProducedOutputs"))
         #expect(toolsText.contains("markRecoverableToolFailure"))
+        #expect(registryText.contains("func domain(forToolName toolName: String) -> StudioMediaDomain?"))
+        #expect(registryText.contains("private func beginSerializedToolAction() async"))
+        #expect(registryText.contains("func continuationSnapshot()"))
+        #expect(registryText.contains("completedStepLabels: [String]"))
+        #expect(registryText.contains("case \"useAllProducedOutputs\":"))
+        #expect(registryText.contains("func updateMirroredPendingDomains("))
+        #expect(workspaceText.contains("func runPrompt(preferPreviousOutputs: Bool = false)"))
+        #expect(workspaceText.contains("runPrompt(preferPreviousOutputs: !latestOutputFiles.isEmpty)"))
+        #expect(registryText.contains("func compactDomainHint(for domain: StudioMediaDomain) -> String"))
         #expect(registryText.contains("isTranscodableMediaFilename"))
         #expect(registryText.contains("static let capabilityFingerprint: String"))
         #expect(registryText.contains("StudioAgentRunner.registeredToolCatalogSnapshot()"))
@@ -405,6 +430,15 @@ struct StudioRegressionTests {
         #expect(vtEngineText.contains("applyAudioDelayEcho"))
         #expect(vtEngineText.contains("AVAudioUnitDelay"))
         #expect(vtEngineText.contains("runOfflineAVAudioUnitPipeline"))
+        #expect(vtEngineText.contains("toneMapHDRVideo"))
+        #expect(vtEngineText.contains("speedRampVideo"))
+        #expect(vtEngineText.contains("fixAVSyncOffset"))
+        #expect(vtEngineText.contains("addVideoProgressBar"))
+        #expect(vtEngineText.contains("addLetterboxBars"))
+        #expect(vtEngineText.contains("analyzeVideoBitrateProfile"))
+        #expect(vtEngineText.contains("applyAudioNoiseGate"))
+        #expect(vtEngineText.contains("createSeamlessAudioLoop"))
+        #expect(vtEngineText.contains("analyzeAudioPhaseAndClipping"))
         let imageIOEngineText = try Self.readText(Self.viewModelsDir.appending(path: "StudioImageIOAppleEngines.swift"))
         #expect(imageIOEngineText.contains("CGImageSourceCopyAuxiliaryDataInfoAtIndex"))
         #expect(imageIOEngineText.contains("kCGImageAuxiliaryDataTypeHDRGainMap"))
@@ -424,6 +458,9 @@ struct StudioRegressionTests {
         #expect(imageIOEngineText.contains("simulateColorBlindness"))
         #expect(imageIOEngineText.contains("generateImageDiffHeatmap"))
         #expect(imageIOEngineText.contains("dehazeAndLocalClarity"))
+        #expect(imageIOEngineText.contains("autoWhiteBalancePhoto"))
+        #expect(imageIOEngineText.contains("analyzeSaliencyHeatmap"))
+        #expect(imageIOEngineText.contains("createAnimatedHEICS"))
         for engineURL in engineFiles {
             let engineText = try Self.readText(engineURL)
             #expect(
@@ -486,5 +523,68 @@ struct StudioRegressionTests {
             #expect(!intentsText.contains(legacy), "Stale legacy tool name '\(legacy)' found in SiriStudioAgentIntents.swift")
             #expect(!skillText.contains(legacy), "Stale legacy tool name '\(legacy)' found in SKILL.md")
         }
+    }
+
+    @Test
+    func fifoAsyncTurnstilePreventsActorReentrancyRaces() async {
+        actor SerializedChainHarness {
+            private var isBusy = false
+            private var waiters: [CheckedContinuation<Void, Never>] = []
+            private(set) var currentValue = "original"
+            private(set) var events: [String] = []
+
+            private func begin() async {
+                if isBusy {
+                    await withCheckedContinuation { waiters.append($0) }
+                }
+                isBusy = true
+            }
+
+            private func end() {
+                if !waiters.isEmpty {
+                    waiters.removeFirst().resume()
+                } else {
+                    isBusy = false
+                }
+            }
+
+            func runStep(name: String, delayMs: UInt64, transform: @Sendable (String) -> String) async {
+                await begin()
+                defer { end() }
+                let input = currentValue
+                events.append("start:\(name):\(input)")
+                try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
+                currentValue = transform(input)
+                events.append("end:\(name):\(currentValue)")
+            }
+        }
+
+        let harness = SerializedChainHarness()
+        let first = Task {
+            await harness.runStep(name: "step1", delayMs: 40) { "\($0)->cutout" }
+        }
+        try? await Task.sleep(nanoseconds: 5_000_000)
+        let second = Task {
+            await harness.runStep(name: "step2", delayMs: 5) { "\($0)->zip" }
+        }
+        await first.value
+        await second.value
+
+        let events = await harness.events
+        let finalValue = await harness.currentValue
+        #expect(finalValue == "original->cutout->zip")
+        #expect(events == [
+            "start:step1:original",
+            "end:step1:original->cutout",
+            "start:step2:original->cutout",
+            "end:step2:original->cutout->zip"
+        ])
+    }
+
+    @Test
+    func zipStagingLeafFilenameSanitizationStripsDirectoryComponents() {
+        let chainedPaths = ["nested/dir/photo_cutout.png", "/tmp/out/clip.mkv", "plain.jpg"]
+        let sanitized = chainedPaths.map { URL(filePath: $0).lastPathComponent }
+        #expect(sanitized == ["photo_cutout.png", "clip.mkv", "plain.jpg"])
     }
 }

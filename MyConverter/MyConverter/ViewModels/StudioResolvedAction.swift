@@ -382,6 +382,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case simulateColorBlindness(mode: String)
     case generateImageDiffHeatmap
     case dehazeAndLocalClarity(strength: Double)
+    case toneMapHDRVideo(targetPeakNits: Double, saturationBoost: Double)
+    case speedRampVideo(startSeconds: Double, endSeconds: Double, speedMultiplier: Double)
+    case fixAVSyncOffset(offsetMilliseconds: Double)
+    case addVideoProgressBar(position: String, colorHex: String, heightPixels: Int)
+    case addLetterboxBars(aspectRatio: String, colorHex: String)
+    case analyzeVideoBitrateProfile
+    case applyAudioNoiseGate(thresholdDB: Double, attackMs: Double, releaseMs: Double)
+    case createSeamlessAudioLoop(crossfadeSeconds: Double, loopCount: Int)
+    case analyzeAudioPhaseAndClipping
+    case autoWhiteBalancePhoto(strength: Double)
+    case analyzeSaliencyHeatmap
+    case createAnimatedHEICS(fps: Double, loopCount: Int)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
 
@@ -860,6 +872,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .simulateColorBlindness: String(localized: "Simulating color-vision deficiency with CoreImage…")
         case .generateImageDiffHeatmap: String(localized: "Computing pixel-level diff heatmap & PSNR with vDSP…")
         case .dehazeAndLocalClarity: String(localized: "Dehazing & enhancing local clarity on Metal GPU…")
+        case .toneMapHDRVideo: String(localized: "Tone-mapping HDR video to Rec.709 SDR on Metal GPU…")
+        case .speedRampVideo: String(localized: "Applying time-window speed ramp with AVFoundation…")
+        case .fixAVSyncOffset: String(localized: "Adjusting A/V lip-sync offset losslessly…")
+        case .addVideoProgressBar: String(localized: "Rendering animated video progress bar on Metal GPU…")
+        case .addLetterboxBars: String(localized: "Applying cinematic letterbox bars on Metal GPU…")
+        case .analyzeVideoBitrateProfile: String(localized: "Analyzing video bitrate & keyframe (GOP) profile…")
+        case .applyAudioNoiseGate: String(localized: "Applying Accelerate vDSP audio noise gate…")
+        case .createSeamlessAudioLoop: String(localized: "Building equal-power seamless audio loop with vDSP…")
+        case .analyzeAudioPhaseAndClipping: String(localized: "Analyzing stereo phase correlation & clipping with vDSP…")
+        case .autoWhiteBalancePhoto: String(localized: "Balancing photo white point with vDSP & Metal GPU…")
+        case .analyzeSaliencyHeatmap: String(localized: "Generating Vision attention saliency heatmap…")
+        case .createAnimatedHEICS: String(localized: "Building animated HEICS sequence with ImageIO…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         case .smartConvert: String(localized: "Running smart conversion…")
         }
@@ -1372,6 +1396,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "square.on.square.intersection.dashed"
         case .dehazeAndLocalClarity:
             "sun.haze.fill"
+        case .toneMapHDRVideo:
+            "sun.max.trianglebadge.exclamationmark.fill"
+        case .speedRampVideo:
+            "gauge.with.needle.fill"
+        case .fixAVSyncOffset:
+            "waveform.and.magnifyingglass"
+        case .addVideoProgressBar:
+            "slider.horizontal.below.rectangle"
+        case .addLetterboxBars:
+            "rectangle.compress.vertical"
+        case .analyzeVideoBitrateProfile:
+            "chart.xyaxis.line"
+        case .applyAudioNoiseGate:
+            "waveform.slash"
+        case .createSeamlessAudioLoop:
+            "repeat.circle.fill"
+        case .analyzeAudioPhaseAndClipping:
+            "waveform.badge.magnifyingglass"
+        case .autoWhiteBalancePhoto:
+            "camera.filters"
+        case .analyzeSaliencyHeatmap:
+            "eye.trianglebadge.exclamationmark.fill"
+        case .createAnimatedHEICS:
+            "photo.stack.fill"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

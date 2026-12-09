@@ -2088,6 +2088,297 @@ nonisolated enum StudioImageIOAppleEngines {
         return outputs
     }
 
+    // MARK: - 17. Accelerate vDSP Gray-World Illuminant Estimation & CoreImage Auto White Balance
+
+    static func autoWhiteBalancePhoto(
+        _ files: [IntentFile],
+        strength: Double = 0.85,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()])
+        let clampedStrength = Float(max(0.1, min(strength, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (idx, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            guard let ciInput = CIImage(contentsOf: src.url, options: [.applyOrientationProperty: true]) else {
+                continue
+            }
+
+            // Downsample to small RGBA8 buffer for ultra-fast vDSP Gray-World illuminant estimation
+            let sampleW = 160
+            let sampleH = 160
+            let scaleX = CGFloat(sampleW) / max(1.0, ciInput.extent.width)
+            let scaleY = CGFloat(sampleH) / max(1.0, ciInput.extent.height)
+            let thumb = ciInput.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+            var rgba = [UInt8](repeating: 0, count: sampleW * sampleH * 4)
+            ciContext.render(
+                thumb,
+                toBitmap: &rgba,
+                rowBytes: sampleW * 4,
+                bounds: CGRect(x: 0, y: 0, width: sampleW, height: sampleH),
+                format: .RGBA8,
+                colorSpace: CGColorSpaceCreateDeviceRGB()
+            )
+
+            let pixelCount = sampleW * sampleH
+            var rFloats = [Float](repeating: 0, count: pixelCount)
+            var gFloats = [Float](repeating: 0, count: pixelCount)
+            var bFloats = [Float](repeating: 0, count: pixelCount)
+            for p in 0..<pixelCount {
+                rFloats[p] = Float(rgba[p * 4]) / 255.0
+                gFloats[p] = Float(rgba[p * 4 + 1]) / 255.0
+                bFloats[p] = Float(rgba[p * 4 + 2]) / 255.0
+            }
+            var meanR: Float = 0.5
+            var meanG: Float = 0.5
+            var meanB: Float = 0.5
+            vDSP_meanv(rFloats, 1, &meanR, vDSP_Length(pixelCount))
+            vDSP_meanv(gFloats, 1, &meanG, vDSP_Length(pixelCount))
+            vDSP_meanv(bFloats, 1, &meanB, vDSP_Length(pixelCount))
+
+            let avgGray = max(0.05, (meanR + meanG + meanB) / 3.0)
+            let rawGainR = max(0.65, min(1.55, avgGray / max(0.05, meanR)))
+            let rawGainG = max(0.65, min(1.55, avgGray / max(0.05, meanG)))
+            let rawGainB = max(0.65, min(1.55, avgGray / max(0.05, meanB)))
+
+            let gainR = CGFloat(1.0 + (rawGainR - 1.0) * clampedStrength)
+            let gainG = CGFloat(1.0 + (rawGainG - 1.0) * clampedStrength)
+            let gainB = CGFloat(1.0 + (rawGainB - 1.0) * clampedStrength)
+
+            var balanced = ciInput
+            if let matrix = CIFilter(name: "CIColorMatrix") {
+                matrix.setValue(ciInput, forKey: kCIInputImageKey)
+                matrix.setValue(CIVector(x: gainR, y: 0, z: 0, w: 0), forKey: "inputRVector")
+                matrix.setValue(CIVector(x: 0, y: gainG, z: 0, w: 0), forKey: "inputGVector")
+                matrix.setValue(CIVector(x: 0, y: 0, z: gainB, w: 0), forKey: "inputBVector")
+                matrix.setValue(CIVector(x: 0, y: 0, z: 0, w: 1), forKey: "inputAVector")
+                if let out = matrix.outputImage {
+                    balanced = out.cropped(to: ciInput.extent)
+                }
+            }
+
+            guard let cgOut = ciContext.createCGImage(balanced, from: balanced.extent) else { continue }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(
+                path: "\(stem)_wb_balanced_\(UUID().uuidString.prefix(6)).png",
+                directoryHint: .notDirectory
+            )
+            try writeCGImage(cgOut, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_wb_balanced.png"))
+            onSubProgress?(Double(idx + 1) / Double(max(1, files.count)))
+        }
+        guard !outputs.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        return outputs
+    }
+
+    // MARK: - 18. Apple Vision Attention-Based Saliency Heatmap & Composition Overlay
+
+    struct SaliencyHeatmapOutput: Sendable {
+        let output: StudioOutputFile
+        let focalRegionCount: Int
+        let primaryCenterX: Double
+        let primaryCenterY: Double
+        let reportText: String
+    }
+
+    static func analyzeSaliencyHeatmap(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> SaliencyHeatmapOutput {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "photo")
+        let ciContext = CIContext(options: [.workingColorSpace: CGColorSpaceCreateDeviceRGB()])
+        guard let baseCI = CIImage(contentsOf: src.url, options: [.applyOrientationProperty: true]),
+              let baseCG = ciContext.createCGImage(baseCI, from: baseCI.extent) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        onSubProgress?(0.20)
+
+        let request = VNGenerateAttentionBasedSaliencyImageRequest()
+        let handler = VNImageRequestHandler(cgImage: baseCG, options: [:])
+        try handler.perform([request])
+        guard let observation = request.results?.first as? VNSaliencyImageObservation else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        onSubProgress?(0.55)
+
+        let extent = baseCI.extent
+        let rawMap = CIImage(cvPixelBuffer: observation.pixelBuffer)
+        let scaledMap = rawMap.transformed(
+            by: CGAffineTransform(
+                scaleX: extent.width / max(1.0, rawMap.extent.width),
+                y: extent.height / max(1.0, rawMap.extent.height)
+            )
+        )
+
+        var heatmap = scaledMap
+        if let falseColor = CIFilter(name: "CIFalseColor") {
+            falseColor.setValue(scaledMap, forKey: kCIInputImageKey)
+            falseColor.setValue(CIColor(red: 0.05, green: 0.12, blue: 0.45, alpha: 0.10), forKey: "inputColor0")
+            falseColor.setValue(CIColor(red: 1.0, green: 0.22, blue: 0.10, alpha: 0.72), forKey: "inputColor1")
+            if let colored = falseColor.outputImage {
+                heatmap = colored
+            }
+        }
+        let blended = heatmap.composited(over: baseCI).cropped(to: extent)
+        guard let blendedCG = ciContext.createCGImage(blended, from: extent) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        // Draw Rule-of-Thirds grid + primary focal region boxes via CoreGraphics
+        let w = blendedCG.width
+        let h = blendedCG.height
+        guard let ctx = CGContext(
+            data: nil,
+            width: w,
+            height: h,
+            bitsPerComponent: 8,
+            bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.draw(blendedCG, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+        // Rule-of-thirds guides
+        ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.35))
+        ctx.setLineWidth(max(1.5, CGFloat(min(w, h)) * 0.002))
+        for frac in [CGFloat(1.0 / 3.0), CGFloat(2.0 / 3.0)] {
+            ctx.move(to: CGPoint(x: CGFloat(w) * frac, y: 0))
+            ctx.addLine(to: CGPoint(x: CGFloat(w) * frac, y: CGFloat(h)))
+            ctx.move(to: CGPoint(x: 0, y: CGFloat(h) * frac))
+            ctx.addLine(to: CGPoint(x: CGFloat(w), y: CGFloat(h) * frac))
+        }
+        ctx.strokePath()
+
+        let salientObjects = observation.salientObjects ?? []
+        ctx.setStrokeColor(CGColor(red: 1.0, green: 0.88, blue: 0.15, alpha: 0.95))
+        ctx.setLineWidth(max(3.0, CGFloat(min(w, h)) * 0.004))
+        for obj in salientObjects {
+            let box = obj.boundingBox
+            let rect = CGRect(
+                x: box.minX * CGFloat(w),
+                y: box.minY * CGFloat(h),
+                width: box.width * CGFloat(w),
+                height: box.height * CGFloat(h)
+            )
+            ctx.stroke(rect)
+        }
+
+        guard let finalCG = ctx.makeImage() else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outURL = outputDir.appending(
+            path: "\(stem)_saliency_heatmap_\(UUID().uuidString.prefix(6)).png",
+            directoryHint: .notDirectory
+        )
+        try writeCGImage(finalCG, to: outURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+
+        let primaryBox = salientObjects.first?.boundingBox ?? CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
+        let cx = Double(primaryBox.midX) * 100.0
+        let cy = Double(1.0 - primaryBox.midY) * 100.0
+        let report = """
+        ### Vision Attention Saliency & Composition Analysis — \(file.filename)
+        - **Detected Focal Regions**: \(salientObjects.count)
+        - **Primary Visual Center**: X \(String(format: "%.1f%%", cx)), Y \(String(format: "%.1f%%", cy)) (from top-left)
+        - **Overlay**: Attention heatmap + Rule-of-Thirds guides + yellow focal bounding boxes
+        """
+        return SaliencyHeatmapOutput(
+            output: makeOutputFile(url: outURL, filename: "\(stem)_saliency_heatmap.png"),
+            focalRegionCount: salientObjects.count,
+            primaryCenterX: cx,
+            primaryCenterY: cy,
+            reportText: report
+        )
+    }
+
+    // MARK: - 19. Native Apple ImageIO Animated HEICS Sequence Builder (HEVC Still Sequence)
+
+    static func createAnimatedHEICS(
+        _ files: [IntentFile],
+        fps: Double = 8.0,
+        loopCount: Int = 0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> StudioOutputFile {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let clampedFPS = max(1.0, min(fps, 30.0))
+        let delayTime = 1.0 / clampedFPS
+        let clampedLoop = max(0, loopCount)
+        let ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()])
+
+        var cgFrames: [CGImage] = []
+        var targetSize: CGSize?
+
+        for (idx, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            guard var img = CIImage(contentsOf: src.url, options: [.applyOrientationProperty: true]) else { continue }
+            if let target = targetSize {
+                let sx = target.width / max(1.0, img.extent.width)
+                let sy = target.height / max(1.0, img.extent.height)
+                img = img.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+                img = img.cropped(to: CGRect(origin: .zero, size: target))
+            } else {
+                let w = min(2048.0, img.extent.width)
+                let scale = w / max(1.0, img.extent.width)
+                let h = max(1.0, (img.extent.height * scale).rounded())
+                let size = CGSize(width: w.rounded(), height: h)
+                targetSize = size
+                if scale < 0.999 {
+                    img = img.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                }
+                img = img.cropped(to: CGRect(origin: .zero, size: size))
+            }
+            if let cg = ciContext.createCGImage(img, from: img.extent) {
+                cgFrames.append(cg)
+            }
+            onSubProgress?(0.60 * Double(idx + 1) / Double(max(1, files.count)))
+        }
+
+        guard !cgFrames.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let stem = safeStem(from: files[0].filename, fallback: "animation")
+        let outURL = outputDir.appending(
+            path: "\(stem)_animated_\(UUID().uuidString.prefix(6)).heics",
+            directoryHint: .notDirectory
+        )
+        let heicsType = "public.heics" as CFString
+        guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, heicsType, cgFrames.count, nil) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let containerProps: [CFString: Any] = [
+            kCGImagePropertyHEICSDictionary: [
+                kCGImagePropertyHEICSLoopCount: clampedLoop
+            ]
+        ]
+        CGImageDestinationSetProperties(dest, containerProps as CFDictionary)
+
+        let frameProps: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: 0.85,
+            kCGImagePropertyHEICSDictionary: [
+                kCGImagePropertyHEICSDelayTime: delayTime,
+                kCGImagePropertyHEICSUnclampedDelayTime: delayTime
+            ]
+        ]
+        for (idx, frame) in cgFrames.enumerated() {
+            CGImageDestinationAddImage(dest, frame, frameProps as CFDictionary)
+            onSubProgress?(0.60 + 0.35 * Double(idx + 1) / Double(cgFrames.count))
+        }
+        guard CGImageDestinationFinalize(dest) else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        onSubProgress?(1.0)
+        return makeOutputFile(url: outURL, filename: "\(stem)_animated.heics")
+    }
+
     private static func studioOutputDirectory() throws -> URL {
         let dir = URL.temporaryDirectory.appending(path: "StudioOutputs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
