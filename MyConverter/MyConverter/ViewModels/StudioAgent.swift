@@ -337,9 +337,6 @@ enum StudioAgentRunner {
         if effPDFs { attachedKinds.insert(.pdf) }
         if effZIPs { attachedKinds.insert(.zip) }
         if effTextDocs { attachedKinds.insert(.text) }
-        let hasTranscodableMedia = effVideos || effImages || effAudio || workingFiles.contains {
-            StudioCapabilityRegistry.isTranscodableMediaFilename($0.filename)
-        }
 
         let trimmedPrecomputed = startWithPreviousOutputs ? nil : precomputedRichFileContext?.trimmingCharacters(in: .whitespacesAndNewlines)
         let richFileContext: String
@@ -390,16 +387,23 @@ enum StudioAgentRunner {
             memoryBlock = "\nRecent turns:\n" + lines.joined(separator: "\n") + "\n"
         }
 
-        let planHint = previousOutputFiles.isEmpty
-            ? ""
-            : "\nPrevious outputs available (\(previousOutputFiles.count)): call `manageWorkspaceFiles(operation: \"usePreviousOutputs\")` if the user refers to the previous turn's output."
+        let planHint: String
+        if startWithPreviousOutputs {
+            if files.isEmpty {
+                planHint = "\nActive workspace files are already loaded from the previous turn's outputs (\(workingFiles.count))."
+            } else {
+                planHint = "\nActive workspace files are already loaded from the previous turn's outputs (\(workingFiles.count)). Original attached files (\(files.count)) are also in the workspace pool — call `manageWorkspaceFiles(operation: \"restoreOriginalFiles\")` if the user refers to the original attachment(s)."
+            }
+        } else if !previousOutputFiles.isEmpty {
+            planHint = "\nPrevious outputs available (\(previousOutputFiles.count)): call `manageWorkspaceFiles(operation: \"usePreviousOutputs\")` if the user refers to the previous turn's output."
+        } else {
+            planHint = ""
+        }
 
-        let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192
-        let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4
-        let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2
-        let maxTier2ToolSchemaTokens = hasExpandedOnDeviceBudget
-            ? min(3_400, Int(Double(contextWindowTokens) * 0.42))
-            : min(1_650, Int(Double(contextWindowTokens) * 0.40))
+        let budget = StudioOnDeviceBudget(contextTokens: contextWindowTokens)
+        let maxTier2Tools = budget.maxTier2Tools
+        let maxActiveDomains = budget.maxActiveDomains
+        let maxTier2ToolSchemaTokens = budget.maxTier2ToolSchemaTokens
 
         let domainMenu = StudioCapabilityRegistry.domainCatalogForAgent(
             attachedKinds: attachedKinds,
@@ -426,12 +430,11 @@ enum StudioAgentRunner {
             \(richFileContext)\(planHint)\(memoryBlock)
 
             Rules:
-            1. ALWAYS call tools to process, convert, inspect, analyze, or edit attached files — never claim a task was completed without calling a tool.
+            1. IMMEDIATELY call `activateMediaToolkit(domains: [...])` for ANY request to process, convert, compress, package, edit, extract, export, or generate files — NEVER ask for permission or confirmation in plain text (such as "Would you like to proceed?"), and never claim a file task was completed without calling a tool. Answer directly without calling tools ONLY for pure questions answerable from the attached visual preview, already-provided metadata, or general media knowledge.
             2. Workspace file metadata (names, formats, codecs, dimensions, durations, sizes) is already provided above — do NOT call inspection tools unless the user explicitly asks to inspect/analyze/compare metadata or pick a specific stream index. Execute ONLY the exact steps requested by the user; never add unrequested side-steps and never repeat an already-completed step.
-            3. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
-            4. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
-            5. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any requested step remains unfinished or mismatches, immediately run the next or corrective step; as soon as all requested outputs are verified, stop calling tools and reply with one crisp sentence in the user's language.
-            6. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
+            3. Select the best-fitting toolkit domain(s) strictly from the on-demand domain menu below via `activateMediaToolkit(domains: [...])`, and leave unmentioned optional tool parameters nil for Auto. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Tool outputs are added to the workspace pool WITHOUT changing active files — before running a next step on a newly produced output, call `manageWorkspaceFiles(operation: "useLatestOutputs")` FIRST (or `selectByIndices`, `selectByNames`, `useAllProducedOutputs`, `restoreOriginalFiles` to branch or combine).
+            4. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any requested step remains unfinished or mismatches, immediately run the next or corrective step; as soon as all requested outputs are verified, stop calling tools and reply with one crisp sentence in the user's language.
+            5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
             """
         }
         let tier1Instructions = """
@@ -447,14 +450,13 @@ enum StudioAgentRunner {
                 hasImages: effImages,
                 hasVideos: effVideos,
                 hasPDFs: effPDFs,
-                maxImageAttachments: hasExpandedOnDeviceBudget ? 2 : 1
+                maxImageAttachments: budget.maxVisionAttachments
             )
             : []
         var coreTools = buildCoreTools(
             context: context,
             fileCount: workingFiles.count,
             attachedKinds: attachedKinds,
-            hasTranscodableMedia: hasTranscodableMedia,
             hasPreviousOutputs: !previousOutputFiles.isEmpty,
             maxActiveDomains: maxActiveDomains
         )
@@ -466,13 +468,9 @@ enum StudioAgentRunner {
             visionAttachmentCount: visualAttachments.count
         )
 
-        let requireInitialToolCall = !coreTools.isEmpty
-            && !workingFiles.isEmpty
-            && StudioOnDeviceModelProvider.supportsToolCalling
-        let reasoningLevel = selectCodexReasoningLevel(
-            fileCount: workingFiles.count,
-            promptLength: prompt.count
-        )
+        // Keep turn 0 in .allowed mode so pure visual/metadata/general questions (e.g. "Describe this image")
+        // can be answered directly without forcing an unnecessary tool call.
+        let requireInitialToolCall = false
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
             coreSystemPrompt: coreSystemPrompt,
@@ -481,14 +479,13 @@ enum StudioAgentRunner {
             context: context,
             attachedKinds: attachedKinds,
             fileCount: workingFiles.count,
-            hasTranscodableMedia: hasTranscodableMedia,
             requireInitialToolCall: requireInitialToolCall,
-            maxToolCalls: 8,
+            maxToolCalls: budget.maxToolCalls,
             maxTier2Tools: maxTier2Tools,
             maxTier2ToolSchemaTokens: maxTier2ToolSchemaTokens,
             maxActiveDomains: maxActiveDomains,
-            reasoningLevel: reasoningLevel,
-            compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260,
+            reasoningLevel: nil,
+            compactHistoryMaxChars: budget.compactHistoryMaxChars,
             onReasoningWhisper: onReasoningWhisper,
             onPlanReady: onPlanReady,
             onPlannedSteps: onPlannedSteps
@@ -589,24 +586,22 @@ enum StudioAgentRunner {
                         let resolvedContDomains = contRelevant.isEmpty ? StudioMediaDomain.allCases : contRelevant
                         let contAllowed = resolvedContDomains.map(\.rawValue)
                         let contDomainList = resolvedContDomains.map(\.rawValue).joined(separator: ", ")
-                        var contCoreTools: [any Tool] = []
-                        if contState.fileCount > 0 && contState.hasTranscodableMedia {
-                            contCoreTools.append(StudioTranscodeMediaTool(context: context))
-                        }
-                        contCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: contAllowed, maxActiveDomains: 2))
-                        if contState.fileCount > 0 {
-                            contCoreTools.append(StudioMediaInspectTool(context: context))
-                        }
-                        if contState.fileCount >= 2 || !previousOutputFiles.isEmpty {
+                        var contCoreTools: [any Tool] = [
+                            StudioActivateToolkitTool(context: context, allowedDomainNames: contAllowed, maxActiveDomains: 2)
+                        ]
+                        if contState.fileCount >= 2 || contState.poolCount >= 2 || contState.producedOutputCount > 0 || !previousOutputFiles.isEmpty {
                             contCoreTools.append(StudioWorkspaceFilesTool(context: context))
                         }
                         let completedLines = snapshot.completedStepSummaries.suffix(3).joined(separator: " | ")
                         let activeNames = snapshot.activeFilenames.prefix(6).joined(separator: ", ")
+                        let contPoolNote = contState.producedOutputCount > 0
+                            ? " Use `manageWorkspaceFiles` (`useLatestOutputs`, `selectByIndices`, `selectByNames`, or `useAllProducedOutputs`) if the next step should process a produced output."
+                            : ""
                         let contSystemPrompt = """
                         \(Self.sharedAgentSystemHeader)
                         Completed step(s): \(completedLines)
-                        Current workspace files (\(contState.fileCount)): \(activeNames).
-                        Continue ONLY the remaining unfinished part(s) of the user's request using the current workspace files. Do NOT repeat completed steps. If every part of the user's request is already complete, reply with one crisp sentence in the user's language without calling tools.
+                        Current workspace files (\(contState.fileCount)): \(activeNames).\(contPoolNote)
+                        Continue ONLY the remaining unfinished part(s) of the user's request. Do NOT repeat completed steps. If every part of the user's request is already complete, reply with one crisp sentence in the user's language without calling tools.
                         """
                         let contModel: any LanguageModel = isGuardrailOrRefusalError(primaryError)
                             ? StudioOnDeviceModelProvider.permissiveLocalLanguageModel
@@ -619,14 +614,13 @@ enum StudioAgentRunner {
                             context: context,
                             attachedKinds: contState.kinds,
                             fileCount: contState.fileCount,
-                            hasTranscodableMedia: contState.hasTranscodableMedia,
                             requireInitialToolCall: !snapshot.pendingDomains.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
-                            maxToolCalls: 4,
-                            maxTier2Tools: contState.fileCount >= 2 ? 4 : 3,
-                            maxTier2ToolSchemaTokens: 1_450,
+                            maxToolCalls: max(4, budget.maxToolCalls / 2),
+                            maxTier2Tools: max(3, min(budget.maxTier2Tools, contState.fileCount >= 2 ? 4 : 3)),
+                            maxTier2ToolSchemaTokens: budget.continuationSchemaTokens,
                             maxActiveDomains: 2,
                             reasoningLevel: nil,
-                            compactHistoryMaxChars: 180,
+                            compactHistoryMaxChars: budget.recoveryHistoryMaxChars,
                             initialActiveDomains: snapshot.pendingDomains,
                             initialPendingDomains: snapshot.pendingDomains,
                             initialPlannedStepLabels: snapshot.completedStepLabels,
@@ -727,7 +721,7 @@ enum StudioAgentRunner {
             } else {
                 compactSystemPrompt = """
                 \(Self.sharedAgentSystemHeader) Files (\(workingFiles.count)): \(shortNames).
-                Call `transcodeMedia` for FFmpeg/VideoToolbox/ImageIO conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
+                Immediately call `activateMediaToolkit(domains: [...])` to execute any file edit/conversion/export request (never ask for confirmation in text), run the tool, then reply with one short sentence in the user's language. Answer directly without tools only for pure questions.
                 """
             }
             let relevantRecoveryDomains = StudioCapabilityRegistry.relevantDomains(
@@ -739,14 +733,9 @@ enum StudioAgentRunner {
                 .map(\.rawValue)
                 .joined(separator: ", ")
             let recoveryAllowedDomains = resolvedRecoveryDomains.map(\.rawValue)
-            var recoveryCoreTools: [any Tool] = []
-            if !workingFiles.isEmpty && hasTranscodableMedia {
-                recoveryCoreTools.append(StudioTranscodeMediaTool(context: context))
-            }
-            recoveryCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: recoveryAllowedDomains, maxActiveDomains: 2))
-            if !workingFiles.isEmpty {
-                recoveryCoreTools.append(StudioMediaInspectTool(context: context))
-            }
+            var recoveryCoreTools: [any Tool] = [
+                StudioActivateToolkitTool(context: context, allowedDomainNames: recoveryAllowedDomains, maxActiveDomains: 2)
+            ]
             if isNonRetryableModelError(primaryError) {
                 throw friendlyGenerationError(from: primaryError)
             }
@@ -764,14 +753,13 @@ enum StudioAgentRunner {
                 context: context,
                 attachedKinds: attachedKinds,
                 fileCount: workingFiles.count,
-                hasTranscodableMedia: hasTranscodableMedia,
-                requireInitialToolCall: !workingFiles.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
-                maxToolCalls: 4,
-                maxTier2Tools: workingFiles.count >= 2 ? 4 : 3,
-                maxTier2ToolSchemaTokens: 1_400,
+                requireInitialToolCall: false,
+                maxToolCalls: max(4, budget.maxToolCalls / 2),
+                maxTier2Tools: max(3, min(budget.maxTier2Tools, workingFiles.count >= 2 ? 4 : 3)),
+                maxTier2ToolSchemaTokens: budget.recoverySchemaTokens,
                 maxActiveDomains: 2,
                 reasoningLevel: nil,
-                compactHistoryMaxChars: 180,
+                compactHistoryMaxChars: budget.recoveryHistoryMaxChars,
                 onReasoningWhisper: onReasoningWhisper,
                 onPlanReady: onPlanReady,
                 onPlannedSteps: onPlannedSteps
@@ -819,14 +807,13 @@ enum StudioAgentRunner {
     }
 
     #if canImport(FoundationModels)
-    /// Builds Tier-1 lean core tools that stay comfortably inside the 4,096-token on-device window.
-    /// Supports both file-attached workflows and file-free creation (QR, TTS, posters, docs).
+    /// Builds pure Tier-1 meta/control tools (`activateMediaToolkit`, optional `manageWorkspaceFiles`,
+    /// and `askUserClarification`) so Tier-1 stays ultra-lean on both 4K and 8K on-device windows.
     @available(iOS 27.0, macOS 27.0, *)
     private nonisolated static func buildCoreTools(
         context: StudioAgentContext,
         fileCount: Int,
         attachedKinds: Set<StudioMediaKind>,
-        hasTranscodableMedia: Bool,
         hasPreviousOutputs: Bool,
         maxActiveDomains: Int = 2
     ) -> [any Tool] {
@@ -837,23 +824,9 @@ enum StudioAgentRunner {
         let allowedDomainNames = (relevantDomains.isEmpty ? StudioMediaDomain.allCases : relevantDomains)
             .map(\.rawValue)
 
-        if fileCount == 0 {
-            var fileFreeTools: [any Tool] = [
-                StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains)
-            ]
-            if hasPreviousOutputs {
-                fileFreeTools.append(StudioWorkspaceFilesTool(context: context))
-            }
-            fileFreeTools.append(StudioClarificationTool(context: context))
-            return fileFreeTools
-        }
-
-        var tools: [any Tool] = []
-        if hasTranscodableMedia {
-            tools.append(StudioTranscodeMediaTool(context: context))
-        }
-        tools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains))
-        tools.append(StudioMediaInspectTool(context: context))
+        var tools: [any Tool] = [
+            StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames, maxActiveDomains: maxActiveDomains)
+        ]
         if fileCount >= 2 || hasPreviousOutputs {
             tools.append(StudioWorkspaceFilesTool(context: context))
         }
@@ -861,12 +834,16 @@ enum StudioAgentRunner {
         return tools
     }
 
-    /// Instantiates the concrete Apple native `Tool`(s) for a dynamically activated `StudioMediaDomain`.
+    /// Instantiates the concrete `Tool`(s) for a dynamically activated `StudioMediaDomain`.
     nonisolated static func buildDomainTools(
         for domain: StudioMediaDomain,
         context: StudioAgentContext
     ) -> [any Tool] {
         switch domain {
+        case .mediaTranscode:
+            return [StudioTranscodeMediaTool(context: context)]
+        case .mediaInspect:
+            return [StudioMediaInspectTool(context: context)]
         case .videoEdit:
             return [StudioVideoTimelineTool(context: context), StudioVideoFrameAndMixTool(context: context)]
         case .videoVisual:
@@ -910,16 +887,14 @@ enum StudioAgentRunner {
         }
     }
 
-    /// Shared Tier-1 catalog core tools (single source of truth for `registeredToolCatalogSnapshot`).
+    /// Shared Tier-1 catalog meta tools (single source of truth for `registeredToolCatalogSnapshot`).
     private nonisolated static func coreCatalogTools(context: StudioAgentContext) -> [any Tool] {
         [
-            StudioTranscodeMediaTool(context: context),
-            StudioMediaInspectTool(context: context),
             StudioWorkspaceFilesTool(context: context)
         ]
     }
 
-    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (core + all 20 Tier-2 domains),
+    /// Returns a live snapshot of every compiled `FoundationModels.Tool` (meta + all 22 Tier-2 domains),
     /// including each tool's compiled `GenerationSchema` signature, so `StudioCapabilityRegistry`
     /// automatically reflects any tool addition, rename, description edit, or `@Guide`/parameter change
     /// across Tier-1 agent menus, recommended prompts, live autocomplete, and cache fingerprints.
@@ -1067,22 +1042,6 @@ enum StudioAgentRunner {
         return String(firstLine.prefix(120))
     }
 
-    @available(iOS 27.0, macOS 27.0, *)
-    private nonisolated static func selectCodexReasoningLevel(
-        fileCount: Int,
-        promptLength: Int
-    ) -> ContextOptions.ReasoningLevel? {
-        guard StudioOnDeviceModelProvider.supportsReasoning else {
-            return nil
-        }
-        if fileCount >= 4 || promptLength >= 160 {
-            return .deep
-        }
-        if fileCount >= 2 || promptLength >= 65 {
-            return .moderate
-        }
-        return .light
-    }
 
     /// Compacts older verbose tool outputs and prunes older reasoning traces in a `Transcript`
     /// history while preserving critical `Verified outputs:` / `Active working files` chaining lines
@@ -1125,10 +1084,12 @@ enum StudioAgentRunner {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 return trimmed.hasPrefix("Verified outputs:")
                     || trimmed.hasPrefix("Total output:")
+                    || trimmed.hasPrefix("Workspace pool")
+                    || trimmed.hasPrefix("Active files")
                     || trimmed.hasPrefix("Active working files")
                     || trimmed.hasPrefix("WARNING:")
                     || trimmed.hasPrefix("- ")
-            }.prefix(4)
+            }.prefix(5)
             let compacted: String
             if !priorityLines.isEmpty {
                 let head = String(rawText.prefix(140)).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1293,7 +1254,7 @@ enum StudioMapReduceIntelligence {
         onSubProgress: @escaping @Sendable (Double) -> Void = { _ in },
         onStreamingText: @escaping @Sendable (String) -> Void
     ) async throws -> String {
-        let targetChunkChars = StudioOnDeviceModelProvider.contextSizeTokens >= 8_192 ? 4_200 : 2_200
+        let targetChunkChars = StudioOnDeviceBudget(contextTokens: StudioOnDeviceModelProvider.contextSizeTokens).mapReduceChunkChars
         let chunks = semanticChunks(from: fullText, targetChunkSize: targetChunkChars, maxChunks: 10)
         if chunks.count <= 1 {
             onProgress(String(localized: "Synthesizing with Apple Intelligence…"))
@@ -1461,15 +1422,15 @@ enum StudioAgentParsing {
 // MARK: - Registry-Synchronized On-Device Prompt Suggestions & Live Autocomplete
 
 extension StudioAgentRunner {
-    @Generable(description: "3 distinct, format-aware follow-up Studio commands spanning 3 different directions using ONLY the live tools listed in the instructions.")
+    @Generable(description: "3 distinct, format-appropriate follow-up Studio commands that fit the actual output format and use ONLY the live tools listed in the instructions.")
     fileprivate struct GenerableCategorizedFollowUps {
-        @Guide(description: "Direction 1 — Format/codec conversion, optimization, or extraction using ONLY the live tools listed in the instructions.")
+        @Guide(description: "Follow-up 1 — A practical next action applicable to the current output format using ONLY the live tools listed in the instructions.")
         var optimizeOrConvert: String
 
-        @Guide(description: "Direction 2 — Native enhancement, editing, or inspection/analysis using ONLY the live tools listed in the instructions.")
+        @Guide(description: "Follow-up 2 — A different practical next action applicable to the current output format using ONLY the live tools listed in the instructions.")
         var enhanceOrTransform: String
 
-        @Guide(description: "Direction 3 — Privacy cleanup, styling, packaging, or delivery preparation using ONLY the live tools listed in the instructions.")
+        @Guide(description: "Follow-up 3 — A third distinct next action applicable to the current output format without repeating the completed action.")
         var shareOrPackage: String
     }
 
@@ -1542,17 +1503,7 @@ extension StudioAgentRunner {
     }
 
     nonisolated static func resolvedOutputNLLanguage(forUserText text: String? = nil) -> NLLanguage {
-        let code = resolvedOutputLanguageCode(forUserText: text).lowercased()
-        if code.hasPrefix("ko") { return .korean }
-        if code.hasPrefix("ja") { return .japanese }
-        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
-        if code.hasPrefix("zh") { return .simplifiedChinese }
-        if code.hasPrefix("de") { return .german }
-        if code.hasPrefix("es") { return .spanish }
-        if code.hasPrefix("fr") { return .french }
-        if code.hasPrefix("it") { return .italian }
-        if code.hasPrefix("pt") { return .portuguese }
-        return .english
+        mapLanguageCodeToNLLanguage(resolvedOutputLanguageCode(forUserText: text))
     }
 
     private nonisolated static func activeAppLanguageDescriptor(forCode overrideCode: String? = nil) -> String {
@@ -1677,8 +1628,9 @@ extension StudioAgentRunner {
             Rules:
             - ALWAYS write every suggestion strictly in \(appLanguage), matching the user's active workflow language seamlessly.
             - Keep each suggestion to one short, natural sentence (under 45 characters for CJK/Korean, under 9 words for European languages), with no icons, bullets, or numbering.
-            - NEVER include raw filenames.
-            - NEVER suggest converting a single file to the exact same format it already has.
+            - NEVER include raw filenames or internal tool/operation identifiers (e.g. transcodeMedia, inspectOrCompareMedia, transformImages, generateColorScopes) — write plain natural user commands only.
+            - NEVER repeat an action already completed in "Completed action" or suggest converting a file to the exact same format it already has.
+            - ONLY suggest operations that genuinely apply to the listed Output formats (e.g., never suggest audio-only or video-only analysis/editing for an image, PDF, text, or ZIP output).
             - Make all 3 suggestions meaningfully DIFFERENT from each other and from the original prompt.
             - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
             \(caps)
@@ -1705,7 +1657,7 @@ extension StudioAgentRunner {
         let normalizedOriginal = originalPrompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var seen = Set<String>()
         return raw
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { stripLeadingInternalToolPrefix(stripWrappingQuotesAndBullets($0)) }
             .filter { item in
                 let lower = item.lowercased()
                 return !item.isEmpty && lower != normalizedOriginal && seen.insert(lower).inserted
@@ -1806,7 +1758,7 @@ extension StudioAgentRunner {
             Rules:
             - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
             - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.
-            - NEVER include raw filenames.
+            - NEVER include raw filenames or internal tool/operation identifiers (e.g. transcodeMedia, inspectOrCompareMedia, transformImages) — write plain natural user commands only.
             - NEVER suggest converting a single file to the exact same format it already has.
             - Suggest ONLY real capabilities listed below (automatically synced with Studio's registered tools):
             \(caps)\(avoidBlock)
@@ -1822,15 +1774,20 @@ extension StudioAgentRunner {
         }()
         var lastEmittedCount = 0
         var finalItems: [String] = []
+        func cleanSuggestion(_ raw: String?) -> String? {
+            guard let raw else { return nil }
+            let cleaned = stripLeadingInternalToolPrefix(stripWrappingQuotesAndBullets(raw))
+            return cleaned.isEmpty ? nil : cleaned
+        }
         func processPartialQuad(_ f1: String?, _ f2: String?, _ f3: String?, _ f4: String?) {
             var completedNow: [String] = []
-            if let s1 = f1?.trimmingCharacters(in: .whitespacesAndNewlines), !s1.isEmpty, f2 != nil {
+            if let s1 = cleanSuggestion(f1), f2 != nil {
                 completedNow.append(s1)
             }
-            if let s2 = f2?.trimmingCharacters(in: .whitespacesAndNewlines), !s2.isEmpty, f3 != nil {
+            if let s2 = cleanSuggestion(f2), f3 != nil {
                 completedNow.append(s2)
             }
-            if let s3 = f3?.trimmingCharacters(in: .whitespacesAndNewlines), !s3.isEmpty, f4 != nil {
+            if let s3 = cleanSuggestion(f3), f4 != nil {
                 completedNow.append(s3)
             }
             if completedNow.count > lastEmittedCount {
@@ -1839,8 +1796,8 @@ extension StudioAgentRunner {
             }
             var allSeen = Set<String>()
             finalItems = [f1, f2, f3, f4]
-                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty && allSeen.insert($0.lowercased()).inserted }
+                .compactMap(cleanSuggestion)
+                .filter { allSeen.insert($0.lowercased()).inserted }
         }
         do {
             if filenames.isEmpty {
@@ -1930,7 +1887,7 @@ extension StudioAgentRunner {
             Rules:
             - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), matching the user's natural typing language.
             - Keep each to one natural sentence (under 50 chars for CJK/Korean, under 11 words for European languages), with NO icons, bullets, numbering, or quotes.
-            - NEVER include raw filenames or suggest converting a single file to the exact same format it already has.
+            - NEVER include raw filenames, internal tool/operation identifiers (e.g. transcodeMedia, transformImages), or suggest converting a single file to the exact same format it already has.
             - Suggest ONLY capabilities listed below (automatically synced with Studio's registered tools):
             \(caps)\(avoidBlock)
             """
@@ -1953,15 +1910,16 @@ extension StudioAgentRunner {
             ) {
                 try Task.checkCancellation()
                 let c = snapshot.content
+                func cleanCompletion(_ raw: String?) -> String? {
+                    guard let raw else { return nil }
+                    let cleaned = stripLeadingInternalToolPrefix(stripWrappingQuotesAndBullets(raw))
+                    return (!cleaned.isEmpty && cleaned.lowercased() != lowerInput) ? cleaned : nil
+                }
                 var completedNow: [String] = []
-                if let d = c.directCompletion?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !d.isEmpty, d.lowercased() != lowerInput,
-                   c.chainedWorkflowExpansion != nil {
+                if let d = cleanCompletion(c.directCompletion), c.chainedWorkflowExpansion != nil {
                     completedNow.append(d)
                 }
-                if let ch = c.chainedWorkflowExpansion?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !ch.isEmpty, ch.lowercased() != lowerInput,
-                   c.creativeAlternative != nil {
+                if let ch = cleanCompletion(c.chainedWorkflowExpansion), c.creativeAlternative != nil {
                     completedNow.append(ch)
                 }
                 if completedNow.count > lastEmittedCount {
@@ -1970,8 +1928,8 @@ extension StudioAgentRunner {
                 }
                 var seen = Set<String>()
                 finalItems = [c.directCompletion, c.chainedWorkflowExpansion, c.creativeAlternative]
-                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty && $0.lowercased() != lowerInput && seen.insert($0.lowercased()).inserted }
+                    .compactMap(cleanCompletion)
+                    .filter { seen.insert($0.lowercased()).inserted }
             }
         } catch {
             if !finalItems.isEmpty { return finalItems }
@@ -2030,7 +1988,7 @@ extension StudioAgentRunner {
             You refine a brief or vague user command into one crisp, specific, immediately executable natural-language prompt for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio).
             Rules:
             - ALWAYS reply strictly in \(appLanguage), matching the user's active writing language organically.
-            - Keep it to 1 natural sentence (under 75 chars for CJK/Korean, under 18 words for European languages), with no quotes, prefixes, or explanations.
+            - Keep it to 1 natural sentence (under 75 chars for CJK/Korean, under 18 words for European languages), with no quotes, prefixes, internal tool names (e.g. transcodeMedia, transformImages), or explanations.
             - Use ONLY real capabilities listed below (automatically synced with Studio's registered tools):
             \(caps)
             """
@@ -2048,19 +2006,15 @@ extension StudioAgentRunner {
         ) else {
             return nil
         }
-        let refined = stripWrappingQuotesAndBullets(response.content.enhancedPrompt)
+        let refined = stripLeadingInternalToolPrefix(stripWrappingQuotesAndBullets(response.content.enhancedPrompt))
         return refined.isEmpty ? nil : refined
     }
 }
 #else
 extension StudioAgentRunner {
     nonisolated static func resolvedOutputNLLanguage(forUserText text: String? = nil) -> NLLanguage {
-        let code = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
-        if code.hasPrefix("ko") { return .korean }
-        if code.hasPrefix("ja") { return .japanese }
-        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
-        if code.hasPrefix("zh") { return .simplifiedChinese }
-        return .english
+        let code = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+        return mapLanguageCodeToNLLanguage(code)
     }
 
     nonisolated static func suggestFollowUpPrompts(
@@ -2122,6 +2076,22 @@ extension StudioAgentRunner {
 #endif
 
 extension StudioAgentRunner {
+    nonisolated static func mapLanguageCodeToNLLanguage(_ rawCode: String) -> NLLanguage {
+        let code = rawCode.lowercased()
+        if code.hasPrefix("ko") { return .korean }
+        if code.hasPrefix("ja") { return .japanese }
+        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
+        if code.hasPrefix("zh") { return .simplifiedChinese }
+        if code.hasPrefix("de") { return .german }
+        if code.hasPrefix("es") { return .spanish }
+        if code.hasPrefix("fr") { return .french }
+        if code.hasPrefix("it") { return .italian }
+        if code.hasPrefix("pt") { return .portuguese }
+        return .english
+    }
+}
+
+extension StudioAgentRunner {
     /// Removes accidental leading bullet/number prefixes and wrapping quotes emitted by small on-device models.
     nonisolated static func stripWrappingQuotesAndBullets(_ raw: String) -> String {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2135,6 +2105,22 @@ extension StudioAgentRunner {
                 text = String(text.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
+        return text
+    }
+
+    /// Strips accidental leading live internal tool-name prefixes (e.g. "transcodeMedia: ...")
+    /// emitted by small on-device models, derived dynamically from `registeredLiveToolNames`.
+    nonisolated static func stripLeadingInternalToolPrefix(_ raw: String) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        #if canImport(FoundationModels)
+        for toolName in StudioCapabilityRegistry.registeredLiveToolNames {
+            let colonPrefix = toolName + ":"
+            if text.lowercased().hasPrefix(colonPrefix.lowercased()) {
+                let remainder = String(text.dropFirst(colonPrefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !remainder.isEmpty { return remainder }
+            }
+        }
+        #endif
         return text
     }
 }

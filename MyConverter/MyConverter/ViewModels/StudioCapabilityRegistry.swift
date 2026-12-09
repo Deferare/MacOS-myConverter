@@ -24,6 +24,8 @@ nonisolated enum StudioMediaKind: String, Hashable, Sendable {
 /// On-demand Apple native, media, document, speech & creative tool domains mounted dynamically via `DynamicProfile`.
 /// Zero keyword routing: the on-device model decides autonomously when to load or swap any domain.
 nonisolated enum StudioMediaDomain: String, CaseIterable, Hashable, Sendable {
+    case mediaTranscode
+    case mediaInspect
     case videoEdit
     case videoVisual
     case videoEnhance
@@ -54,7 +56,7 @@ nonisolated enum StudioMediaDomain: String, CaseIterable, Hashable, Sendable {
 nonisolated struct StudioToolDescriptor: Sendable {
     let id: String
     let toolNames: [String]
-    let domain: StudioMediaDomain? // nil = core tool always mounted in Tier 1
+    let domain: StudioMediaDomain? // nil = meta/control tool (non-domain)
     let supportedKinds: Set<StudioMediaKind>
     let minFileCount: Int
     let stepDisplayName: String
@@ -90,27 +92,61 @@ nonisolated struct StudioToolDescriptor: Sendable {
 /// 4) `suggestFollowUpPrompts`
 /// 5) `enhancePrompt`
 /// 6) `stepDisplayName(forToolName:)` live step badges & `capabilityFingerprint` cache invalidation
+/// Proportional on-device context budget derived directly from `contextWindowTokens`
+/// so 4K, 6K, 8K, and 16K+ devices scale smoothly without hardcoded binary branches.
+nonisolated struct StudioOnDeviceBudget: Sendable, Equatable {
+    let contextTokens: Int
+    let tier1MenuTokenBudget: Int
+    let maxTier2Tools: Int
+    let maxActiveDomains: Int
+    let maxTier2ToolSchemaTokens: Int
+    let compactHistoryMaxChars: Int
+    let maxVisionAttachments: Int
+    let continuationSchemaTokens: Int
+    let recoverySchemaTokens: Int
+    let recoveryHistoryMaxChars: Int
+    let textOutputCharBudget: Int
+    let mapReduceChunkChars: Int
+    let maxToolCalls: Int
+
+    init(contextTokens: Int) {
+        let clamped = max(2_048, contextTokens)
+        self.contextTokens = clamped
+        self.tier1MenuTokenBudget = max(900, Int((Double(clamped) * 0.48).rounded()))
+        self.maxTier2Tools = max(4, min(8, Int((Double(clamped) / 1_365.0).rounded())))
+        self.maxActiveDomains = max(2, min(3, clamped >= 8_192 ? 3 : 2))
+        self.maxTier2ToolSchemaTokens = max(1_400, Int((Double(clamped) * 0.41).rounded()))
+        self.compactHistoryMaxChars = max(240, Int((Double(clamped) * 0.065).rounded()))
+        self.maxVisionAttachments = max(1, min(3, clamped / 4_096))
+        self.continuationSchemaTokens = max(1_350, Int((Double(clamped) * 0.35).rounded()))
+        self.recoverySchemaTokens = max(1_350, Int((Double(clamped) * 0.34).rounded()))
+        self.recoveryHistoryMaxChars = max(160, Int((Double(clamped) * 0.045).rounded()))
+        self.textOutputCharBudget = max(2_000, Int((Double(clamped) * 0.60).rounded()))
+        self.mapReduceChunkChars = max(2_000, Int((Double(clamped) * 0.52).rounded()))
+        self.maxToolCalls = max(8, min(16, Int((Double(clamped) / 512.0).rounded())))
+    }
+}
+
 /// Any tool or domain added/changed in `StudioAgentTools.swift` automatically stays in sync across agent, UI & suggestions.
 enum StudioCapabilityRegistry {
     nonisolated static let descriptors: [StudioToolDescriptor] = [
-        // --- Tier 1 Core Tools (always mounted) ---
+        // --- Tier 2 Dynamic Domains (loaded autonomously by the model via activateMediaToolkit) ---
         StudioToolDescriptor(
-            id: "core-transcode",
+            id: "domain-media-transcode",
             toolNames: ["transcodeMedia"],
-            domain: nil,
+            domain: .mediaTranscode,
             supportedKinds: [.video, .audio, .image, .text],
             minFileCount: 1,
             stepDisplayName: String(localized: "Transcoding media")
         ),
         StudioToolDescriptor(
-            id: "core-inspect",
+            id: "domain-media-inspect",
             toolNames: ["inspectOrCompareMedia"],
-            domain: nil,
+            domain: .mediaInspect,
             supportedKinds: [.video, .audio, .image, .pdf, .zip, .text],
             minFileCount: 1,
             stepDisplayName: String(localized: "Inspecting media")
         ),
-        // --- Tier 2 Dynamic Domains (loaded autonomously by the model via activateMediaToolkit) ---
         StudioToolDescriptor(
             id: "domain-video-edit",
             toolNames: ["editVideoTimeline", "styleAndMixVideo"],
@@ -289,15 +325,15 @@ enum StudioCapabilityRegistry {
     nonisolated static let registeredLiveToolNames: Set<String> = Set(liveToolCatalogSnapshot.map(\.name))
     #endif
 
-    /// Returns the ordered list of Tier-2 domains relevant to the currently attached files
-    /// (supports `fileCount == 0` for file-free creation workflows like QR, TTS, posters, or docs).
-    /// Strictly filters to domains that currently have at least one live compiled `FoundationModels.Tool`,
-    /// and automatically discovers any newly added live domain even without a static descriptor entry.
+    /// Returns ALL live Tier-2 domains unconditionally in descriptor order (zero static rule-based
+    /// domain filtering — the on-device model sees every registered domain and chooses autonomously).
+    /// Automatically discovers any newly added live domain even without a static descriptor entry.
     nonisolated static func relevantDomains(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
     ) -> [StudioMediaDomain] {
-        let effectiveCount = max(0, fileCount)
+        _ = attachedKinds
+        _ = fileCount
         #if canImport(FoundationModels)
         let activeLiveDomains = Set(liveToolCatalogSnapshot.compactMap(\.domain))
         #endif
@@ -306,8 +342,6 @@ enum StudioCapabilityRegistry {
             #if canImport(FoundationModels)
             guard activeLiveDomains.contains(domain) else { return nil }
             #endif
-            guard effectiveCount >= desc.minFileCount else { return nil }
-            guard attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds) else { return nil }
             return domain
         }
         #if canImport(FoundationModels)
@@ -319,67 +353,127 @@ enum StudioCapabilityRegistry {
         return result
     }
 
-    /// Compact domain menu injected into the agent's Tier-1 instructions so the on-device
-    /// model knows every capability it can activate on demand for the currently attached files.
-    /// Derived directly from live compiled `FoundationModels.Tool`s with per-tool fair budgeting
-    /// so multi-tool domains (`videoEdit`, `imageEdit`, `archiveAndRename`, `templatesAndUtilities`)
-    /// never truncate away their secondary tools on 4K devices.
+    /// Automatically compresses a live `FoundationModels.Tool.description` for constrained 4K
+    /// Tier-1 domain menus without any hardcoded manual summaries:
+    /// 1) Strips leading framework/category prefix up to `": "` (when `<= 100` chars).
+    /// 2) Removes parenthetical glosses `(...)` and normalizes whitespace/commas.
+    /// 3) Clips cleanly at `,`/`;`/` ` word boundaries with `…` within `maxChars`.
+    nonisolated static func compactToolDescriptionForConstrainedContext(_ raw: String, maxChars: Int) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colonRange = text.range(of: ": ") {
+            let prefixLen = text.distance(from: text.startIndex, to: colonRange.lowerBound)
+            let remainder = String(text[colonRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if prefixLen <= 100 && !remainder.isEmpty {
+                text = remainder
+            }
+        }
+        if let parenRegex = try? NSRegularExpression(pattern: #"\s*\([^()]*\)"#) {
+            for _ in 0..<2 {
+                let nsText = text as NSString
+                let next = parenRegex.stringByReplacingMatches(
+                    in: text,
+                    range: NSRange(location: 0, length: nsText.length),
+                    withTemplate: ""
+                )
+                if next == text { break }
+                text = next
+            }
+        }
+        if let spaceRegex = try? NSRegularExpression(pattern: #"\s{2,}"#) {
+            let nsText = text as NSString
+            text = spaceRegex.stringByReplacingMatches(
+                in: text,
+                range: NSRange(location: 0, length: nsText.length),
+                withTemplate: " "
+            )
+        }
+        text = text
+            .replacingOccurrences(of: " ,", with: ",")
+            .replacingOccurrences(of: " ;", with: ";")
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ,;."))
+        let cap = max(24, maxChars)
+        guard text.count > cap else { return text }
+        let prefixStr = String(text.prefix(cap))
+        if let lastBreak = prefixStr.lastIndex(where: { $0 == "," || $0 == ";" || $0 == " " }),
+           prefixStr.distance(from: prefixStr.startIndex, to: lastBreak) >= cap / 2 {
+            return String(prefixStr[..<lastBreak]).trimmingCharacters(in: CharacterSet(charactersIn: ",; ")) + "…"
+        }
+        return prefixStr.trimmingCharacters(in: CharacterSet(charactersIn: ",; ")) + "…"
+    }
+
+    /// Pure 22-domain menu injected into the agent's Tier-1 instructions with zero 1st-stage
+    /// rule-based domain filtering. Dynamically measures the full live menu against
+    /// `StudioOnDeviceBudget(contextTokens:).tier1MenuTokenBudget`:
+    /// - When the full untruncated menu fits the budget (e.g. 22 domains on 8K+), emits full live
+    ///   descriptions + `[ops/params]`.
+    /// - Whenever the full menu exceeds the budget (on 4K/6K devices, or on 8K+ as domain count
+    ///   grows), automatically switches to 3-step compression (and scales per-tool caps down if
+    ///   needed) while preserving every domain and tool name.
     nonisolated static func domainCatalogForAgent(
         attachedKinds: Set<StudioMediaKind>,
-        fileCount: Int = 1
+        fileCount: Int = 1,
+        contextTokensOverride: Int? = nil
     ) -> String {
-        let effectiveCount = max(0, fileCount)
-        let relevant = descriptors.filter { desc in
-            guard desc.domain != nil else { return false }
-            guard effectiveCount >= desc.minFileCount else { return false }
-            return attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds)
-        }
+        _ = attachedKinds
+        _ = fileCount
+        let domainDescriptors = descriptors.filter { $0.domain != nil }
+        let resolvedContextTokens: Int = {
+            if let override = contextTokensOverride { return override }
+            #if canImport(FoundationModels)
+            return StudioOnDeviceModelProvider.contextSizeTokens
+            #else
+            return 8_192
+            #endif
+        }()
+        let budget = StudioOnDeviceBudget(contextTokens: resolvedContextTokens)
         #if canImport(FoundationModels)
         let liveByDomain = Dictionary(grouping: liveToolCatalogSnapshot) { $0.domain }
         let describedDomains = Set(descriptors.compactMap(\.domain))
         let unlistedLiveDomains = StudioMediaDomain.allCases.filter {
             !describedDomains.contains($0) && !(liveByDomain[$0]?.isEmpty ?? true)
         }
-        let totalDomainCount = relevant.count + unlistedLiveDomains.count
+        let orderedDomains = domainDescriptors.compactMap(\.domain) + unlistedLiveDomains
+
+        func renderMenu(compact: Bool, singleCap: Int = 96, multiCap: Int = 72) -> String {
+            orderedDomains.compactMap { domain -> String? in
+                guard let liveTools = liveByDomain[domain], !liveTools.isEmpty else {
+                    return nil
+                }
+                let liveToolNames = liveTools.map { "`\($0.name)`" }.joined(separator: ", ")
+                let liveDescriptions = liveTools.map { tool -> String in
+                    if compact {
+                        let cap = liveTools.count >= 2 ? multiCap : singleCap
+                        let compactText = compactToolDescriptionForConstrainedContext(tool.description, maxChars: cap)
+                        return "\(tool.name): \(compactText)"
+                    }
+                    return formatLiveToolLine(
+                        name: tool.name,
+                        description: tool.description,
+                        parameterSchemaSignature: tool.parameterSchemaSignature,
+                        maxDescChars: nil,
+                        maxExtraOps: 12
+                    )
+                }.joined(separator: " | ")
+                return "- \(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
+            }.joined(separator: "\n")
+        }
+
+        let fullMenu = renderMenu(compact: false)
+        let estimatedFullTokens = Int((Double(fullMenu.count) / 3.8).rounded())
+        if estimatedFullTokens <= budget.tier1MenuTokenBudget {
+            return fullMenu
+        }
+        let compactMenu = renderMenu(compact: true)
+        let estimatedCompactTokens = Int((Double(compactMenu.count) / 3.8).rounded())
+        if estimatedCompactTokens <= budget.tier1MenuTokenBudget {
+            return compactMenu
+        }
+        let scale = Double(budget.tier1MenuTokenBudget) / Double(max(1, estimatedCompactTokens))
+        let scaledSingle = max(32, Int((96.0 * scale).rounded()))
+        let scaledMulti = max(24, Int((72.0 * scale).rounded()))
+        return renderMenu(compact: true, singleCap: scaledSingle, multiCap: scaledMulti)
         #else
-        let totalDomainCount = relevant.count
-        #endif
-        let perToolDescCap: Int? = {
-            #if canImport(FoundationModels)
-            if StudioOnDeviceModelProvider.contextSizeTokens >= 8_192 { return nil }
-            #endif
-            if totalDomainCount >= 12 { return 110 }
-            if totalDomainCount >= 8 { return 150 }
-            return nil
-        }()
-        #if canImport(FoundationModels)
-        func formatDomainLine(_ domain: StudioMediaDomain) -> String? {
-            guard let liveTools = liveByDomain[domain], !liveTools.isEmpty else {
-                return nil
-            }
-            let liveToolNames = liveTools.map { "`\($0.name)`" }.joined(separator: ", ")
-            let liveDescriptions = liveTools.map { tool -> String in
-                formatLiveToolLine(
-                    name: tool.name,
-                    description: tool.description,
-                    parameterSchemaSignature: tool.parameterSchemaSignature,
-                    maxDescChars: perToolDescCap,
-                    maxExtraOps: perToolDescCap == nil ? 12 : 6
-                )
-            }.joined(separator: " | ")
-            return "- \(domain.rawValue) (\(liveToolNames)): \(liveDescriptions)"
-        }
-        var lines = relevant.compactMap { desc in
-            desc.domain.flatMap(formatDomainLine)
-        }
-        for unlisted in unlistedLiveDomains {
-            if let line = formatDomainLine(unlisted) {
-                lines.append(line)
-            }
-        }
-        return lines.joined(separator: "\n")
-        #else
-        return relevant.map { desc in
+        return domainDescriptors.map { desc in
             let domainLabel = desc.domain?.rawValue ?? "core"
             return "- \(domainLabel) (\(desc.toolName)): \(desc.stepDisplayName)"
         }.joined(separator: "\n")
@@ -453,16 +547,6 @@ enum StudioCapabilityRegistry {
         return "\(domain.rawValue)(\(meaningful.joined(separator: "/")))"
     }
 
-    /// Returns true when a Tier-2 domain frequently chains with `transcodeMedia`
-    /// so 4K on-device context budgets reserve a slot for `transcodeMedia` only when relevant.
-    nonisolated static func isTranscodeAdjacentDomain(_ domain: StudioMediaDomain) -> Bool {
-        switch domain {
-        case .pdfTools, .documentAndText, .devAndDataLab, .knowledgeAndResearchLab, .templatesAndUtilities:
-            return false
-        default:
-            return true
-        }
-    }
 
     /// Lookup table built directly from `descriptors` AND live compiled `FoundationModels.Tool`s
     /// (plus meta-orchestration tools) so adding, renaming, or moving any live tool automatically
@@ -586,7 +670,7 @@ enum StudioCapabilityRegistry {
         let effectiveTranscodable = hasTranscodableMedia ?? (hasVideos || hasImages || hasAudio)
         let matching = descriptors.filter { desc in
             guard effectiveCount >= desc.minFileCount else { return false }
-            if desc.id == "core-transcode" && !effectiveTranscodable {
+            if desc.toolNames.contains("transcodeMedia") && !effectiveTranscodable {
                 return false
             }
             return kinds.isEmpty || !desc.supportedKinds.isDisjoint(with: kinds)
@@ -877,14 +961,12 @@ actor StudioAgentContext {
     let originalPrompt: String
     private(set) var steps: [StudioExecutionResult] = []
     private(set) var stepTrace: [StudioLiveStep] = []
-    private(set) var activeProducedOutputs: [StudioOutputFile] = []
-    private(set) var branchCollectedOutputs: [StudioOutputFile] = []
-    private(set) var didSwitchFileBranch: Bool = false
+    private(set) var producedOutputPool: [StudioOutputFile] = []
+    private var consumedOutputURLs: Set<URL> = []
     private(set) var customFFmpegFailureCount: Int = 0
     private(set) var recoverableToolFailureCount: Int = 0
     private var lastToolStepWasRecoverableFailure: Bool = false
     private var executedActionSignatures: Set<String> = []
-    private var lastExecutedActionKind: String? = nil
     private var lastToolStepWasDuplicateBlock: Bool = false
     private var isExecutingToolAction: Bool = false
     private var toolActionWaiters: [CheckedContinuation<Void, Never>] = []
@@ -950,7 +1032,7 @@ actor StudioAgentContext {
         completedStepLabels: [String],
         activeFilenames: [String],
         pendingDomains: [StudioMediaDomain],
-        workspaceState: (kinds: Set<StudioMediaKind>, fileCount: Int, hasTranscodableMedia: Bool)
+        workspaceState: (kinds: Set<StudioMediaKind>, fileCount: Int, hasTranscodableMedia: Bool, poolCount: Int, producedOutputCount: Int)
     ) {
         let completed = steps.map { "\($0.actionLabel): \($0.summary)" }
         let labels = stepTrace.map(\.label)
@@ -966,7 +1048,81 @@ actor StudioAgentContext {
         steps.count
     }
 
-    func currentWorkspaceState() -> (kinds: Set<StudioMediaKind>, fileCount: Int, hasTranscodableMedia: Bool) {
+    private func intentFile(from output: StudioOutputFile) -> IntentFile {
+        let ext = output.url.pathExtension
+        let type = UTType(filenameExtension: ext) ?? .item
+        return IntentFile(fileURL: output.url, filename: output.filename, type: type)
+    }
+
+    private func fileIdentityKey(for file: IntentFile) -> String {
+        file.fileURL?.standardizedFileURL.path(percentEncoded: false) ?? file.filename
+    }
+
+    /// Unified 1-based workspace file pool combining original attached files and all outputs
+    /// produced during this run so the on-device model can autonomously select or combine any files.
+    private func unifiedWorkspacePool() -> [(file: IntentFile, tag: String)] {
+        var pool: [(file: IntentFile, tag: String)] = []
+        var seen = Set<String>()
+        let seedFiles = initialFiles.isEmpty ? previousOutputFiles : initialFiles
+        let seedTag = initialFiles.isEmpty ? "prev" : "original"
+        for file in seedFiles {
+            if seen.insert(fileIdentityKey(for: file)).inserted {
+                pool.append((file, seedTag))
+            }
+        }
+        for file in currentFiles {
+            if seen.insert(fileIdentityKey(for: file)).inserted {
+                pool.append((file, "prev"))
+            }
+        }
+        for out in producedOutputPool {
+            let intent = intentFile(from: out)
+            if seen.insert(fileIdentityKey(for: intent)).inserted {
+                pool.append((intent, "output"))
+            }
+        }
+        return pool
+    }
+
+    private func workspacePoolSummary() -> String {
+        let pool = unifiedWorkspacePool()
+        guard !pool.isEmpty else { return "Workspace pool (0): empty" }
+        let activeKeys = Set(currentFiles.map(fileIdentityKey(for:)))
+        func formatEntry(at zeroIndex: Int) -> String {
+            let entry = pool[zeroIndex]
+            let isActive = activeKeys.contains(fileIdentityKey(for: entry.file))
+            let status = isActive ? "\(entry.tag), active" : entry.tag
+            return "[\(zeroIndex + 1)] \(entry.file.filename) (\(status))"
+        }
+        let rendered: String
+        if pool.count <= 12 {
+            rendered = pool.indices.map(formatEntry(at:)).joined(separator: ", ")
+        } else {
+            let head = (0..<4).map(formatEntry(at:)).joined(separator: ", ")
+            let tailStart = pool.count - 6
+            let tail = (tailStart..<pool.count).map(formatEntry(at:)).joined(separator: ", ")
+            rendered = "\(head), …, \(tail)"
+        }
+        return "Workspace pool (\(pool.count)): \(rendered)"
+    }
+
+    private func recordProducedOutputs(_ outputs: [StudioOutputFile]) {
+        guard !outputs.isEmpty else { return }
+        let producedURLSet = Set(producedOutputPool.map { $0.url.standardizedFileURL })
+        for active in currentFiles {
+            if let url = active.fileURL?.standardizedFileURL, producedURLSet.contains(url) {
+                consumedOutputURLs.insert(url)
+            }
+        }
+        var seen = producedURLSet
+        for out in outputs {
+            if seen.insert(out.url.standardizedFileURL).inserted {
+                producedOutputPool.append(out)
+            }
+        }
+    }
+
+    func currentWorkspaceState() -> (kinds: Set<StudioMediaKind>, fileCount: Int, hasTranscodableMedia: Bool, poolCount: Int, producedOutputCount: Int) {
         var kinds = Set<StudioMediaKind>()
         var hasTranscodable = false
         for file in currentFiles {
@@ -980,7 +1136,7 @@ actor StudioAgentContext {
                 hasTranscodable = true
             }
         }
-        return (kinds, currentFiles.count, hasTranscodable)
+        return (kinds, currentFiles.count, hasTranscodable, unifiedWorkspacePool().count, producedOutputPool.count)
     }
 
     func reportProgress(_ message: String) {
@@ -995,8 +1151,9 @@ actor StudioAgentContext {
         onStreamingText(text)
     }
 
-    /// Selects specific files by name or 1-based index, reorders files, restores all
-    /// original files, or switches to previous turn outputs.
+    /// Selects active working files autonomously from the unified workspace pool
+    /// (original files + all produced outputs) by name, 1-based index, latest outputs,
+    /// all produced outputs, previous turn outputs, or restoring original files.
     func manageWorkspaceFiles(
         operation: String,
         filenames: [String]?,
@@ -1005,7 +1162,7 @@ actor StudioAgentContext {
         await beginSerializedToolAction()
         defer { endSerializedToolAction() }
         let op = operation.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pool = initialFiles.isEmpty ? currentFiles : initialFiles
+        let pool = unifiedWorkspacePool().map(\.file)
         let resolvedSelection: [IntentFile]
 
         switch op {
@@ -1017,9 +1174,8 @@ actor StudioAgentContext {
             var seen = Set<String>()
             for q in queries {
                 if let exact = pool.first(where: { $0.filename.lowercased() == q })
-                    ?? pool.first(where: { $0.filename.lowercased().contains(q) })
-                    ?? currentFiles.first(where: { $0.filename.lowercased().contains(q) }) {
-                    let key = exact.fileURL?.standardizedFileURL.path(percentEncoded: false) ?? exact.filename
+                    ?? pool.first(where: { $0.filename.lowercased().contains(q) }) {
+                    let key = fileIdentityKey(for: exact)
                     if seen.insert(key).inserted {
                         matched.append(exact)
                     }
@@ -1027,8 +1183,7 @@ actor StudioAgentContext {
             }
             guard !matched.isEmpty else {
                 lastToolStepWasRecoverableFailure = true
-                let available = pool.map(\.filename).joined(separator: ", ")
-                return "No files matched \(queries). Available files: \(available)"
+                return "No files matched \(queries). \(workspacePoolSummary())"
             }
             resolvedSelection = matched
         case "selectByIndices":
@@ -1041,9 +1196,16 @@ actor StudioAgentContext {
             }
             guard !picks.isEmpty else {
                 lastToolStepWasRecoverableFailure = true
-                return "Invalid 1-based file indices. Valid range is 1...\(pool.count)."
+                return "Invalid 1-based file indices. Valid range is 1...\(pool.count). \(workspacePoolSummary())"
             }
             resolvedSelection = picks
+        case "useLatestOutputs":
+            let latestOutputs = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
+            guard !latestOutputs.isEmpty else {
+                lastToolStepWasRecoverableFailure = true
+                return "No output files have been produced yet; keeping current files. \(workspacePoolSummary())"
+            }
+            resolvedSelection = latestOutputs.map(intentFile(from:))
         case "usePreviousOutputs":
             guard !previousOutputFiles.isEmpty else {
                 lastToolStepWasRecoverableFailure = true
@@ -1051,57 +1213,22 @@ actor StudioAgentContext {
             }
             resolvedSelection = previousOutputFiles
         case "useAllProducedOutputs":
-            var unified: [StudioOutputFile] = []
-            var seenURLs = Set<URL>()
-            let activeSources = !activeProducedOutputs.isEmpty
-                ? activeProducedOutputs
-                : (steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? [])
-            for out in branchCollectedOutputs + activeSources {
-                if seenURLs.insert(out.url.standardizedFileURL).inserted {
-                    unified.append(out)
-                }
-            }
-            guard !unified.isEmpty else {
+            guard !producedOutputPool.isEmpty else {
                 lastToolStepWasRecoverableFailure = true
                 return "No produced output files are available yet; keeping current files."
             }
-            lastToolStepWasRecoverableFailure = false
-            currentFiles = unified.map { out in
-                let ext = out.url.pathExtension
-                let type = UTType(filenameExtension: ext) ?? .item
-                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
-            }
-            activeProducedOutputs = unified
-            branchCollectedOutputs = []
-            didSwitchFileBranch = false
-            lastExecutedActionKind = nil
-            let names = currentFiles.map(\.filename).joined(separator: ", ")
-            return "Active working files (\(currentFiles.count) unified outputs): \(names)"
+            resolvedSelection = producedOutputPool.map(intentFile(from:))
         case "restoreOriginalFiles":
-            resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
+            resolvedSelection = initialFiles.isEmpty ? pool : initialFiles
         default:
-            resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
+            lastToolStepWasRecoverableFailure = true
+            return "Unknown manageWorkspaceFiles operation '\(op)'. Valid operations: selectByNames, selectByIndices, useLatestOutputs, useAllProducedOutputs, restoreOriginalFiles, usePreviousOutputs. \(workspacePoolSummary())"
         }
         lastToolStepWasRecoverableFailure = false
-
-        let branchSnapshot = !activeProducedOutputs.isEmpty
-            ? activeProducedOutputs
-            : (steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? [])
-        if !branchSnapshot.isEmpty {
-            var seen = Set(branchCollectedOutputs.map { $0.url.standardizedFileURL })
-            for out in branchSnapshot {
-                if seen.insert(out.url.standardizedFileURL).inserted {
-                    branchCollectedOutputs.append(out)
-                }
-            }
-            didSwitchFileBranch = true
-            activeProducedOutputs = []
-        }
         currentFiles = resolvedSelection
-        lastExecutedActionKind = nil
 
         let names = currentFiles.map(\.filename).joined(separator: ", ")
-        return "Active working files (\(currentFiles.count)): \(names)"
+        return "Active working files (\(currentFiles.count)): \(names)\n\(workspacePoolSummary())"
     }
 
     func consumeRecoverableFailureFlag() -> Bool {
@@ -1123,17 +1250,6 @@ actor StudioAgentContext {
         customFFmpegFailureCount = 0
     }
 
-    private static func actionKindKey(for action: StudioResolvedAction) -> String {
-        let mirror = Mirror(reflecting: action)
-        if let label = mirror.children.first?.label, !label.isEmpty {
-            return label
-        }
-        let raw = String(describing: action)
-        if let paren = raw.firstIndex(of: "(") {
-            return String(raw[..<paren])
-        }
-        return raw
-    }
 
     private static func actionSignature(for action: StudioResolvedAction, files: [IntentFile]) -> String {
         let fileKey = files.map { $0.filename.lowercased() }.sorted().joined(separator: "|")
@@ -1167,7 +1283,7 @@ actor StudioAgentContext {
                     .suffix(2)
                     .joined(separator: " | ")
                 let reason = clipped.isEmpty ? error.localizedDescription : String(clipped.prefix(220))
-                return "FFmpeg attempt \(customFFmpegFailureCount)/2 failed: \(reason). Adjust videoFilter/audioFilter/filterComplex, codec (use h264_videotoolbox/hevc_videotoolbox/prores_videotoolbox/aac_at/alac_at/libmp3lame), pixelFormat, or outputExtension and retry `transcodeMedia`, or activate a native Apple media toolkit."
+                return "FFmpeg attempt \(customFFmpegFailureCount)/2 failed: \(reason). Adjust videoFilter/audioFilter/filterComplex, codec (use h264_videotoolbox/hevc_videotoolbox/prores_videotoolbox/aac_at/alac_at/libmp3lame), pixelFormat, or outputExtension and retry `transcodeMedia`, or activate another native Apple toolkit via `activateMediaToolkit`."
             }
             throw error
         } catch let error as StudioAdvancedEngineError {
@@ -1175,7 +1291,7 @@ actor StudioAgentContext {
                 customFFmpegFailureCount += 1
                 lastToolStepWasRecoverableFailure = true
                 let reason = String(error.localizedDescription.prefix(220))
-                return "Media transcode attempt \(customFFmpegFailureCount)/2 failed: \(reason). Call `inspectOrCompareMedia(operation: \"inspectStreams\")` to verify streams, adjust parameters, or activate a native Apple media toolkit."
+                return "Media transcode attempt \(customFFmpegFailureCount)/2 failed: \(reason). Activate `mediaInspect` (`inspectOrCompareMedia(operation: \"inspectStreams\")`) to verify streams, adjust parameters, or activate another native Apple toolkit."
             }
             throw error
         }
@@ -1247,9 +1363,8 @@ actor StudioAgentContext {
         defer { endSerializedToolAction() }
         try Task.checkCancellation()
 
-        let kindKey = Self.actionKindKey(for: action)
         let signature = Self.actionSignature(for: action, files: currentFiles)
-        if executedActionSignatures.contains(signature) || lastExecutedActionKind == kindKey {
+        if executedActionSignatures.contains(signature) {
             lastToolStepWasDuplicateBlock = true
             lastToolStepWasRecoverableFailure = false
             return "Duplicate step skipped: '\(action.shortLabel)' was already completed on the current workspace file(s). Do NOT repeat completed steps. If another part of the user's request requires a different toolkit, call activateMediaToolkit(domains: [...], replaceExisting: true) now; otherwise stop calling tools and reply to the user."
@@ -1275,7 +1390,7 @@ actor StudioAgentContext {
                 recoverableToolFailureCount += 1
                 lastToolStepWasRecoverableFailure = true
                 let detail = String(error.localizedDescription.prefix(220))
-                return "Tool step failed (\(recoverableToolFailureCount)/2): \(detail). Inspect the error, adjust parameters or switch to a more suitable tool (or `transcodeMedia` for custom FFmpeg transforms), and retry."
+                return "Tool step failed (\(recoverableToolFailureCount)/2): \(detail). Inspect the error, adjust parameters or switch to a more suitable tool (or activate `mediaTranscode` for custom FFmpeg transforms), and retry."
             }
             throw error
         }
@@ -1306,91 +1421,23 @@ actor StudioAgentContext {
             outputURLs: result.outputFiles.map(\.url)
         )
         executedActionSignatures.insert(signature)
-        lastExecutedActionKind = kindKey
         lastToolStepWasDuplicateBlock = false
         steps.append(result)
         stepTrace.append(liveStep)
         onStepCompleted(liveStep)
 
-        // Action-aware output chaining: feed newly generated files forward while preserving
-        // complementary media types (e.g., audio stays available while video is processed),
-        // and keep non-superseded complementary outputs across multi-step pipelines.
+        // Full model-autonomous file selection: accumulate produced outputs into the unified
+        // workspace pool without overwriting `currentFiles`. The model decides via
+        // `manageWorkspaceFiles` whether to chain outputs, keep originals, or combine both.
         if !result.outputFiles.isEmpty {
-            let nextFiles = result.outputFiles.map { out in
-                let ext = out.url.pathExtension
-                let type = UTType(filenameExtension: ext) ?? .item
-                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
-            }
-            let asIntent: (StudioOutputFile) -> IntentFile = { out in
-                let ext = out.url.pathExtension
-                let type = UTType(filenameExtension: ext) ?? .item
-                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
-            }
-            switch action {
-            case .createZIPArchive, .packageHLSStream:
-                currentFiles = nextFiles
-                activeProducedOutputs = result.outputFiles
-            case .extractZIPArchive:
-                let preservedNonZIP = currentFiles.filter { !StudioWorkspaceModel.isZIPFile($0) }
-                currentFiles = nextFiles + preservedNonZIP
-                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter { !StudioWorkspaceModel.isZIPFile(asIntent($0)) }
-            case .combineImagesToPDF, .createImageContactSheetPDF:
-                let preserved = currentFiles.filter {
-                    !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isPDFFile($0)
-                }
-                currentFiles = nextFiles + preserved
-                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter {
-                    let f = asIntent($0)
-                    return !StudioWorkspaceModel.isImageFile(f) && !StudioWorkspaceModel.isPDFFile(f)
-                }
-            case .createSlideshowVideo, .createAnimatedGIFFromImages, .createAnimatedWebPOrAPNG, .createAnimatedHEICS:
-                let preserved = currentFiles.filter {
-                    !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isVideoFile($0)
-                }
-                currentFiles = nextFiles + preserved
-                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter {
-                    let f = asIntent($0)
-                    return !StudioWorkspaceModel.isImageFile(f) && !StudioWorkspaceModel.isVideoFile(f)
-                }
-            case .renderPDFToImages:
-                let preserved = currentFiles.filter {
-                    !StudioWorkspaceModel.isPDFFile($0) && !StudioWorkspaceModel.isImageFile($0)
-                }
-                currentFiles = nextFiles + preserved
-                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter {
-                    let f = asIntent($0)
-                    return !StudioWorkspaceModel.isPDFFile(f) && !StudioWorkspaceModel.isImageFile(f)
-                }
-            case .generateSubtitlesSRT:
-                let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
-                currentFiles = nextFiles + preserved
-                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter { !StudioWorkspaceModel.isTextDocumentFile(asIntent($0)) }
-            default:
-                let producedHasImages = nextFiles.contains { StudioWorkspaceModel.isImageFile($0) }
-                let producedHasVideos = nextFiles.contains { StudioWorkspaceModel.isVideoFile($0) }
-                let producedHasAudio = nextFiles.contains { StudioWorkspaceModel.isAudioFile($0) }
-                let producedHasPDFs = nextFiles.contains { StudioWorkspaceModel.isPDFFile($0) }
-                let producedHasText = nextFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
-                let producedHasZIP = nextFiles.contains { StudioWorkspaceModel.isZIPFile($0) }
-
-                func isNotSuperseded(_ existing: IntentFile) -> Bool {
-                    if producedHasImages && StudioWorkspaceModel.isImageFile(existing) { return false }
-                    if producedHasVideos && StudioWorkspaceModel.isVideoFile(existing) { return false }
-                    if producedHasAudio && StudioWorkspaceModel.isAudioFile(existing) { return false }
-                    if producedHasPDFs && StudioWorkspaceModel.isPDFFile(existing) { return false }
-                    if producedHasText && StudioWorkspaceModel.isTextDocumentFile(existing) { return false }
-                    if producedHasZIP && StudioWorkspaceModel.isZIPFile(existing) { return false }
-                    return true
-                }
-                currentFiles = nextFiles + currentFiles.filter(isNotSuperseded)
-                activeProducedOutputs = result.outputFiles + activeProducedOutputs.filter { isNotSuperseded(asIntent($0)) }
-            }
+            recordProducedOutputs(result.outputFiles)
         }
 
         var report = "Completed \(result.actionLabel): \(result.summary)"
         if !result.outputFiles.isEmpty {
             let verified = await verifyProducedOutputs(result.outputFiles, inputBytes: inputBytesBeforeStep)
-            report += " Produced \(result.outputFiles.count) file(s).\nVerified outputs:\n\(verified)\nActive workspace outputs are ready for chaining if any part of the user's request remains."
+            let activeNames = currentFiles.map(\.filename).joined(separator: ", ")
+            report += " Produced \(result.outputFiles.count) file(s).\nVerified outputs:\n\(verified)\n\(workspacePoolSummary())\nActive files are STILL: \(activeNames). To process the new output(s) next, call manageWorkspaceFiles(operation: \"useLatestOutputs\") FIRST (or \"selectByIndices\" / \"selectByNames\" / \"useAllProducedOutputs\"). If all requested steps are done, stop calling tools and reply."
         }
         if let text = result.textOutput, !text.isEmpty {
             let maxStored = 60_000
@@ -1401,11 +1448,10 @@ actor StudioAgentContext {
             }
             let budget: Int = {
                 #if canImport(FoundationModels)
-                let ctxTokens = StudioOnDeviceModelProvider.contextSizeTokens
-                if ctxTokens >= 8_192 { return 5_200 }
-                if ctxTokens >= 6_144 { return 3_600 }
-                #endif
+                return StudioOnDeviceBudget(contextTokens: StudioOnDeviceModelProvider.contextSizeTokens).textOutputCharBudget
+                #else
                 return 2_200
+                #endif
             }()
             let snippet = text.count > budget
                 ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars — call `processDocuments(operation: \"analyzeLongText\")` to synthesize the full extracted text on-device]"
@@ -1500,23 +1546,8 @@ actor StudioAgentContext {
             completedAt: .now,
             executedSteps: [label]
         )
-        if let savedFile = savedFiles.first {
-            let extLower = savedFile.url.pathExtension.lowercased()
-            let type = UTType(filenameExtension: extLower) ?? .plainText
-            let savedIntentFile = IntentFile(fileURL: savedFile.url, filename: savedFile.filename, type: type)
-            let asIntent: (StudioOutputFile) -> IntentFile = { out in
-                let e = out.url.pathExtension
-                return IntentFile(fileURL: out.url, filename: out.filename, type: UTType(filenameExtension: e) ?? .item)
-            }
-            if extLower == "pdf" {
-                let preserved = currentFiles.filter { !StudioWorkspaceModel.isPDFFile($0) }
-                currentFiles = [savedIntentFile] + preserved
-                activeProducedOutputs = [savedFile] + activeProducedOutputs.filter { !StudioWorkspaceModel.isPDFFile(asIntent($0)) }
-            } else {
-                let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
-                currentFiles = [savedIntentFile] + preserved
-                activeProducedOutputs = [savedFile] + activeProducedOutputs.filter { !StudioWorkspaceModel.isTextDocumentFile(asIntent($0)) }
-            }
+        if !savedFiles.isEmpty {
+            recordProducedOutputs(savedFiles)
         }
 
         let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
@@ -1533,7 +1564,11 @@ actor StudioAgentContext {
         onStepCompleted(liveStep)
         if !savedFiles.isEmpty {
             let verified = await verifyProducedOutputs(savedFiles, inputBytes: 0)
-            return "Delivered text result '\(label)' (\(content.count) chars) and saved file.\nVerified outputs:\n\(verified)"
+            let activeNames = currentFiles.map(\.filename).joined(separator: ", ")
+            let activeNote = activeNames.isEmpty
+                ? "Call manageWorkspaceFiles(operation: \"useLatestOutputs\") if a follow-up step should process this saved file."
+                : "Active files are STILL: \(activeNames). Call manageWorkspaceFiles(operation: \"useLatestOutputs\") FIRST if the next step should process this saved file."
+            return "Delivered text result '\(label)' (\(content.count) chars) and saved file.\nVerified outputs:\n\(verified)\n\(workspacePoolSummary())\n\(activeNote)"
         }
         return "Delivered text result '\(label)' (\(content.count) chars)."
     }
@@ -1595,27 +1630,10 @@ actor StudioAgentContext {
         guard let lastStep = steps.last else { return nil }
 
         let latestStepFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
-        let baseProducedFiles = activeProducedOutputs.isEmpty ? latestStepFiles : activeProducedOutputs
-        let finalFiles: [StudioOutputFile]
-        if didSwitchFileBranch && !branchCollectedOutputs.isEmpty {
-            var merged = branchCollectedOutputs
-            var seen = Set(merged.map { $0.url.standardizedFileURL })
-            for out in baseProducedFiles {
-                if seen.insert(out.url.standardizedFileURL).inserted {
-                    merged.append(out)
-                }
-            }
-            finalFiles = merged
-        } else {
-            var deduped: [StudioOutputFile] = []
-            var seen = Set<URL>()
-            for out in baseProducedFiles {
-                if seen.insert(out.url.standardizedFileURL).inserted {
-                    deduped.append(out)
-                }
-            }
-            finalFiles = deduped
-        }
+        let leafOutputs = producedOutputPool.filter { !consumedOutputURLs.contains($0.url.standardizedFileURL) }
+        let finalFiles = leafOutputs.isEmpty
+            ? (latestStepFiles.isEmpty ? producedOutputPool : latestStepFiles)
+            : leafOutputs
 
         let cleanAgentSummary = agentSummary?
             .trimmingCharacters(in: .whitespacesAndNewlines)

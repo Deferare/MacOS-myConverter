@@ -240,17 +240,8 @@ final class StudioWorkspaceModel {
     }
 
     private static var activeAppNLLanguage: NLLanguage {
-        let code = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
-        if code.hasPrefix("ko") { return .korean }
-        if code.hasPrefix("ja") { return .japanese }
-        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
-        if code.hasPrefix("zh") { return .simplifiedChinese }
-        if code.hasPrefix("de") { return .german }
-        if code.hasPrefix("es") { return .spanish }
-        if code.hasPrefix("fr") { return .french }
-        if code.hasPrefix("it") { return .italian }
-        if code.hasPrefix("pt") { return .portuguese }
-        return .english
+        let code = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+        return StudioAgentRunner.mapLanguageCodeToNLLanguage(code)
     }
 
     private static func resolvedTypingNLLanguage(for query: String?) -> NLLanguage {

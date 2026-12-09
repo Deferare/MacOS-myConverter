@@ -35,8 +35,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
     }
 
     var description: String {
-        let domainsText = allowedDomainNames.joined(separator: ", ")
-        return "Mount 1–\(maxActiveDomains) specialized Studio toolkits (\(domainsText)). Set replaceExisting=true when switching stages, or returnToCore=true to return to Tier-1 core tools."
+        "Mount 1–\(maxActiveDomains) specialized Studio toolkits. Set replaceExisting=true when switching stages, or returnToCore=true to return to the full Tier-1 domain menu."
     }
 
     struct Arguments: ConvertibleFromGeneratedContent, Sendable {
@@ -59,7 +58,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
         @Guide(description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.")
         var replaceExisting: Bool?
 
-        @Guide(description: "Set true to unmount Tier-2 domains and return to Tier-1 core tools (transcodeMedia, inspectOrCompareMedia, manageWorkspaceFiles).")
+        @Guide(description: "Set true to unmount Tier-2 domains and return to the Tier-1 domain menu (activateMediaToolkit, manageWorkspaceFiles).")
         var returnToCore: Bool?
     }
 
@@ -78,11 +77,11 @@ nonisolated struct StudioActivateToolkitTool: Tool {
         let boolSchema = DynamicGenerationSchema(type: Bool.self)
         let root = DynamicGenerationSchema(
             name: "ActivateMediaToolkitArguments",
-            description: "Mount Studio toolkits or return to Tier-1 core tools.",
+            description: "Mount Studio toolkits or return to the Tier-1 domain menu.",
             properties: [
                 .init(name: "domains", description: "1–\(maxActiveDomains) Studio toolkit domains to mount (empty if returnToCore=true).", schema: domainsArraySchema),
                 .init(name: "replaceExisting", description: "True to replace mounted domain(s) on stage switch.", schema: boolSchema, isOptional: true),
-                .init(name: "returnToCore", description: "True to unmount Tier-2 domains and return to Tier-1 transcodeMedia/inspect tools.", schema: boolSchema, isOptional: true)
+                .init(name: "returnToCore", description: "True to unmount Tier-2 domains and return to the Tier-1 domain menu.", schema: boolSchema, isOptional: true)
             ]
         )
         if let compiled = try? GenerationSchema(root: root, dependencies: []) {
@@ -97,13 +96,13 @@ nonisolated struct StudioActivateToolkitTool: Tool {
                 pendingDomainQueue.wrappedValue = []
                 await context.updateMirroredPendingDomains([])
                 lastToolkitSwapApplied.wrappedValue = false
-                return "Tier-1 core tools (transcodeMedia, inspectOrCompareMedia, manageWorkspaceFiles) are already active. Call the core tool directly now."
+                return "Tier-1 domain menu is already active. Call activateMediaToolkit(domains: [...]) to mount a toolkit."
             }
             activeDomainQueue.wrappedValue = []
             pendingDomainQueue.wrappedValue = []
             await context.updateMirroredPendingDomains([])
             lastToolkitSwapApplied.wrappedValue = true
-            return "Returned to Tier-1 core tools (transcodeMedia, inspectOrCompareMedia, manageWorkspaceFiles). Call the core tool next."
+            return "Returned to the Tier-1 domain menu. Call activateMediaToolkit(domains: [...]) to mount the next toolkit."
         }
         var parsed: [StudioMediaDomain] = []
         var seenParsed = Set<StudioMediaDomain>()
@@ -153,7 +152,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
         await context.updateMirroredPendingDomains(nextPending)
         lastToolkitSwapApplied.wrappedValue = true
         let stageNote = nextPending.count > 1
-            ? " Execute each stage in order — each step automatically passes its output files forward."
+            ? " Execute each stage in order — use manageWorkspaceFiles to select any newly produced output file(s) before the next stage."
             : " Call the mounted tool(s) next."
         return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Requested tool(s): \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/\(maxActiveDomains)): \(nextQueue.map(\.rawValue).joined(separator: ", ")).\(stageNote)"
     }
@@ -164,7 +163,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
 /// into one cohesive schema so complex requests complete in a single pass with minimal token cost.
 nonisolated struct StudioTranscodeMediaTool: Tool {
     let name = "transcodeMedia"
-    let description = "FFmpeg/VideoToolbox/AudioToolbox/ImageIO transcoder for any video/audio/image/subtitle format: codecs/profiles (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, aac_at, alac_at, copy), 10-bit HDR or SDR tone-map, targetSizeMB, quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map, soft subtitles, sync delay, metadata, and cover art. Leave unmentioned fields nil."
+    let description = "Universal FFmpeg/VideoToolbox/AudioToolbox/ImageIO transcoder for video, audio, image, or subtitle formats: codecs/copy remux, HDR/SDR, targetSizeMB, quality/bitrate/FPS, trim, filters, maps, subtitles, metadata, cover art. Leave unmentioned fields nil."
     let context: StudioAgentContext
 
     @Generable
@@ -300,7 +299,7 @@ nonisolated struct StudioTranscodeMediaTool: Tool {
 /// Media Inspection, Stream Indices, SSIM/PSNR Quality, EXIF & Checksum Tool
 nonisolated struct StudioMediaInspectTool: Tool {
     let name = "inspectOrCompareMedia"
-    let description = "Inspect codecs/HDR (inspectBatch), streams (inspectStreams), LUFS QC (measureLoudnessLUFS), color scopes PNG (generateColorScopes), bitrate/GOP PNG (analyzeBitrateProfile), audio phase/clipping QC (analyzeAudioPhaseQC), BPM & musical key (analyzeAudioBPMAndKey), RGB histogram QC PNG (analyzeImageHistogramQC), blackout/freeze QC (detectBlackAndFreezeFrames), 2-image diff heatmap (compareImageDiffHeatmap), SSIM/PSNR (compareQualitySSIM), EXIF/GPS (inspectPhotoEXIF), tags (tagContent), compareFiles, checkCompatibility, or SHA-256 (computeChecksums)."
+    let description = "Inspect media codecs, HDR, streams, LUFS loudness, color scopes, bitrate/GOP, audio phase/BPM/key, histograms, blackout/freeze QC, image/SSIM diff, EXIF, tags, compatibility, or SHA-256."
     let context: StudioAgentContext
 
     @Generable
@@ -350,8 +349,10 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .checkCompatibility(targetFormat: arguments.targetFormat ?? "mp4")
         case "computeChecksums":
             action = .computeFileChecksums
-        default:
+        case "inspectBatch":
             action = .inspectBatch
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -360,13 +361,13 @@ nonisolated struct StudioMediaInspectTool: Tool {
 /// Multi-File Workspace Selector Tool
 nonisolated struct StudioWorkspaceFilesTool: Tool {
     let name = "manageWorkspaceFiles"
-    let description = "Select a subset of attached workspace files by filename or 1-based index, reorder them, restore all original files, load previous turn outputs, or gather all produced branch outputs (useAllProducedOutputs) before final bundling/merging."
+    let description = "Select active workspace files from the unified pool (original + produced outputs) by index, filename, latest/all/previous outputs, or restore originals."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Workspace file operation.", .anyOf([
-            "selectByNames", "selectByIndices", "restoreOriginalFiles", "usePreviousOutputs", "useAllProducedOutputs"
+            "selectByNames", "selectByIndices", "useLatestOutputs", "useAllProducedOutputs", "restoreOriginalFiles", "usePreviousOutputs"
         ]))
         var operation: String
 
@@ -417,7 +418,7 @@ nonisolated struct StudioClarificationTool: Tool {
 // 1a. Image Transform, Resize, Crop & Cleanup Tool (`imageEdit`)
 nonisolated struct StudioImageTransformTool: Tool {
     let name = "transformImages"
-    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize/convert format (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, makeSeamlessTexture (tileable texture), extractSignature PNG, extractAnimatedFrames, or toBase64DataURI."
+    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize, format convert, crop/pad, rotate/flip, enhance, 2x/4x upscale, trim, straighten, strip EXIF, edit background, seamless texture, signature, frames, or Base64."
     let context: StudioAgentContext
 
     @Generable
@@ -515,10 +516,12 @@ nonisolated struct StudioImageTransformTool: Tool {
             action = .extractSignaturePNG
         case "toBase64DataURI":
             action = .convertImageToBase64DataURI
-        default:
+        case "resize":
             let res = StudioAgentParsing.resolution(from: arguments.resolution) ?? .fhd1080p
             let fmt = ImageOutputFormatChoice(rawValue: arguments.outputFormat?.lowercased() ?? "") ?? .webp
             action = .resizeImages(resolution: res, format: fmt, quality: .high)
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -527,7 +530,7 @@ nonisolated struct StudioImageTransformTool: Tool {
 // 1b. Image Styling, Watermark, Frames & Export Packs Tool (`imageEdit`)
 nonisolated struct StudioImageDesignTool: Tool {
     let name = "styleImages"
-    let description = "Image styling, framing & packaging: text/tiled/logo watermark, App Icon set ZIP, multi-res favicon.ico (createFaviconICO), social crop pack (1:1+4:5+9:16+16:9), circular avatar, rounded corners, grid split, polaroid/border/screenshot mockup frame, printable ID photo sheet, die-cut stickers, or retro 35mm film date stamp."
+    let description = "Image styling, framing & packaging: watermarks, App Icon ZIP, favicon.ico, social crop pack, avatar, rounded corners, grid split, frames/mockups, ID photo sheet, stickers, or film date stamp."
     let context: StudioAgentContext
 
     @Generable
@@ -607,7 +610,7 @@ nonisolated struct StudioImageDesignTool: Tool {
         case "dateStamp":
             action = .stampPhotoDateOverlay(customDateText: arguments.captionOrText)
         default:
-            action = .generateSocialCropPack
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -616,7 +619,7 @@ nonisolated struct StudioImageDesignTool: Tool {
 // 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
 nonisolated struct StudioProColorAndRAWTool: Tool {
     let name = "proColorAndRAW"
-    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW: developCameraRAW, extractAuxiliaryMaps, convertHDRGainMap, mergeExposureHDR, mergeFocusStack, matchColorStyle, autoWhiteBalance, recoverShadowsHighlights, replaceColorHue (3D ColorCube), dehazeAndClarity, simulateColorBlindness (CVD), editPhotoMetadata (lossless EXIF/GPS), extract/apply 3D .cube LUT, inspectOrConvertICC, dynamicWallpaperHEIC, computationalLongExposure, cinematicDepthBokeh, adjustColor, selectiveColorPop, studioPortraitBackdrop, productPackshot, extractColorPalette, vectorizeToSVG, or artistic filters."
+    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW lab: RAW develop, HDR/focus merge, 3D LUTs, ICC, color/tone/hue grading, EXIF edit, dynamic HEIC, depth bokeh, packshot, palette, SVG, or artistic filters."
     let context: StudioAgentContext
 
     @Generable
@@ -751,8 +754,10 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
             action = .applyImagePixelArt
         case "comicArt":
             action = .applyImageComicArt
-        default:
+        case "lineArt":
             action = .createColoringPageLineArt
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -777,7 +782,7 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
 // 3. Apple Vision AI Media Tool (`visionMedia`)
 nonisolated struct StudioVisionMediaTool: Tool {
     let name = "visionMedia"
-    let description = "Apple Vision AI: privacyShield (faces+PII+EXIF), blurFaces, extractFacePortraits (square headshots), redactSensitiveText, pickBestPhotos, findSimilarPhotos, analyzePhotoQuality, analyzeSaliencyHeatmap (eye-tracking focus & Rule-of-Thirds PNG), separateSubjects (transparent PNGs), scanBarcodes, generateQRCode, generateBarcode (code128/pdf417/aztec), createWiFiQRCard, scanDocument, cleanDocumentScan, classifyImages, or extractTextOCR."
+    let description = "Apple Vision AI: privacy redaction (faces/PII/EXIF), face portraits, best/similar photo curation, quality & saliency heatmaps, subject cutout, barcode/QR/Wi-Fi cards, document scan, classification, or OCR."
     let context: StudioAgentContext
 
     @Generable
@@ -828,15 +833,26 @@ nonisolated struct StudioVisionMediaTool: Tool {
         case "scanBarcodes":
             action = .scanBarcodes
         case "generateQRCode":
-            action = .generateQRCode(content: arguments.qrContent ?? "https://apple.com")
+            let qrText = (arguments.qrContent ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !qrText.isEmpty else {
+                return await context.markRecoverableToolFailure("generateQRCode requires a non-empty qrContent string (URL or text to encode).")
+            }
+            action = .generateQRCode(content: qrText)
         case "generateBarcode":
+            let barcodeText = (arguments.qrContent ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !barcodeText.isEmpty else {
+                return await context.markRecoverableToolFailure("generateBarcode requires a non-empty qrContent string to encode.")
+            }
             let symbology = arguments.keywords?.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "code128"
-            action = .generateBarcode(content: arguments.qrContent ?? "1234567890", symbology: symbology.isEmpty ? "code128" : symbology)
+            action = .generateBarcode(content: barcodeText, symbology: symbology.isEmpty ? "code128" : symbology)
         case "createWiFiQRCard":
-            let parts = (arguments.qrContent ?? "MyWiFi")
+            let rawWiFi = (arguments.qrContent ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let parts = rawWiFi
                 .split(separator: "|", omittingEmptySubsequences: false)
                 .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            let ssid = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "MyWiFi"
+            guard let ssid = parts.first, !ssid.isEmpty else {
+                return await context.markRecoverableToolFailure("createWiFiQRCard requires qrContent in 'SSID|password|WPA' format with a non-empty SSID.")
+            }
             let password = parts.count >= 2 && !parts[1].isEmpty ? parts[1] : nil
             let security = parts.count >= 3 && !parts[2].isEmpty ? parts[2] : (password == nil ? "nopass" : "WPA")
             action = .createWiFiQRCodeCard(ssid: ssid, password: password, security: security)
@@ -848,8 +864,10 @@ nonisolated struct StudioVisionMediaTool: Tool {
             action = .analyzeSaliencyHeatmap
         case "classifyImages":
             action = .classifyImages
-        default:
+        case "extractTextOCR":
             action = .extractTextOCR(timestampSeconds: arguments.timestampSeconds)
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -858,7 +876,7 @@ nonisolated struct StudioVisionMediaTool: Tool {
 // 4. Image Composition Tool (`mediaCompose`)
 nonisolated struct StudioImageComposeTool: Tool {
     let name = "composeImages"
-    let description = "Compose multiple images: combineToPDF, contactSheetPDF (2x2/3x3), createMultiPageTIFF (lossless LZW .tiff), createSpriteSheet (transparent PNG + JSON atlas), stitchPanorama (Vision-aligned feathered panorama), createCollage, sideBySideComparison, stitchVertically, stitchHorizontally, createAnimatedGIF, createAnimatedWebP (24-bit+alpha), createAnimatedAPNG (lossless), createAnimatedHEICS (HEVC still sequence), or createSlideshowVideo (1080p MP4)."
+    let description = "Compose multiple images into PDF, contact sheet, multi-page TIFF, sprite sheet, panorama, collage, side-by-side/stitched strip, animated GIF/WebP/APNG/HEICS, or slideshow MP4."
     let context: StudioAgentContext
 
     @Generable
@@ -925,7 +943,7 @@ nonisolated struct StudioImageComposeTool: Tool {
             let secs = max(0.5, min(arguments.secondsPerPhoto ?? 2.5, 15.0))
             action = .createSlideshowVideo(secondsPerPhoto: secs)
         default:
-            action = .combineImagesToPDF(documentName: nil)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -934,7 +952,7 @@ nonisolated struct StudioImageComposeTool: Tool {
 // 5a. Video Timeline, Speed, Compression & Packaging Tool (`videoEdit`)
 nonisolated struct StudioVideoTimelineTool: Tool {
     let name = "editVideoTimeline"
-    let description = "AVFoundation/VideoToolbox/FFmpeg video timeline & delivery: trim, splitEqualClips, splitByScenes (Vision auto-cut clips), losslessSegmentSplit, removeSilence, changeSpeed (0.25-4x), speedRamp, fixAVSyncOffset (lossless lip-sync ms), createTimelapse (4x-60x), createPreviewLoop, freezeFrame, loopVideo, reverseVideo, createBoomerang, fadeInOut, compressToTargetMB, remux, packageHLSStream (.m3u8 ZIP), embedVideoChapters, createGIF, mergeClips, crossfadeMerge, or mute."
+    let description = "AVFoundation/VideoToolbox/FFmpeg video timeline & delivery: trim, split/scene cut, silence cut, speed/timelapse/boomerang/reverse/loop, AV sync, fade, target-MB compress, remux, HLS, chapters, GIF, merge, or mute."
     let context: StudioAgentContext
 
     @Generable
@@ -1059,7 +1077,7 @@ nonisolated struct StudioVideoTimelineTool: Tool {
                 durationSeconds: max(0.25, min(arguments.fadeInSeconds ?? 0.8, 3.0))
             )
         default:
-            action = .smartConvert
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1068,7 +1086,7 @@ nonisolated struct StudioVideoTimelineTool: Tool {
 // 5b. Video Framing, GPU Overlays & Audio Mixing Tool (`videoEdit`)
 nonisolated struct StudioVideoFrameAndMixTool: Tool {
     let name = "styleAndMixVideo"
-    let description = "CoreImage/AVFoundation video framing, overlays & mixing: autoCropBlackBars, applyFilter, applyFilmGrainVignette (35mm/16mm/noir), addTextOverlay, addProgressBar, addLetterboxBars (2.39:1/1.85:1), addSafeZoneGuide (Reels/TikTok/Shorts/Broadcast QC), addAudioSpectrumOverlay (vDSP FFT visualizer), burnLowerThird, burnTimecode (SMPTE), burnSubtitles, overlayLogo, rotate, flipHorizontal, reframeAspectRatio, cropAspectRatio, splitScreenCompare, videoGridWall, pictureInPicture, muxWithAudio, mixBackgroundMusic, autoDuckBGM, kenBurnsVideo, or depthParallaxVideo."
+    let description = "CoreImage/AVFoundation video framing, overlays & mixing: crop/reframe/rotate, filters/grain, text/timecode/subtitle/logo/HUD overlays, split/grid/PiP, audio mux/BGM ducking, Ken Burns, or parallax."
     let context: StudioAgentContext
 
     @Generable
@@ -1203,7 +1221,7 @@ nonisolated struct StudioVideoFrameAndMixTool: Tool {
         case "depthParallaxVideo":
             action = .createDepthParallaxVideo(motionStyle: arguments.motionStyle ?? "dolly")
         default:
-            action = .autoCropBlackBars
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1212,7 +1230,7 @@ nonisolated struct StudioVideoFrameAndMixTool: Tool {
 // 6. Video Visuals Tool (`videoVisual`)
 nonisolated struct StudioVideoVisualTool: Tool {
     let name = "extractVideoVisuals"
-    let description = "Video visuals & Vision analysis: detectScenes (keyframes), interactiveStoryboard HTML, smartThumbnailPack, pickBestThumbnail, extractHighlightClip, createTitleThumbnail, captureFrameAtTimestamp, extractMultipleFrames, or createStoryboard."
+    let description = "Video visuals & Vision analysis: scene keyframes, storyboards, smart/title thumbnails, highlight clips, or frame capture."
     let context: StudioAgentContext
 
     @Generable
@@ -1263,8 +1281,10 @@ nonisolated struct StudioVideoVisualTool: Tool {
             action = .extractMultipleFrames(count: max(2, min(arguments.frameCount ?? 4, 12)), format: fmt)
         case "createStoryboard":
             action = .createVideoStoryboard(frameCount: max(4, min(arguments.frameCount ?? 6, 12)), format: fmt)
-        default:
+        case "pickBestThumbnail":
             action = .pickBestThumbnail(format: fmt)
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1273,7 +1293,7 @@ nonisolated struct StudioVideoVisualTool: Tool {
 // 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration & Intelligence Tool (`videoEnhance`)
 nonisolated struct StudioVideoEnhanceTool: Tool {
     let name = "enhanceVideo"
-    let description = "Apple Silicon VideoToolbox/Vision/CoreImage video lab: superResolution (2x/4x), frameInterpolation (60/120fps/slow-mo), temporalDenoise, deflicker, deinterlace, motionBlur, stabilize, autoEnhance, colorCorrect (EV/temp/contrast/sat), correctLensDistortion (fisheye/action-cam), toneMapHDRToSDR, generateEditProxy, blurFaces, redactText (PII), blurBackground, replaceBackground, removeBackgroundAlpha (.mov), chromaKey, smartTrackReframe, colorGradeLUT, or convertSpatialVideo (MV-HEVC)."
+    let description = "VideoToolbox/Vision/CoreImage video enhancement: 2x/4x upscale, FPS interpolation, denoise/stabilize, color/LUT/HDR, lens fix, proxy, face/text/background edits, chroma key, smart reframe, or spatial video."
     let context: StudioAgentContext
 
     @Generable
@@ -1381,7 +1401,7 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
         case "convertSpatialVideo":
             action = .convertSpatialVideo(mode: arguments.aspectOrBackdrop ?? "sbs")
         default:
-            action = .autoEnhanceVideo(sharpen: arguments.toggleOption ?? true)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1390,7 +1410,7 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
 // 7. Audio Editing Tool (`audioEdit`)
 nonisolated struct StudioAudioEditTool: Tool {
     let name = "editAudio"
-    let description = "AVFoundation/SoundAnalysis/FFmpeg audio: extractAudio, createRingtoneM4R (<=30s), trimAudio, changeAudioSpeed, reverseAudio, loopAudio, createSeamlessLoop (vDSP equal-power crossfade loop), splitEqualClips, splitBySilence (auto-split tracks), normalizeLoudness, trimSilence, denoiseAudio, mergeAudio, crossfadeMergeAudio, autoDuckBGM, adjustVolumeOrFade, enhanceVoice, analyzeAudioSpectrum, classifyAudioSounds, extractSoundHighlight, renderWaveformPNG, createWaveformVideo, or podcastPreset."
+    let description = "AVFoundation/SoundAnalysis/FFmpeg audio: extract, ringtone, trim/split, speed/reverse/seamless loop, normalize, denoise, silence trim, merge/duck BGM, voice enhance, spectrum/sound AI, waveform PNG/video, or podcast preset."
     let context: StudioAgentContext
 
     @Generable
@@ -1498,9 +1518,11 @@ nonisolated struct StudioAudioEditTool: Tool {
             )
         case "podcastPreset":
             action = .applyPreset(preset: .podcastVoice)
-        default:
+        case "extractAudio":
             let fmt = AudioOutputFormatChoice(rawValue: arguments.audioFormat?.lowercased() ?? "") ?? .m4a
             action = .extractAudio(format: fmt)
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1509,7 +1531,7 @@ nonisolated struct StudioAudioEditTool: Tool {
 // 8. Pro Audio DSP, Spatial Audio, Stems, MIDI & CoreHaptics Tool (`proAudioDSP`)
 nonisolated struct StudioProAudioDSPTool: Tool {
     let name = "proAudioDSP"
-    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: masterAudio (LUFS), compressAndLimit, applyNoiseGate, deEssAudio (vDSP sibilance), removeMainsHum (50/60Hz notch), applyVocalEffect (telephone/megaphone/radio/deepVoice/chipmunk/robot), stereoProcessor (widen/mono/karaoke), applyDelayEcho, pitchShiftAudio (-12..+12), applyAudioEQ, applyReverb, separateStems, spatial3DAudio (HRTF), spectrogram PNG, beatVisualizerVideo, audioToMIDI, midiToAudio, generateHapticsAHAP, syncedLyricVideo, or convertToLRC."
+    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: LUFS mastering, compression, gate, de-ess, hum removal, vocal FX, stereo/delay/pitch/EQ/reverb, stem separation, 3D HRTF, spectrogram, beat video, MIDI, haptics, or synced lyrics."
     let context: StudioAgentContext
 
     @Generable
@@ -1598,8 +1620,10 @@ nonisolated struct StudioProAudioDSPTool: Tool {
             action = .generateHapticPatternAHAP(preset: arguments.presetOrMode ?? "balanced")
         case "syncedLyricVideo":
             action = .createSyncedLyricVideo(aspect: arguments.presetOrMode ?? "9:16")
-        default:
+        case "convertToLRC":
             action = .convertToLRCLyrics
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1608,7 +1632,7 @@ nonisolated struct StudioProAudioDSPTool: Tool {
 // 9. ZIP Archive, Extract & Inspect Tool (`archiveAndRename`)
 nonisolated struct StudioArchiveTool: Tool {
     let name = "bundleFilesAsZIP"
-    let description = "Create a downloadable ZIP archive from workspace/generated files (createZIP), extract all files from an attached .zip archive (extractZIP), or list file names and sizes inside a .zip without extracting (inspectZIP)."
+    let description = "Create a downloadable ZIP archive from workspace files, extract an attached .zip archive, or inspect its contents."
     let context: StudioAgentContext
 
     @Generable
@@ -1626,10 +1650,10 @@ nonisolated struct StudioArchiveTool: Tool {
             return try await context.executeAction(.extractZIPArchive)
         case "inspectZIP":
             return try await context.executeAction(.inspectZIPContents)
-        case "createZIP":
+        case nil, "createZIP":
             return try await context.executeAction(.createZIPArchive(archiveName: arguments.archiveName))
         default:
-            return try await context.executeAction(.createZIPArchive(archiveName: arguments.archiveName))
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation ?? "")' for \(name). Choose createZIP, extractZIP, or inspectZIP.")
         }
     }
 }
@@ -1710,9 +1734,14 @@ nonisolated struct StudioMediaConvertTool: Tool {
             let iFmt = ImageOutputFormatChoice(rawValue: arguments.imageFormat?.lowercased() ?? "") ?? .webp
             let aFmt = AudioOutputFormatChoice(rawValue: arguments.audioFormat?.lowercased() ?? "") ?? .m4a
             action = .convertMixedBatch(videoFormat: vFmt, imageFormat: iFmt, audioFormat: aFmt)
-        default:
-            let preset = ConversionUseCasePreset(rawValue: arguments.preset ?? "") ?? .discordCompact
+        case "applyPreset":
+            guard let preset = ConversionUseCasePreset(rawValue: arguments.preset ?? "") else {
+                let valid = ConversionUseCasePreset.allCases.map(\.rawValue).joined(separator: ", ")
+                return await context.markRecoverableToolFailure("applyPreset requires a valid preset (\(valid)).")
+            }
             action = .applyPreset(preset: preset)
+        default:
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1721,7 +1750,7 @@ nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR: mergePDFs, compressPDF, renderToImages, extractText/ocrText, makeSearchablePDF, inspectStructure, highlightKeywords (comma-separated), signWithImage (textOrPassword=corner), addHeaderFooter ('Header|Footer'), prependCoverPage ('Title|Subtitle|Theme'), extractPages, modifyPages, rotatePages, addPageNumbers, watermark, stripMetadata, darkModePDF, twoUpHandout, or encrypt/decrypt."
+    let description = "PDFKit & Vision OCR: merge, compress, render images, extract/OCR/searchable PDF, inspect, highlight, sign, headers/footers, cover page, page edit/rotate/number, watermark, metadata strip, dark mode, 2-up, or encrypt/decrypt."
     let context: StudioAgentContext
 
     @Generable
@@ -1820,11 +1849,19 @@ nonisolated struct StudioPDFToolsTool: Tool {
         case "twoUpHandout":
             action = .createPDFTwoUpHandout
         case "encrypt":
-            action = .encryptPDF(password: arguments.textOrPassword ?? "")
+            let pwd = (arguments.textOrPassword ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !pwd.isEmpty else {
+                return await context.markRecoverableToolFailure("encrypt requires a non-empty textOrPassword value for the PDF password.")
+            }
+            action = .encryptPDF(password: pwd)
         case "decrypt":
-            action = .decryptPDF(password: arguments.textOrPassword ?? "")
+            let pwd = (arguments.textOrPassword ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !pwd.isEmpty else {
+                return await context.markRecoverableToolFailure("decrypt requires a non-empty textOrPassword value for the PDF password.")
+            }
+            action = .decryptPDF(password: pwd)
         default:
-            action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1833,7 +1870,7 @@ nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Text, Office & data tools: readText, analyzeLongText (Map-Reduce long text; textContent=instruction, targetFormatOrMode=md/txt/pdf/html), findAndReplace (queryOrTitle=find, textContent=replace), mergeTextDocs, unifiedDiff, analyzeData, textMetrics, sentimentTone, saveTextFile, redactSensitiveDoc, toMarkdown, wordDOCX, excelXLSX, powerPointPPTX, convertStructuredConfig, extractTableToCSV, extractJSON, extractExpenseCSV, compareDocuments, auditRisksAndActions, publishEPUB, sqliteReport, vaultEncryptDecrypt, or cleanDocumentScan."
+    let description = "Text, Office & data tools: read, long-text Map-Reduce analysis, find/replace, merge, diff, tabular/sentiment/metrics, redact, Markdown/DOCX/XLSX/PPTX/EPUB/CSV/JSON/config conversion, document compare/audit, SQLite, vault crypto, or scan cleanup."
     let context: StudioAgentContext
 
     @Generable
@@ -1948,7 +1985,7 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
         case "cleanDocumentScan":
             action = .enhanceCleanDocumentScan(monochrome: arguments.monochrome ?? false)
         default:
-            action = .readTextDocument(searchQuery: arguments.queryOrTitle, startLine: nil, lineCount: nil)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -1957,7 +1994,7 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
 /// Apple Speech, Subtitles (SRT/VTT/ASS), On-Device Translation & TTS Tool
 nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
     let name = "speechAndSubtitles"
-    let description = "Speech & Translation: transcribeSpeech, generateSubtitlesSRT, editSubtitles (convert/shift/strip/polish), translate (optional bilingual SRT), synthesizeSpeech (TTS), spokenBriefing, twoHostPodcast, audiogramQuoteVideo, or chaptersAndBrief."
+    let description = "Speech & Translation: transcribe, SRT subtitles & editing, translation, TTS speech, briefings/podcasts, audiograms, or chapters."
     let context: StudioAgentContext
 
     @Generable
@@ -2022,7 +2059,7 @@ nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
         case "chaptersAndBrief":
             action = .generateMediaChaptersAndBrief
         default:
-            action = .transcribeSpeech(languageCode: arguments.language)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2031,7 +2068,7 @@ nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
 /// Creative, 3D Spatial (USDZ/STL), Vision Pose HUD, Color Swatch & Interactive HTML Tool
 nonisolated struct StudioCreativeAnd3DTool: Tool {
     let name = "creativeStudio"
-    let description = "Creative, 3D & HTML: spatial3DUSDZ, sculpt3DSTL, bodyPoseHUD, depthCoverPoster, gradientPoster, introTitleVideo (MP4), gpsRouteGPX, colorSwatchASE, invisibleSeal, musicXMLScore, interactiveBriefingHTML, interactiveDashboardHTML, studySheetHTML, travelJournalHTML, or brandColorSystemHTML."
+    let description = "Creative, 3D & HTML: USDZ/STL 3D, pose HUD, depth/gradient posters, intro MP4, GPX, ASE swatches, invisible seal, MusicXML, or interactive HTML pages."
     let context: StudioAgentContext
 
     @Generable
@@ -2108,7 +2145,7 @@ nonisolated struct StudioCreativeAnd3DTool: Tool {
         case "brandColorSystemHTML":
             action = .generateBrandColorSystemHTML
         default:
-            action = .generateInteractiveBriefingHTML
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2117,7 +2154,7 @@ nonisolated struct StudioCreativeAnd3DTool: Tool {
 /// Interactive Apple Native Media AI Labs (`mediaAILab`) — ShazamKit, Speech Diarization, Vision Relight/Coach/FaceCast/Highlights, Spatial Soundstage, Beat Grid & CBZ
 nonisolated struct StudioMediaAILabTool: Tool {
     let name = "mediaAILab"
-    let description = "Media AI labs: audioID (ShazamKit), speechDiarize, relightStudio, photoCoach, faceCast, bestShotCurator, exifForensics, privacyShieldLab, parallaxCard/spatialParallaxHTML, videoHighlights, paceDirector, smartChapters, vocalIQ, soundRadar, spatialSoundstage, beatGrid, soundscape, podcastShowNotesHTML, or comicCBZ."
+    let description = "Media AI labs: Shazam audio ID, diarization, relighting, photo coaching, face cast, best-shot curation, EXIF forensics, privacy lab, parallax, video highlights/chapters, vocal/sound/beat labs, show notes, or CBZ."
     let context: StudioAgentContext
 
     @Generable
@@ -2183,7 +2220,7 @@ nonisolated struct StudioMediaAILabTool: Tool {
         case "comicCBZ":
             action = .createOrInspectComicCBZ(titleHint: arguments.titleOrHint, isMangaRTL: arguments.isMangaRTL ?? false)
         default:
-            action = .createOrInspectPhotoCoach(promptTopic: topic)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2192,7 +2229,7 @@ nonisolated struct StudioMediaAILabTool: Tool {
 /// Design, Motion, Shader, CAD & Music Lead-Sheet Lab (`designAndMotionLab`)
 nonisolated struct StudioDesignAndMotionLabTool: Tool {
     let name = "designAndMotionLab"
-    let description = "Design, motion, shader & CAD: imagePlaygroundArt, uiDesignAuditHTML, designTokens (css/json/swift), contrastLab, colorHarmony, meshGradient, kineticPoster, appIconKit, fontSpecimen, lottieAnimation, metalShader, materialXPBR, dxfBlueprint, gcodeLab, or chordProSheet."
+    let description = "Design, motion, shader & CAD: Image Playground art, UI audit, design tokens, contrast/color/gradients, kinetic poster, icon kit, font specimen, Lottie, Metal/PBR shaders, DXF, G-code, or ChordPro."
     let context: StudioAgentContext
 
     @Generable
@@ -2264,7 +2301,7 @@ nonisolated struct StudioDesignAndMotionLabTool: Tool {
                 promptTopic: topic
             )
         default:
-            action = .createOrInspectContrastLab(promptTopic: topic)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2273,7 +2310,7 @@ nonisolated struct StudioDesignAndMotionLabTool: Tool {
 /// Developer, Diagram, Schema, Security & Data Sandbox Lab (`devAndDataLab`)
 nonisolated struct StudioDevAndDataLabTool: Tool {
     let name = "devAndDataLab"
-    let description = "Dev, diagram & data labs: codeForge (JS), dataScope (TabularData), tableForge, fileXRay, codeArchitectureHTML, mermaidDiagram, excalidrawDiagram, regexLab, cronSchedule, sqlSchema, httpCollection, graphqlSchema, protobufSchema, configSpec, harAudit, certificateLab (X.509), jupyterNotebook, plistOrCatalog, emailEML, or mathLab."
+    let description = "Dev, diagram & data labs: JS code, TabularData/tables, file X-ray, architecture/Mermaid/Excalidraw diagrams, regex, cron, SQL/GraphQL/Protobuf/HTTP/config specs, HAR/X.509 audit, Jupyter, plist, EML, or math."
     let context: StudioAgentContext
 
     @Generable
@@ -2340,7 +2377,7 @@ nonisolated struct StudioDevAndDataLabTool: Tool {
         case "mathLab":
             action = .createOrInspectMathLab(promptTopic: topic)
         default:
-            action = .createOrInspectFileXRay(promptTopic: topic)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2349,7 +2386,7 @@ nonisolated struct StudioDevAndDataLabTool: Tool {
 /// Knowledge, Multi-Document Research, Study & Workflow Lab (`knowledgeAndResearchLab`)
 nonisolated struct StudioKnowledgeLabTool: Tool {
     let name = "knowledgeAndResearchLab"
-    let description = "Research & study labs: researchMatrix, knowledgeGraphHTML, semanticAtlas, decisionMatrix, clauseXRay, actionHub, kanbanBoardHTML, timelineLab, writingStyleLab, receiptSplitter, draftShareMessage, ankiDeck (.apkg), mindMapOPML, bibliography, latexPaper, rssFeed, or extractCalendarEvent."
+    let description = "Research & study labs: research/decision matrices, knowledge graph, semantic atlas, clause X-ray, action/kanban/timeline hubs, writing style, receipt split, share draft, Anki, OPML, bibliography, LaTeX, RSS, or calendar extract."
     let context: StudioAgentContext
 
     @Generable
@@ -2416,7 +2453,7 @@ nonisolated struct StudioKnowledgeLabTool: Tool {
         case "extractCalendarEvent":
             action = .extractCalendarEventFromContent
         default:
-            action = .synthesizeMultiDocumentResearchMatrix
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2425,7 +2462,7 @@ nonisolated struct StudioKnowledgeLabTool: Tool {
 /// Charts, Apple Calendar/Contact/Wallet Passes & Visual Cards Tool (`templatesAndUtilities`)
 nonisolated struct StudioChartsAndCardsTool: Tool {
     let name = "chartsAndCards"
-    let description = "Charts, passes & cards (0 files OK): barChart, pieChart, lineChart, calendarICS, contactVCard, walletPassPKPass, quoteCardPNG, businessCardPNG, multiQRLinkCard, socialCarouselPNGs, or mindMapDiagram."
+    let description = "Charts, passes & cards (0 files OK): bar/pie/line charts, calendar ICS, vCard, Wallet pass, quote/business/multi-QR cards, social carousels, or mind maps."
     let context: StudioAgentContext
 
     @Generable
@@ -2469,11 +2506,20 @@ nonisolated struct StudioChartsAndCardsTool: Tool {
         let action: StudioResolvedAction
         switch arguments.operation {
         case "barChart":
-            action = .generateDataChart(title: title, labels: labels.isEmpty ? ["A", "B", "C"] : labels, values: vals.isEmpty ? [10, 20, 30] : vals, horizontal: arguments.horizontal ?? false)
+            guard !labels.isEmpty && !vals.isEmpty else {
+                return await context.markRecoverableToolFailure("barChart requires non-empty labels and values arrays.")
+            }
+            action = .generateDataChart(title: title, labels: labels, values: vals, horizontal: arguments.horizontal ?? false)
         case "pieChart":
-            action = .generatePieChart(title: title, labels: labels.isEmpty ? ["A", "B", "C"] : labels, values: vals.isEmpty ? [40, 35, 25] : vals)
+            guard !labels.isEmpty && !vals.isEmpty else {
+                return await context.markRecoverableToolFailure("pieChart requires non-empty labels and values arrays.")
+            }
+            action = .generatePieChart(title: title, labels: labels, values: vals)
         case "lineChart":
-            action = .generateLineChart(title: title, labels: labels.isEmpty ? ["1", "2", "3"] : labels, values: vals.isEmpty ? [10, 25, 40] : vals)
+            guard !labels.isEmpty && !vals.isEmpty else {
+                return await context.markRecoverableToolFailure("lineChart requires non-empty labels and values arrays.")
+            }
+            action = .generateLineChart(title: title, labels: labels, values: vals)
         case "calendarICS":
             let startISO = labels.first ?? ISO8601DateFormatter().string(from: .now)
             let endISO = labels.count > 1 ? labels[1] : nil
@@ -2505,13 +2551,19 @@ nonisolated struct StudioChartsAndCardsTool: Tool {
                 theme: theme
             )
         case "multiQRLinkCard":
-            action = .createMultiQRLinkCard(title: title, subtitle: arguments.subtitleOrOrg, labels: labels, urls: secondaries.isEmpty ? labels : secondaries, theme: theme)
+            guard !labels.isEmpty || !secondaries.isEmpty else {
+                return await context.markRecoverableToolFailure("multiQRLinkCard requires at least one entry in labels or secondaries (URLs).")
+            }
+            action = .createMultiQRLinkCard(title: title, subtitle: arguments.subtitleOrOrg, labels: labels.isEmpty ? secondaries : labels, urls: secondaries.isEmpty ? labels : secondaries, theme: theme)
         case "socialCarouselPNGs":
             action = .createSocialCarouselPNGs(slideHeadlines: labels.isEmpty ? [title] : labels, slideBodies: secondaries, theme: theme)
         case "mindMapDiagram":
-            action = .createMindMapDiagram(centralTopic: title, branches: labels.isEmpty ? ["Idea 1", "Idea 2"] : labels, theme: theme)
+            guard !labels.isEmpty else {
+                return await context.markRecoverableToolFailure("mindMapDiagram requires a non-empty labels array of branch topics.")
+            }
+            action = .createMindMapDiagram(centralTopic: title, branches: labels, theme: theme)
         default:
-            action = .generateDataChart(title: title, labels: labels.isEmpty ? ["A", "B"] : labels, values: vals.isEmpty ? [10, 20] : vals, horizontal: false)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }
@@ -2520,7 +2572,7 @@ nonisolated struct StudioChartsAndCardsTool: Tool {
 /// Printable PDF Templates & Infographics Tool (`templatesAndUtilities`)
 nonisolated struct StudioPDFTemplatesTool: Tool {
     let name = "pdfTemplates"
-    let description = "Printable PDFs & infographics (0 files OK): slidesPDF, invoicePDF, checklistPDF, flashcardsPDF, resumePDF, certificatePDF, timelineInfographic, comparisonMatrix, notesTemplatePDF, or weeklyPlannerPDF."
+    let description = "Printable PDFs & infographics (0 files OK): slides, invoices, checklists, flashcards, resumes, certificates, timelines, comparison matrices, notes, or weekly planners."
     let context: StudioAgentContext
 
     @Generable
@@ -2567,28 +2619,43 @@ nonisolated struct StudioPDFTemplatesTool: Tool {
         let action: StudioResolvedAction
         switch arguments.operation {
         case "slidesPDF":
-            action = .createPresentationSlidesPDF(deckTitle: cleanTitle, subtitle: arguments.subtitleOrMeta, slideTitles: primary.isEmpty ? ["Overview"] : primary, slideBullets: secondary, theme: theme)
+            guard !primary.isEmpty else {
+                return await context.markRecoverableToolFailure("slidesPDF requires a non-empty primary array of slide titles.")
+            }
+            action = .createPresentationSlidesPDF(deckTitle: cleanTitle, subtitle: arguments.subtitleOrMeta, slideTitles: primary, slideBullets: secondary, theme: theme)
         case "invoicePDF":
+            guard !primary.isEmpty, let amounts = arguments.amounts, !amounts.isEmpty else {
+                return await context.markRecoverableToolFailure("invoicePDF requires non-empty primary (item names) and amounts arrays.")
+            }
             action = .createInvoicePDF(
                 title: cleanTitle,
                 issuer: extra.first,
                 client: extra.count > 1 ? extra[1] : nil,
-                itemNames: primary.isEmpty ? ["Service"] : primary,
-                itemAmounts: arguments.amounts ?? primary.map { _ in 0.0 },
+                itemNames: primary,
+                itemAmounts: amounts,
                 currency: arguments.subtitleOrMeta ?? "USD",
                 notes: extra.count > 2 ? extra[2] : nil
             )
         case "checklistPDF":
-            action = .createChecklistPDF(title: cleanTitle, items: primary.isEmpty ? ["Item 1"] : primary, subtitle: arguments.subtitleOrMeta)
+            guard !primary.isEmpty else {
+                return await context.markRecoverableToolFailure("checklistPDF requires a non-empty primary array of checklist items.")
+            }
+            action = .createChecklistPDF(title: cleanTitle, items: primary, subtitle: arguments.subtitleOrMeta)
         case "flashcardsPDF":
-            action = .createFlashcardsPDF(title: cleanTitle, questions: primary.isEmpty ? ["Question 1"] : primary, answers: secondary.isEmpty ? ["Answer 1"] : secondary)
+            guard !primary.isEmpty && !secondary.isEmpty else {
+                return await context.markRecoverableToolFailure("flashcardsPDF requires non-empty primary (questions) and secondary (answers) arrays.")
+            }
+            action = .createFlashcardsPDF(title: cleanTitle, questions: primary, answers: secondary)
         case "resumePDF":
+            guard !primary.isEmpty else {
+                return await context.markRecoverableToolFailure("resumePDF requires a non-empty primary array of resume section titles.")
+            }
             action = .createResumeProfilePDF(
                 fullName: cleanTitle,
                 headline: arguments.subtitleOrMeta,
                 contactLine: extra.first,
                 summary: extra.count > 1 ? extra[1] : nil,
-                sectionTitles: primary.isEmpty ? ["Experience"] : primary,
+                sectionTitles: primary,
                 sectionBodies: secondary
             )
         case "certificatePDF":
@@ -2600,15 +2667,21 @@ nonisolated struct StudioPDFTemplatesTool: Tool {
                 dateText: extra.count > 2 ? extra[2] : nil
             )
         case "timelineInfographic":
-            action = .createTimelineInfographic(title: cleanTitle, dates: primary.isEmpty ? ["Phase 1"] : primary, events: secondary.isEmpty ? ["Milestone"] : secondary, theme: theme)
+            guard !primary.isEmpty && !secondary.isEmpty else {
+                return await context.markRecoverableToolFailure("timelineInfographic requires non-empty primary (dates/phases) and secondary (events) arrays.")
+            }
+            action = .createTimelineInfographic(title: cleanTitle, dates: primary, events: secondary, theme: theme)
         case "comparisonMatrix":
-            action = .createComparisonMatrix(title: cleanTitle, optionNames: primary.isEmpty ? ["Option A", "Option B"] : primary, criteria: secondary.isEmpty ? ["Quality"] : secondary, rows: extra, theme: theme)
+            guard !primary.isEmpty && !secondary.isEmpty else {
+                return await context.markRecoverableToolFailure("comparisonMatrix requires non-empty primary (option names) and secondary (criteria) arrays.")
+            }
+            action = .createComparisonMatrix(title: cleanTitle, optionNames: primary, criteria: secondary, rows: extra, theme: theme)
         case "notesTemplatePDF":
             action = .createNotesTemplatePDF(title: arguments.title, style: arguments.themeOrStyle ?? "lined", pageCount: max(1, min(arguments.pageCount ?? 4, 20)))
         case "weeklyPlannerPDF":
             action = .createWeeklyPlannerPDF(weekTitle: arguments.title, theme: theme)
         default:
-            action = .createChecklistPDF(title: cleanTitle, items: primary.isEmpty ? ["Item 1"] : primary, subtitle: arguments.subtitleOrMeta)
+            return await context.markRecoverableToolFailure("Unknown operation '\(arguments.operation)' for \(name). Choose a valid operation from the tool schema.")
         }
         return try await context.executeAction(action)
     }

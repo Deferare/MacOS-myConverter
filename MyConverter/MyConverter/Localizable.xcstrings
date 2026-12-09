@@ -151361,7 +151361,7 @@
     "Runs any natural-language AI workflow directly on a file currently open or generated in MyConverter Studio (supports Onscreen Awareness)." : {
 
     },
-    "Runs any natural-language media, PDF, image, video, audio, 3D, design, developer, or document workflow using MyConverter Studio's 100% on-device OS 27 DynamicProfile AI agent (19 domains, 28 tools: Vision, CoreImage, AVFoundation, VideoToolbox, Accelerate vDSP, Speech, Translation, ShazamKit, TabularData, JavaScriptCore, PDFKit, and sandboxed FFmpeg)." : {
+    "Runs any natural-language media, PDF, image, video, audio, 3D, design, developer, or document workflow using MyConverter Studio's 100% on-device OS 27 DynamicProfile AI agent (22 domains, 29 tools: Vision, CoreImage, AVFoundation, VideoToolbox, Accelerate vDSP, Speech, Translation, ShazamKit, TabularData, JavaScriptCore, PDFKit, and sandboxed FFmpeg)." : {
 
     },
     "Runs on-device Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page." : {

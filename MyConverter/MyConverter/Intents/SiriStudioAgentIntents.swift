@@ -13,12 +13,12 @@ import UIKit
 // MARK: - 1. Universal Siri & Shortcuts Studio Agent Intent
 
 /// Exposes MyConverter Studio's 100% on-device Apple Intelligence (`FoundationModels` OS 27
-/// `DynamicProfile` + 28 native & FFmpeg tools across 19 domains, zero cloud / zero PCC)
+/// `DynamicProfile` + 29 native & FFmpeg tools across 22 domains, zero cloud / zero PCC)
 /// autonomous agent directly to Siri, Shortcuts, Spotlight, and Action Button.
 struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run MyConverter Studio Task"
     static let description = IntentDescription(
-        "Runs any natural-language media, PDF, image, video, audio, 3D, design, developer, or document workflow using MyConverter Studio's 100% on-device OS 27 DynamicProfile AI agent (19 domains, 28 tools: Vision, CoreImage, AVFoundation, VideoToolbox, Accelerate vDSP, Speech, Translation, ShazamKit, TabularData, JavaScriptCore, PDFKit, and sandboxed FFmpeg).",
+        "Runs any natural-language media, PDF, image, video, audio, 3D, design, developer, or document workflow using MyConverter Studio's 100% on-device OS 27 DynamicProfile AI agent (22 domains, 29 tools: Vision, CoreImage, AVFoundation, VideoToolbox, Accelerate vDSP, Speech, Translation, ShazamKit, TabularData, JavaScriptCore, PDFKit, and sandboxed FFmpeg).",
         categoryName: "Studio AI",
         searchKeywords: [
             "studio", "ai", "agent", "natural language", "pdf", "summarize", "translate", "ocr",

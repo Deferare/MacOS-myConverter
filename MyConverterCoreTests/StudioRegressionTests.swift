@@ -62,8 +62,10 @@ struct StudioRegressionTests {
         let regex = try Regex(#"case\s+([A-Za-z0-9_]+)"#)
         let domains = domainBody.matches(of: regex).map { String($0.output[1].substring ?? "") }
 
-        #expect(domains.count == 20)
+        #expect(domains.count == 22)
         for requiredNewDomain in [
+            "mediaTranscode",
+            "mediaInspect",
             "videoEnhance",
             "mediaAILab",
             "designAndMotionLab",
@@ -144,7 +146,7 @@ struct StudioRegressionTests {
         let descRegex = try Regex(#"(?m)^\s*let description = "([^"]+)""#)
         for match in toolsText.matches(of: descRegex) {
             let desc = String(match.output[1].substring ?? "")
-            #expect(desc.count <= 620, "Tool description exceeded 620-char 4K budget (\(desc.count) chars): \(desc.prefix(60))")
+            #expect(desc.count <= 280, "Tool description exceeded 280-char 4K budget (\(desc.count) chars): \(desc.prefix(60))")
         }
 
         // Verify every advertised .anyOf operation in @Guide is handled in call(arguments:) or StudioAgentContext
@@ -177,25 +179,22 @@ struct StudioRegressionTests {
         let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
         let workspaceText = try Self.readText(Self.viewModelsDir.appending(path: "StudioWorkspaceModel.swift"))
 
-        #expect(agentText.contains("let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192"))
-        #expect(agentText.contains("let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4"))
-        #expect(agentText.contains("let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2"))
+        #expect(agentText.contains("let budget = StudioOnDeviceBudget(contextTokens: contextWindowTokens)"))
+        #expect(agentText.contains("let maxTier2Tools = budget.maxTier2Tools"))
+        #expect(agentText.contains("let maxActiveDomains = budget.maxActiveDomains"))
         #expect(agentText.contains("let snapshot = await context.continuationSnapshot()"))
         #expect(agentText.contains("initialActiveDomains: snapshot.pendingDomains"))
         #expect(agentText.contains("initialPlannedStepLabels: snapshot.completedStepLabels"))
         #expect(agentText.contains("usePreviousOutputsInitially: Bool = false"))
-        #expect(agentText.contains("compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260"))
+        #expect(agentText.contains("compactHistoryMaxChars: budget.compactHistoryMaxChars"))
         #expect(agentText.contains("streamFinalText(from: session"))
         #expect(agentText.contains("attachedExtensions: [String] = []"))
         #expect(agentText.contains("resetTransientFailureState()"))
-        #expect(agentText.contains("fileFreeTools.append(StudioWorkspaceFilesTool(context: context))"))
         #expect(agentText.contains("registeredToolCatalogSnapshot()"))
         #expect(agentText.contains("parameterSchemaSignature: String"))
         #expect(agentText.contains("CGPDFDocument(url as CFURL)"))
         #expect(profileText.contains("let maxActiveDomains: Int"))
-        #expect(profileText.contains("studioLiveHasTranscodableMedia"))
         #expect(profileText.contains("friendlyToolStepName(toolName:"))
-        #expect(profileText.contains(#"tools.removeAll { $0.name == "transcodeMedia" }"#))
         #expect(profileText.contains(#"toolCall.toolName == "manageWorkspaceFiles""#))
         #expect(profileText.contains(".maximumResponseTokens("))
         #expect(profileText.contains("hadPriorRecoverableFailure"))
@@ -203,8 +202,6 @@ struct StudioRegressionTests {
         #expect(profileText.contains("if labels.last == failedLabel"))
         #expect(profileText.contains("let wasInvalidDomain = await context.consumeRecoverableFailureFlag()"))
         #expect(profileText.contains("if clarificationAsked.wrappedValue"))
-        #expect(profileText.contains("workspaceGainedTranscodableMedia"))
-        #expect(profileText.contains("StudioCapabilityRegistry.isTranscodeAdjacentDomain"))
         #expect(profileText.contains("StudioCapabilityRegistry.stepDisplayName(forToolName:"))
         #expect(profileText.contains("studioPendingDomainQueue"))
         #expect(profileText.contains("studioDidSeedInitialDomains"))
@@ -273,7 +270,10 @@ struct StudioRegressionTests {
     func siriSkillBundleIsSyncedWithAllNewTier2Domains() throws {
         let skillText = try Self.readText(Self.skillMarkdownURL)
         #expect(skillText.contains("DynamicProfile"))
+        #expect(skillText.contains("22 Domains"))
         for domain in [
+            "mediaTranscode",
+            "mediaInspect",
             "videoEnhance",
             "mediaAILab",
             "designAndMotionLab",
@@ -297,7 +297,7 @@ struct StudioRegressionTests {
         #expect(registryText.contains("static let liveToolCatalogSnapshot"))
         #expect(registryText.contains("let activeLiveDomains = Set(liveToolCatalogSnapshot.compactMap(\\.domain))"))
         #expect(registryText.contains("guard !liveForDescriptor.isEmpty else { continue }"))
-        #expect(registryText.contains("let perToolDescCap: Int?"))
+        #expect(registryText.contains("compactToolDescriptionForConstrainedContext("))
         #expect(registryText.contains("maxCharsPerToolOverride: Int? = nil"))
         #expect(registryText.contains("func formatLiveTool("))
         #expect(registryText.contains("extractLiveSchemaOperations(from:"))
@@ -344,10 +344,9 @@ struct StudioRegressionTests {
         #expect(workspaceText.contains("if cacheKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty"))
 
         let profileText = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
-        #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0"))
+        #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !failed && state.fileCount > 0 && toolCallCount.wrappedValue == 0"))
         #expect(profileText.contains("let maxTier2ToolSchemaTokens: Int"))
         #expect(profileText.contains("addIfFitsBudget("))
-        #expect(profileText.contains("mountWithinTier1Budget("))
         #expect(profileText.contains("let swapBudgetExhausted ="))
         #expect(profileText.contains("let workspaceBudgetExhausted ="))
 
@@ -484,7 +483,6 @@ struct StudioRegressionTests {
         #expect(agentText.contains("nonisolated static func tokenCount(for instructions: Instructions)"))
         #expect(!agentText.contains("tools: [any Tool],\n        instructions: String"))
         #expect(agentText.contains("using ONLY the live tools listed in the instructions"))
-        #expect(profileText.contains("prioritizeFront: Bool = false"))
         #expect(profileText.contains("(effectiveKinds != attachedKinds || effectiveFileCount != fileCount)"))
         #expect(profileText.contains("awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty || effectiveFileCount > 0"))
         #expect(profileText.contains("private func tier1InstructionsText(mountedTools: [any Tool]) -> String"))
@@ -628,21 +626,173 @@ struct StudioRegressionTests {
         let registrySrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
         let profileSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
         let agentSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
+        let toolsSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
 
         #expect(registrySrc.contains("executedActionSignatures"))
-        #expect(registrySrc.contains("lastExecutedActionKind"))
+        #expect(!registrySrc.contains("lastExecutedActionKind"))
         #expect(registrySrc.contains("consumeDuplicateBlockFlag"))
+        #expect(registrySrc.contains("Unknown manageWorkspaceFiles operation"))
         #expect(profileSrc.contains("studioConsecutiveDuplicateBlocks"))
         #expect(profileSrc.contains("consecutiveDuplicateBlocks.wrappedValue >= 2"))
-        #expect(profileSrc.contains("studioConsecutiveSameDomainCalls"))
+        #expect(!profileSrc.contains("studioConsecutiveSameDomainCalls"))
+        #expect(!profileSrc.contains("sameDomainCheckpoint"))
         #expect(profileSrc.contains("toolCallCount.wrappedValue > 0"))
         #expect(profileSrc.contains("activeDomainQueue.wrappedValue.removeAll { $0 == executedDomain }"))
+        #expect(profileSrc.contains("if totalTokens > maxTier2ToolSchemaTokens || (activeDomainTools.count + 2) > effectiveSlotCap"))
+        #expect(registrySrc.contains("let maxToolCalls: Int"))
+        #expect(agentSrc.contains("let requireInitialToolCall = false"))
+        #expect(agentSrc.contains("maxToolCalls: budget.maxToolCalls"))
+        #expect(agentSrc.contains("Active workspace files are already loaded from the previous turn's outputs"))
+        #expect(!agentSrc.contains("selectCodexReasoningLevel"))
+        #expect(agentSrc.contains("stripLeadingInternalToolPrefix("))
+        #expect(agentSrc.contains("NEVER include raw filenames or internal tool/operation identifiers"))
         #expect(agentSrc.contains("do NOT call inspection tools unless the user explicitly asks"))
+        #expect(toolsSrc.contains("Unknown operation '\\(arguments.operation)' for \\(name)."))
 
         // Prevent macOS 27 ImageIO 20-byte JPEG/PNG corruption from kCFNull in CGImageDestinationAddImage
         let stripIntentSrc = try Self.readText(Self.intentsDir.appending(path: "SiriSpeechPDFAndCompositionIntents.swift"))
         let polarisSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioPolarisAppleEngines.swift"))
         #expect(!stripIntentSrc.contains("kCFNull"))
         #expect(!polarisSrc.contains("kCFNull"))
+    }
+
+    @Test
+    func pure22DomainArchitectureAnd4K8KMenuCompressionWorkCorrectly() throws {
+        let registrySrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let profileSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
+        let agentSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
+
+        // 1. Pure 22-domain registry with dynamic token-budget menu adaptation and zero 1st-stage filtering
+        #expect(registrySrc.contains("nonisolated struct StudioOnDeviceBudget"))
+        #expect(registrySrc.contains("contextTokensOverride: Int? = nil"))
+        #expect(registrySrc.contains("estimatedFullTokens <= budget.tier1MenuTokenBudget"))
+        #expect(registrySrc.contains("estimatedCompactTokens <= budget.tier1MenuTokenBudget"))
+        #expect(!registrySrc.contains("let compactFor4K = resolvedContextTokens < 8_192"))
+        #expect(registrySrc.contains("nonisolated static func compactToolDescriptionForConstrainedContext("))
+        #expect(!registrySrc.contains("isTranscodeAdjacentDomain"))
+        #expect(!registrySrc.contains("id: \"core-transcode\""))
+        #expect(!registrySrc.contains("id: \"core-inspect\""))
+
+        // Verify relevantDomains & domainCatalogForAgent do not apply minFileCount or supportedKinds filtering
+        let relStart = try #require(registrySrc.range(of: "nonisolated static func relevantDomains("))
+        let compactStart = try #require(registrySrc.range(of: "nonisolated static func compactToolDescriptionForConstrainedContext("))
+        let relBody = String(registrySrc[relStart.lowerBound..<compactStart.lowerBound])
+        #expect(!relBody.contains("desc.minFileCount"))
+        #expect(!relBody.contains("desc.supportedKinds"))
+
+        let catStart = try #require(registrySrc.range(of: "nonisolated static func domainCatalogForAgent("))
+        let fpStart = try #require(registrySrc.range(of: "nonisolated static let capabilityFingerprint: String"))
+        let catBody = String(registrySrc[catStart.lowerBound..<fpStart.lowerBound])
+        #expect(!catBody.contains("desc.minFileCount"))
+        #expect(!catBody.contains("desc.supportedKinds"))
+
+        // 2. Pure Tier-1 meta tools & zero domain favoritism in StudioAgent prompts
+        let buildCoreStart = try #require(agentSrc.range(of: "private nonisolated static func buildCoreTools("))
+        let buildDomainStart = try #require(agentSrc.range(of: "nonisolated static func buildDomainTools("))
+        let buildCoreBody = String(agentSrc[buildCoreStart.lowerBound..<buildDomainStart.lowerBound])
+        #expect(!buildCoreBody.contains("StudioTranscodeMediaTool"))
+        #expect(!buildCoreBody.contains("StudioMediaInspectTool"))
+
+        let promptStart = try #require(agentSrc.range(of: "let coreSystemPrompt: String"))
+        let promptEnd = try #require(agentSrc.range(of: "let tier1Instructions ="))
+        let corePromptBody = String(agentSrc[promptStart.lowerBound..<promptEnd.lowerBound])
+        #expect(!corePromptBody.contains("mediaTranscode"))
+        #expect(!corePromptBody.contains("mediaInspect"))
+        #expect(!corePromptBody.contains("transcodeMedia"))
+        #expect(!corePromptBody.contains("inspectOrCompareMedia"))
+
+        let compactPromptStart = try #require(agentSrc.range(of: "let compactSystemPrompt: String"))
+        let compactPromptEnd = try #require(agentSrc.range(of: "let relevantRecoveryDomains ="))
+        let compactPromptBody = String(agentSrc[compactPromptStart.lowerBound..<compactPromptEnd.lowerBound])
+        #expect(!compactPromptBody.contains("mediaTranscode"))
+        #expect(!compactPromptBody.contains("mediaInspect"))
+
+        #expect(!profileSrc.contains("StudioTranscodeMediaTool"))
+        #expect(!profileSrc.contains("StudioMediaInspectTool"))
+        #expect(!profileSrc.contains("studioLiveHasTranscodableMedia"))
+    }
+
+    @Test
+    func fullAutonomousWorkspaceFileSelectionHasZeroHardcodedChaining() throws {
+        let registrySrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let profileSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
+        let toolsSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
+        let agentSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
+
+        // 1. Unified workspace pool + DAG leaf output tracking, zero hardcoded switch-action chaining
+        #expect(registrySrc.contains("private(set) var producedOutputPool: [StudioOutputFile] = []"))
+        #expect(registrySrc.contains("private var consumedOutputURLs: Set<URL> = []"))
+        #expect(registrySrc.contains("private func unifiedWorkspacePool()"))
+        #expect(registrySrc.contains("private func workspacePoolSummary() -> String"))
+        #expect(registrySrc.contains("private func recordProducedOutputs(_ outputs: [StudioOutputFile])"))
+        #expect(registrySrc.contains("case \"useLatestOutputs\":"))
+        #expect(registrySrc.contains("case \"useAllProducedOutputs\":"))
+
+        let execStart = try #require(registrySrc.range(of: "func executeAction("))
+        let synthStart = try #require(registrySrc.range(of: "func synthesizeLongExtractedText("))
+        let execBody = String(registrySrc[execStart.lowerBound..<synthStart.lowerBound])
+        #expect(!execBody.contains("switch action {"))
+        #expect(!execBody.contains("func isNotSuperseded("))
+        #expect(!execBody.contains("currentFiles = nextFiles"))
+
+        // 2. DynamicProfile guarantees manageWorkspaceFiles mounting whenever produced outputs exist and tracks unselected outputs
+        #expect(profileSrc.contains("studioLiveProducedOutputCount"))
+        #expect(profileSrc.contains("studioHasUnselectedLatestOutput"))
+        #expect(profileSrc.contains("private var hasSelectableWorkspacePool: Bool"))
+        #expect(profileSrc.contains("addRequired(selector)"))
+        #expect(profileSrc.contains("private var maxWorkspaceSwitches: Int { max(8, maxToolCalls + 2) }"))
+        #expect(!profileSrc.contains("private let maxWorkspaceSwitches = 4"))
+
+        // 3. Tool schema & prompts instruct autonomous file selection via manageWorkspaceFiles
+        #expect(toolsSrc.contains("\"useLatestOutputs\""))
+        #expect(!toolsSrc.contains("each step automatically passes its output files forward"))
+        #expect(!agentSrc.contains("Each step automatically passes its output files forward"))
+        #expect(agentSrc.contains("trimmed.hasPrefix(\"Workspace pool\")"))
+        #expect(agentSrc.contains("trimmed.hasPrefix(\"Active files\")"))
+        #expect(registrySrc.contains("Active files are STILL:"))
+    }
+
+    @Test("Tool handlers reject missing required arguments instead of silent dummy defaults, activateMediaToolkit omits duplicate domain list, and Siri intent counts are current")
+    func noSilentDummyFallbacksOrDuplicateDomainListInToolSchemas() throws {
+        let toolsSrc = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
+        let intentSrc = try Self.readText(
+            Self.repoRoot.appending(path: "MyConverter/MyConverter/Intents/SiriStudioAgentIntents.swift")
+        )
+
+        // 1. StudioActivateToolkitTool.description must not duplicate the 22-domain list already in its parameter schema
+        let descStart = try #require(toolsSrc.range(of: "struct StudioActivateToolkitTool"))
+        let argsStart = try #require(toolsSrc.range(of: "struct Arguments: ConvertibleFromGeneratedContent", range: descStart.upperBound..<toolsSrc.endIndex))
+        let toolkitHeader = String(toolsSrc[descStart.lowerBound..<argsStart.lowerBound])
+        #expect(!toolkitHeader.contains("domainsText"))
+        #expect(!toolkitHeader.contains("allowedDomainNames.joined"))
+
+        // 2. No silent dummy-data fallbacks on missing/invalid required arguments
+        let forbiddenFallbacks = [
+            "arguments.qrContent ?? \"https://apple.com\"",
+            "arguments.qrContent ?? \"1234567890\"",
+            "arguments.qrContent ?? \"MyWiFi\"",
+            "?? .discordCompact",
+            ".encryptPDF(password: arguments.textOrPassword ?? \"\")",
+            ".decryptPDF(password: arguments.textOrPassword ?? \"\")",
+            "labels.isEmpty ? [\"A\", \"B\", \"C\"]",
+            "labels.isEmpty ? [\"1\", \"2\", \"3\"]",
+            "labels.isEmpty ? [\"Idea 1\", \"Idea 2\"]",
+            "primary.isEmpty ? [\"Overview\"]",
+            "primary.isEmpty ? [\"Service\"]",
+            "primary.isEmpty ? [\"Item 1\"]",
+            "primary.isEmpty ? [\"Question 1\"]",
+            "primary.isEmpty ? [\"Experience\"]",
+            "primary.isEmpty ? [\"Phase 1\"]",
+            "primary.isEmpty ? [\"Option A\", \"Option B\"]"
+        ]
+        for forbidden in forbiddenFallbacks {
+            #expect(!toolsSrc.contains(forbidden), "Found forbidden silent dummy fallback: \(forbidden)")
+        }
+
+        // 3. Siri intent reflects 22 domains and 29 tools
+        #expect(intentSrc.contains("29 native & FFmpeg tools across 22 domains"))
+        #expect(intentSrc.contains("(22 domains, 29 tools:"))
+        #expect(!intentSrc.contains("19 domains"))
+        #expect(!intentSrc.contains("28 tools"))
     }
 }
