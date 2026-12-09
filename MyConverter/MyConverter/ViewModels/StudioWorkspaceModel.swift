@@ -158,8 +158,6 @@ final class StudioWorkspaceModel {
     var errorMessage: String?
     var latestResult: StudioExecutionResult?
     var lastExecutedPrompt: String?
-    var resultHistory: [StudioExecutionResult] = []
-    var pinnedPrompts: [String] = StudioWorkspaceModel.savedPinnedPrompts()
     var recentExecutedPrompts: [String] = StudioWorkspaceModel.savedRecentPrompts()
     var aiInitialSuggestions: [StudioSuggestionItem] = []
     @ObservationIgnored private var lastInitialSuggestionsFingerprint: String = ""
@@ -217,12 +215,7 @@ final class StudioWorkspaceModel {
         StudioSpotlightFileIndexer.syncStudioFiles(attachedURLs: attachedURLs, outputURLs: outputURLs)
     }
 
-    private nonisolated static let pinnedPromptsStorageKey = "StudioPinnedPromptsV1"
     private nonisolated static let recentPromptsStorageKey = "StudioRecentExecutedPromptsV1"
-
-    nonisolated static func savedPinnedPrompts() -> [String] {
-        UserDefaults.standard.stringArray(forKey: pinnedPromptsStorageKey) ?? []
-    }
 
     nonisolated static func savedRecentPrompts() -> [String] {
         UserDefaults.standard.stringArray(forKey: recentPromptsStorageKey) ?? []
@@ -390,29 +383,6 @@ final class StudioWorkspaceModel {
             self.liveTypingQueryKey = cacheKey
             self.aiLiveTypingSuggestions = items
         }
-    }
-
-    func isPromptPinned(_ prompt: String) -> Bool {
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        return pinnedPrompts.contains(trimmed)
-    }
-
-    func togglePinPrompt(_ prompt: String) {
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if let idx = pinnedPrompts.firstIndex(of: trimmed) {
-            pinnedPrompts.remove(at: idx)
-        } else {
-            pinnedPrompts.insert(trimmed, at: 0)
-            if pinnedPrompts.count > 8 {
-                pinnedPrompts = Array(pinnedPrompts.prefix(8))
-            }
-            let recipeIntent = RunSavedStudioRecipeIntent()
-            recipeIntent.recipe = StudioRecipeEntity(id: trimmed, prompt: trimmed)
-            Self.donate(recipeIntent)
-        }
-        UserDefaults.standard.set(pinnedPrompts, forKey: Self.pinnedPromptsStorageKey)
-        StudioSpotlightRecipeIndexer.syncPinnedRecipes(pinnedPrompts)
     }
 
     @ObservationIgnored private var runningTask: Task<Void, Never>?
@@ -613,7 +583,7 @@ final class StudioWorkspaceModel {
         syncSpotlightStudioFiles()
     }
 
-    func clearFiles(refreshSuggestions: Bool = true, preserveHistory: Bool = false) {
+    func clearFiles(refreshSuggestions: Bool = true) {
         guard !isRunning else { return }
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
@@ -631,11 +601,8 @@ final class StudioWorkspaceModel {
         }
         activeSecurityScopedURLs.removeAll()
         latestOutputFiles.removeAll()
-        if !preserveHistory {
-            recentTurnMemory.removeAll()
-            resultHistory.removeAll()
-            lastExecutedPrompt = nil
-        }
+        recentTurnMemory.removeAll()
+        lastExecutedPrompt = nil
         aiInitialSuggestions.removeAll()
         isRefreshingSuggestions = false
         isLoadingLiveTypingSuggestions = false
@@ -847,52 +814,17 @@ final class StudioWorkspaceModel {
     /// Feeds one or more Studio output files right back into the workspace for chained transformations.
     func useOutputAsInput(_ urls: [URL]) {
         guard !isRunning, !urls.isEmpty else { return }
-        clearFiles(refreshSuggestions: false, preserveHistory: true)
+        clearFiles(refreshSuggestions: false)
         hasExecutedInSession = true
         addFiles(urls)
-    }
-
-    func selectResultFromHistory(_ result: StudioExecutionResult) {
-        followUpTask?.cancel()
-        latestResult = result
-        if let sourcePrompt = result.sourcePrompt, !sourcePrompt.isEmpty {
-            lastExecutedPrompt = sourcePrompt
-        }
-        latestOutputFiles = result.outputFiles.map { out in
-            let ext = out.url.pathExtension
-            let type = UTType(filenameExtension: ext) ?? .item
-            return IntentFile(fileURL: out.url, filename: out.filename, type: type)
-        }
-        aiFollowUpPrompts = []
-        aiLiveTypingCache.removeAll()
-        aiLiveTypingSuggestions = []
-        liveTypingQueryKey = ""
-
-        guard result.clarification == nil, StudioAgentRunner.isOnDeviceModelAvailable else {
-            return
-        }
-        let selectedID = result.id
-        let prompt = result.sourcePrompt ?? lastExecutedPrompt ?? ""
-        let expectedFollowUpLang = Self.resolvedTypingNLLanguage(for: prompt)
-        let attachedExtsSnapshot = attachedURLs.map(\.pathExtension).filter { !$0.isEmpty }
-        followUpTask = Task { [weak self] in
-            let suggested = await StudioAgentRunner.suggestFollowUpPrompts(
-                originalPrompt: prompt,
-                result: result,
-                attachedExtensions: attachedExtsSnapshot
-            )
-            let filtered = self?.sanitizeAISuggestions(suggested, expectedLanguage: expectedFollowUpLang) ?? []
-            guard !Task.isCancelled, let self, self.latestResult?.id == selectedID, !filtered.isEmpty else {
-                return
-            }
-            self.lastFollowUpFingerprint = StudioCapabilityRegistry.capabilityFingerprint
-            self.aiFollowUpPrompts = filtered
-        }
     }
 
     func dismissResult() {
         followUpTask?.cancel()
         latestResult = nil
+        latestOutputFiles.removeAll()
+        recentTurnMemory.removeAll()
+        lastExecutedPrompt = nil
         aiFollowUpPrompts = []
         aiLiveTypingCache.removeAll()
         aiLiveTypingSuggestions = []
@@ -1098,10 +1030,6 @@ final class StudioWorkspaceModel {
         let prevActionLabel = recentTurnMemory.last?.actionLabel
         recordTurnMemory(prompt: prompt, result: enriched)
         recordRecentExecutedPrompt(prompt, actionLabel: enriched.actionLabel, previousActionLabel: prevActionLabel)
-        resultHistory.append(enriched)
-        if resultHistory.count > 5 {
-            resultHistory.removeFirst(resultHistory.count - 5)
-        }
         if !enriched.outputFiles.isEmpty {
             latestOutputFiles = enriched.outputFiles.map { out in
                 let ext = out.url.pathExtension
@@ -1249,13 +1177,11 @@ final class StudioWorkspaceModel {
             return []
         }
 
-        // Pinned recipes render in their own Liquid Glass bar above this list; avoid duplicating them here.
-        let pinnedSet = Set(pinnedPrompts.map { $0.lowercased() })
         var items: [StudioSuggestionItem] = []
         var seen = Set<String>()
         for item in aiInitialSuggestions {
             let key = item.prompt.lowercased()
-            guard !pinnedSet.contains(key), seen.insert(key).inserted else { continue }
+            guard seen.insert(key).inserted else { continue }
             items.append(item)
             if items.count >= 4 { return items }
         }
@@ -1278,9 +1204,20 @@ final class StudioWorkspaceModel {
     }
 
     func runFollowUpPrompt(_ prompt: String) {
+        if let result = latestResult,
+           result.outputFiles.isEmpty,
+           let textOutput = result.textOutput?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !textOutput.isEmpty {
+            let outputDir = URL.temporaryDirectory.appending(path: "StudioOutputs", directoryHint: .isDirectory)
+            try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+            let tempURL = outputDir.appending(path: "Studio_Output_\(UUID().uuidString.prefix(8)).md")
+            if (try? textOutput.write(to: tempURL, atomically: true, encoding: .utf8)) != nil {
+                useOutputAsInput([tempURL])
+            }
+        }
         promptText = prompt
         if canRun {
-            runPrompt(preferPreviousOutputs: !latestOutputFiles.isEmpty)
+            runPrompt()
         }
     }
 
@@ -1294,7 +1231,7 @@ final class StudioWorkspaceModel {
             promptText = cleanChoice
         }
         if canRun {
-            runPrompt()
+            runPrompt(preserveContext: true)
         }
     }
 
@@ -1306,7 +1243,7 @@ final class StudioWorkspaceModel {
         return aiFollowUpPrompts
     }
 
-    func runPrompt(preferPreviousOutputs: Bool = false) {
+    func runPrompt(preserveContext: Bool = false) {
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isRunning else { return }
         guard !attachedURLs.isEmpty || StudioAgentRunner.isOnDeviceModelAvailable else { return }
@@ -1330,6 +1267,11 @@ final class StudioWorkspaceModel {
         showsSuggestions = false
         errorMessage = nil
         latestResult = nil
+        if !preserveContext {
+            recentTurnMemory.removeAll()
+            latestOutputFiles.removeAll()
+            lastExecutedPrompt = nil
+        }
         liveExecutedSteps = []
         liveStepTrace = []
         livePlanSummary = nil
@@ -1359,12 +1301,11 @@ final class StudioWorkspaceModel {
                     return IntentFile(fileURL: url, filename: url.lastPathComponent, type: type)
                 }
 
-                // 1. Primary path: Autonomous FoundationModels Tool-Calling Agent (multi-step + multi-turn memory)
+                // 1. Primary path: Autonomous FoundationModels Tool-Calling Agent
                 let memorySnapshot = self.recentTurnMemory
                 let previousOutputsSnapshot = self.latestOutputFiles
-                let usePreviousOutputs = preferPreviousOutputs && !previousOutputsSnapshot.isEmpty
                 let currentPaths = urls.map { $0.standardizedFileURL.path(percentEncoded: false) }
-                let cachedRichContext: String? = (!usePreviousOutputs && currentPaths == self.probedFilePaths && !self.attachedFileSignals.richContextSummary.isEmpty)
+                let cachedRichContext: String? = (currentPaths == self.probedFilePaths && !self.attachedFileSignals.richContextSummary.isEmpty)
                     ? self.attachedFileSignals.richContextSummary
                     : nil
                 if let agentResult = try await StudioAgentRunner.run(
@@ -1377,7 +1318,7 @@ final class StudioWorkspaceModel {
                     hasTextDocuments: hasTextDoc,
                     recentTurns: memorySnapshot,
                     previousOutputFiles: previousOutputsSnapshot,
-                    usePreviousOutputsInitially: usePreviousOutputs,
+                    usePreviousOutputsInitially: false,
                     precomputedRichFileContext: cachedRichContext,
                     onProgress: { [weak self] message in
                         Task { @MainActor [weak self] in

@@ -409,38 +409,47 @@ enum StudioAgentRunner {
             attachedKinds: attachedKinds,
             fileCount: workingFiles.count
         )
-        let coreSystemPrompt: String
+        let workspaceHeader: String
         if workingFiles.isEmpty {
-            coreSystemPrompt = """
+            workspaceHeader = """
             \(Self.sharedAgentSystemHeader)
             Current date: \(currentDateLine)
             Workspace files: none attached.\(planHint)\(memoryBlock)
-
-            Rules:
-            1. For questions about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter, answer clearly and thoroughly in the user's language without calling tools.
-            2. When the user asks to CREATE or GENERATE something file-free using any toolkit listed below, call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and reply clearly in the user's language (concisely for simple creations, or structured detail when helpful).
-            3. If previous turn outputs are available and the user asks to convert, edit, or inspect them, call `manageWorkspaceFiles(operation: "usePreviousOutputs")` first to load them into the active workspace.
-            4. Whenever a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
             """
         } else {
-            coreSystemPrompt = """
+            workspaceHeader = """
             \(Self.sharedAgentSystemHeader)
             Current date: \(currentDateLine)
             Workspace files (\(workingFiles.count)):
             \(richFileContext)\(planHint)\(memoryBlock)
+            """
+        }
+
+        let coreSystemPrompt: String
+        if workingFiles.isEmpty {
+            coreSystemPrompt = """
+            \(workspaceHeader)
 
             Rules:
-            1. IMMEDIATELY call `activateMediaToolkit(domains: [...])` for ANY request to process, convert, compress, package, edit, extract, export, or generate files — NEVER ask for permission or confirmation in plain text (such as "Would you like to proceed?"), and never claim a file task was completed without calling a tool. Answer directly without calling tools ONLY for pure questions answerable from the attached visual preview, already-provided metadata, or general media knowledge.
-            2. Workspace file metadata (names, formats, codecs, dimensions, durations, sizes) is already provided above — do NOT call inspection tools unless the user explicitly asks to inspect/analyze/compare metadata or pick a specific stream index. Execute ONLY the exact steps requested by the user; never add unrequested side-steps and never repeat an already-completed step.
-            3. Select the best-fitting toolkit domain(s) strictly from the on-demand domain menu below via `activateMediaToolkit(domains: [...])`, and leave unmentioned optional tool parameters nil for Auto. For multi-step requests spanning multiple domains, activate up to \(maxActiveDomains) domains together in order via `activateMediaToolkit(domains: [stage1, stage2])`, or switch stages with `replaceExisting: true`. Tool outputs are added to the workspace pool WITHOUT changing active files — before running a next step on a newly produced output, call `manageWorkspaceFiles(operation: "useLatestOutputs")` FIRST (or `selectByIndices`, `selectByNames`, `useAllProducedOutputs`, `restoreOriginalFiles` to branch or combine).
-            4. Self-verify `Verified outputs:` after every step against EVERY requested step, format, extension, resolution, codec, duration, and size. If any requested step remains unfinished or mismatches, immediately run the next or corrective step; as soon as all requested outputs are verified, stop calling tools and reply in the user's language — concisely for simple file conversions/edits, or with clear structured detail when the user asked for analysis, inspection, comparison, or explanation.
-            5. Whenever a critical parameter, track, or target file is genuinely ambiguous (before or after inspecting files), call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
+            1. Answer general questions directly in the user's language without calling tools.
+            2. For file-free creation or generation requests, mount the best-fitting toolkit via `activateMediaToolkit`, run its tool, verify `Verified outputs:`, and reply clearly in the user's language.
+            3. Never ask which internal toolkit or approach to use — pick the best one and act immediately. If a user-specific requirement is genuinely ambiguous, NEVER ask or list options in plain text; always call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
+            """
+        } else {
+            coreSystemPrompt = """
+            \(workspaceHeader)
+
+            Rules:
+            1. Act immediately via tools for any request to convert, edit, extract, package, export, or process files — never ask for permission or confirmation in text, and never claim a file task is done without calling a tool. Answer directly without tools only for pure questions answerable from the attached preview, metadata above, or general media knowledge.
+            2. File metadata above is already loaded — skip inspection tools when the metadata above already has what you need. Perform only what was requested, leave unmentioned optional parameters nil for Auto, and never repeat a completed step.
+            3. After each tool step, check `Verified outputs:` against every requested requirement. Stop calling tools once all requested outputs are verified and reply in the user's language (concisely for simple file edits, or with clear structured detail for analysis/comparison).
+            4. Never ask which internal toolkit or approach to use — pick the best one and act immediately. If a user-specific parameter, track, or target file is genuinely ambiguous, NEVER ask or list options in plain text; always call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
             """
         }
         let tier1Instructions = """
         \(coreSystemPrompt)
 
-        On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) specialized toolkits in stage order (set `replaceExisting: true` when switching stages):
+        Toolkit menu — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) matching domain(s) in stage order (set `replaceExisting: true` when switching stages; never ask the user which toolkit to pick):
         \(domainMenu)
         """
 
@@ -474,6 +483,7 @@ enum StudioAgentRunner {
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
             coreSystemPrompt: coreSystemPrompt,
+            finalizeBasePrompt: workspaceHeader,
             tier1DomainMenu: domainMenu,
             coreTools: coreTools,
             context: context,
@@ -597,11 +607,14 @@ enum StudioAgentRunner {
                         let contPoolNote = contState.producedOutputCount > 0
                             ? " Use `manageWorkspaceFiles` (`useLatestOutputs`, `selectByIndices`, `selectByNames`, or `useAllProducedOutputs`) if the next step should process a produced output."
                             : ""
-                        let contSystemPrompt = """
+                        let contFinalizeBase = """
                         \(Self.sharedAgentSystemHeader)
                         Completed step(s): \(completedLines)
-                        Current workspace files (\(contState.fileCount)): \(activeNames).\(contPoolNote)
-                        Continue ONLY the remaining unfinished part(s) of the user's request. Do NOT repeat completed steps. If every part of the user's request is already complete, reply clearly in the user's language without calling tools.
+                        Current workspace files (\(contState.fileCount)): \(activeNames).
+                        """
+                        let contSystemPrompt = """
+                        \(contFinalizeBase)\(contPoolNote)
+                        Continue only the remaining unfinished part(s) of the request without repeating completed steps. Never ask about internal toolkits or for confirmation in text. If everything is done, reply clearly in the user's language without calling tools.
                         """
                         let contModel: any LanguageModel = isGuardrailOrRefusalError(primaryError)
                             ? StudioOnDeviceModelProvider.permissiveLocalLanguageModel
@@ -609,6 +622,7 @@ enum StudioAgentRunner {
                         let contProfile = StudioCodexDynamicProfile(
                             model: contModel,
                             coreSystemPrompt: contSystemPrompt,
+                            finalizeBasePrompt: contFinalizeBase,
                             tier1DomainMenu: "Domains: \(contDomainList)",
                             coreTools: contCoreTools,
                             context: context,
@@ -712,16 +726,19 @@ enum StudioAgentRunner {
             // Compact DynamicProfile recovery session under context-window pressure (zero keyword routing)
             await context.resetTransientFailureState()
             let shortNames = workingFiles.prefix(6).map(\.filename).joined(separator: ", ")
+            let compactFinalizeBase = workingFiles.isEmpty
+                ? "\(Self.sharedAgentSystemHeader) No files attached."
+                : "\(Self.sharedAgentSystemHeader) Files (\(workingFiles.count)): \(shortNames)."
             let compactSystemPrompt: String
             if workingFiles.isEmpty {
                 compactSystemPrompt = """
-                \(Self.sharedAgentSystemHeader) No files attached.
-                Answer media questions directly in the user's language, or call `activateMediaToolkit(domains: [...])` to mount any available file-free toolkit listed below.
+                \(compactFinalizeBase)
+                Answer general questions directly in the user's language, or call `activateMediaToolkit(domains: [...])` to run a file-free toolkit immediately. Never ask about internal toolkits or for confirmation in text.
                 """
             } else {
                 compactSystemPrompt = """
-                \(Self.sharedAgentSystemHeader) Files (\(workingFiles.count)): \(shortNames).
-                Immediately call `activateMediaToolkit(domains: [...])` to execute any file edit/conversion/export request (never ask for confirmation in text), run the tool, then reply clearly in the user's language. Answer directly without tools only for pure questions.
+                \(compactFinalizeBase)
+                Immediately call `activateMediaToolkit(domains: [...])` for any file task (never ask about toolkits or ask for confirmation in text), run the tool, then reply in the user's language. Answer directly without tools only for pure questions.
                 """
             }
             let relevantRecoveryDomains = StudioCapabilityRegistry.relevantDomains(
@@ -748,6 +765,7 @@ enum StudioAgentRunner {
             let recoveryProfile = StudioCodexDynamicProfile(
                 model: recoveryModel,
                 coreSystemPrompt: compactSystemPrompt,
+                finalizeBasePrompt: compactFinalizeBase,
                 tier1DomainMenu: "Domains: \(compactDomainList)",
                 coreTools: recoveryCoreTools,
                 context: context,

@@ -212,9 +212,6 @@ extension ClearStudioWorkspaceIntent: ToolIntent {}
 extension SpeakStudioSummaryIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
-extension RunSavedStudioRecipeIntent: ToolIntent {}
-
-@available(iOS 27.3, macOS 27.3, *)
 extension AskStudioAssistantIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)

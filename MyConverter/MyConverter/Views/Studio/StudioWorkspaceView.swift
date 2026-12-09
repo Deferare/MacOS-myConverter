@@ -1590,63 +1590,11 @@ struct StudioWorkspaceView: View {
     private func suggestionPromptsList(_ suggestions: [StudioSuggestionItem]) -> some View {
         let highlightTokens = model.resolvedHighlightTokens(for: model.activePromptQuery)
         return VStack(alignment: .leading, spacing: 2) {
-            if !model.pinnedPrompts.isEmpty && !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    GlassEffectContainer(spacing: 6) {
-                        HStack(spacing: 6) {
-                            ForEach(model.pinnedPrompts, id: \.self) { savedPrompt in
-                                Button {
-                                    #if os(iOS)
-                                    hapticRunCount += 1
-                                    #endif
-                                    isPromptFocused = false
-                                    model.runFollowUpPrompt(savedPrompt)
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "bookmark.fill")
-                                            .font(.system(size: 9.5, weight: .semibold))
-                                            .foregroundStyle(activeTint.opacity(0.85))
-                                        Text(savedPrompt)
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(activeTint)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 6)
-                                    .glassEffect(
-                                        .regular
-                                            .tint(activeTint.opacity(colorScheme == .dark ? 0.18 : 0.11))
-                                            .interactive(),
-                                        in: Capsule()
-                                    )
-                                }
-                                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.96))
-                                .contextMenu {
-                                    Button {
-                                        model.runFollowUpPrompt(savedPrompt)
-                                    } label: {
-                                        Label("Run Recipe", systemImage: "play.fill")
-                                    }
-                                    Button(role: .destructive) {
-                                        model.togglePinPrompt(savedPrompt)
-                                    } label: {
-                                        Label("Remove Recipe", systemImage: "bookmark.slash")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
-                }
-            }
-
             ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, item in
                 StudioPromptSuggestionRow(
                     prompt: item.prompt,
                     siriHint: item.siriHint,
                     highlightTokens: highlightTokens,
-                    isPinned: model.isPromptPinned(item.prompt),
                     isTabAcceptable: (highlightedSuggestionIndex == index) || (highlightedSuggestionIndex == nil && index == 0 && model.isFilteringSuggestionsWhileTyping),
                     isKeyboardSelected: highlightedSuggestionIndex == index,
                     accentTint: activeTint,
@@ -1662,11 +1610,6 @@ struct StudioWorkspaceView: View {
                     onInsert: {
                         model.promptText = item.prompt
                         isPromptFocused = true
-                    },
-                    onTogglePin: {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80)) {
-                            model.togglePinPrompt(item.prompt)
-                        }
                     }
                 )
 
@@ -1810,7 +1753,6 @@ struct StudioWorkspaceView: View {
             return result.outputFiles.count >= 4 ? 1 : 2
         }()
         let activeMultiMode = outputDisplayMode ?? defaultMultiMode
-        let historyIndex = model.resultHistory.firstIndex(where: { $0.id == result.id })
         let primaryCategory: StudioOutputFileCategory? = result.outputFiles.first.map {
             StudioOutputFileCategory.classify(url: $0.url)
         }
@@ -1959,95 +1901,24 @@ struct StudioWorkspaceView: View {
                                 Label(isStepTraceExpanded ? "Hide Steps" : "View Steps", systemImage: "list.bullet.indent")
                             }
                         }
-                        if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
-                            let pinned = model.isPromptPinned(activePrompt)
-                            Button {
-                                model.togglePinPrompt(activePrompt)
-                            } label: {
-                                Label(
-                                    pinned ? "Remove Saved Recipe" : "Save as Recipe",
-                                    systemImage: pinned ? "bookmark.slash" : "bookmark"
-                                )
-                            }
-                        }
                     }
                     .help(hasMultiStep ? (isStepTraceExpanded ? "Hide step timeline" : "Show step timeline") : "")
 
                     Spacer(minLength: 6)
 
-                    GlassEffectContainer(spacing: 6) {
-                        HStack(spacing: 6) {
-                            if model.resultHistory.count >= 2, let currentIndex = historyIndex {
-                                HStack(spacing: 2) {
-                                    Button {
-                                        let prev = (currentIndex - 1 + model.resultHistory.count) % model.resultHistory.count
-                                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                            model.selectResultFromHistory(model.resultHistory[prev])
-                                        }
-                                    } label: {
-                                        Image(systemName: "chevron.left")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 20, height: 22)
-                                    }
-                                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.12, pressedScale: 0.86))
-
-                                    Text("\(currentIndex + 1)/\(model.resultHistory.count)")
-                                        .font(.caption2.weight(.medium).monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                        .contentTransition(.numericText())
-
-                                    Button {
-                                        let next = (currentIndex + 1) % model.resultHistory.count
-                                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                            model.selectResultFromHistory(model.resultHistory[next])
-                                        }
-                                    } label: {
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 20, height: 22)
-                                    }
-                                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.12, pressedScale: 0.86))
-                                }
-                                .padding(.horizontal, 4)
-                                .glassEffect(.regular.interactive(), in: Capsule())
-                            }
-
-                            if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
-                                let pinned = model.isPromptPinned(activePrompt)
-                                Button {
-                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80)) {
-                                        model.togglePinPrompt(activePrompt)
-                                    }
-                                } label: {
-                                    Image(systemName: pinned ? "bookmark.fill" : "bookmark")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(pinned ? cardAccent : .secondary)
-                                        .contentTransition(.symbolEffect(.replace))
-                                        .frame(width: 26, height: 26)
-                                        .glassEffect(.regular.interactive(), in: Circle())
-                                }
-                                .buttonStyle(TactileGlassButtonStyle())
-                                .help(pinned ? "Remove saved recipe" : "Save prompt as recipe")
-                                .accessibilityLabel(Text(pinned ? "Remove saved recipe" : "Save prompt as recipe"))
-                            }
-
-                            Button {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                    model.dismissResult()
-                                }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 26, height: 26)
-                                    .glassEffect(.regular.interactive(), in: Circle())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .accessibilityLabel(Text("Dismiss result"))
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                            model.dismissResult()
                         }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 26, height: 26)
+                            .glassEffect(.regular.interactive(), in: Circle())
                     }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .accessibilityLabel(Text("Dismiss result"))
                 })
 
                 if result.outputFiles.isEmpty && (result.textOutput ?? "").isEmpty && !result.summary.isEmpty {
@@ -3484,13 +3355,11 @@ private struct StudioPromptSuggestionRow: View {
     let prompt: String
     let siriHint: String
     let highlightTokens: [String]
-    let isPinned: Bool
     var isTabAcceptable: Bool = false
     var isKeyboardSelected: Bool = false
     let accentTint: Color
     let action: () -> Void
     let onInsert: () -> Void
-    let onTogglePin: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -3639,12 +3508,6 @@ private struct StudioPromptSuggestionRow: View {
             }
             Button(action: onInsert) {
                 Label("Insert into Prompt", systemImage: "text.insert")
-            }
-            Button(action: onTogglePin) {
-                Label(
-                    isPinned ? "Remove Saved Recipe" : "Save as Recipe",
-                    systemImage: isPinned ? "bookmark.slash" : "bookmark"
-                )
             }
         }
         #if os(macOS)

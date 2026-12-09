@@ -112,6 +112,7 @@ extension SessionPropertyValues {
 nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfile {
     let model: any LanguageModel
     let coreSystemPrompt: String
+    var finalizeBasePrompt: String? = nil
     let tier1DomainMenu: String
     let coreTools: [any Tool]
     let context: StudioAgentContext
@@ -234,19 +235,23 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
 
     private func tier1InstructionsText(mountedTools: [any Tool]) -> String {
         let canActivateToolkit = mountedTools.contains { $0.name == "activateMediaToolkit" }
+        let canManageFiles = mountedTools.contains { $0.name == "manageWorkspaceFiles" }
         let liveFilesNote: String = {
             guard (liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil),
                   effectiveFileCount > 0,
                   (effectiveKinds != attachedKinds || effectiveFileCount != fileCount) else { return "" }
             let kindSummary = effectiveKinds.map(\.rawValue).sorted().joined(separator: ", ")
             let kindClause = kindSummary.isEmpty ? "" : " (\(kindSummary))"
-            return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause) ready for processing or chaining."
+            return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause)."
         }()
+        let workspaceNote = canManageFiles
+            ? "\nUse `manageWorkspaceFiles` to select specific files, reorder inputs, or switch to produced outputs."
+            : ""
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
         guard canActivateToolkit else {
-            return "\(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)"
+            return "\(coreSystemPrompt)\(liveFilesNote)\(workspaceNote)\(recoveryNote)"
         }
         let dynamicMenu: String
         if liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil {
@@ -258,29 +263,33 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             dynamicMenu = tier1DomainMenu
         }
         return """
-        \(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)
+        \(coreSystemPrompt)\(liveFilesNote)\(workspaceNote)\(recoveryNote)
 
-        On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
+        Toolkit menu — call `activateMediaToolkit(domains: [...])` to mount 1–\(maxActiveDomains) matching domain(s) in stage order (set `replaceExisting: true` when switching stages; never ask the user which toolkit to pick):
         \(dynamicMenu)
         """
     }
 
     private var finalizeInstructionsText: String {
+        let base = finalizeBasePrompt ?? coreSystemPrompt
         if clarificationAsked.wrappedValue {
             return """
-            \(coreSystemPrompt)
-            A clarification question with clickable options is now shown to the user. Reply with one brief sentence in the same language as the user's prompt inviting them to pick an option.
+            \(base)
+
+            A clarification question with clickable options is already shown to the user. Reply with one short sentence in the user's language inviting them to pick an option.
             """
         }
         if toolCallCount.wrappedValue == 0 {
             return """
-            \(coreSystemPrompt)
-            No media processing tool was executed. Do NOT claim the task is complete; briefly explain what was missing or how the user should refine the request in one short sentence in the user's language.
+            \(base)
+
+            No tool ran. Do not claim the task is complete — briefly explain in the user's language what is missing or how to refine the request.
             """
         }
         return """
-        \(coreSystemPrompt)
-        Tool execution is complete. Reply clearly in the same language as the user's prompt — concisely for simple file transforms, or with structured detail when the user asked for analysis, comparison, or explanation.
+        \(base)
+
+        Tool execution is complete. Reply clearly in the user's language — concisely for simple file transforms, or with clear structured detail when the user asked for analysis, inspection, or comparison.
         """
     }
 
@@ -389,26 +398,26 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                   (effectiveKinds != attachedKinds || effectiveFileCount != fileCount) else { return "" }
             let kindSummary = effectiveKinds.map(\.rawValue).sorted().joined(separator: ", ")
             let kindClause = kindSummary.isEmpty ? "" : " (\(kindSummary))"
-            return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause) ready for processing or chaining."
+            return "\nWorkspace now holds \(effectiveFileCount) active file(s)\(kindClause)."
         }()
         let canActivateToolkit = mountedTools.contains { $0.name == "activateMediaToolkit" }
         let stageHint = canActivateToolkit
-            ? "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint), or `activateMediaToolkit(domains: [], returnToCore: true)` to view the full domain menu. "
+            ? "Use `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint), or `returnToCore: true` to view the full toolkit menu."
             : ""
         let recoveryNote = lastToolCallFailed.wrappedValue
             ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
             : ""
         let duplicateNote = lastToolWasDuplicate.wrappedValue
-            ? "\nYour previous call repeated an already-completed step and was skipped. Do NOT call that operation again — switch to another needed toolkit via `activateMediaToolkit(domains: [...], replaceExisting: true)` or finish now without calling tools."
+            ? "\nYour last call repeated a completed step and was skipped. Switch toolkits if another step remains, or stop calling tools and reply now."
             : ""
         let chainingCue = (hasUnselectedLatestOutput.wrappedValue && mountedTools.contains(where: { $0.name == "manageWorkspaceFiles" }))
-            ? "\nChaining reminder: Active files have NOT switched to the latest output yet. Call `manageWorkspaceFiles(operation: \"useLatestOutputs\")` FIRST if the next step should process the output just created; keep active files unchanged only to branch from the original(s), or stop if every requested step is done."
+            ? "\nTool outputs were added to the workspace pool without replacing active files. Call `manageWorkspaceFiles(operation: \"useLatestOutputs\")` first if the next step should run on the latest output."
             : ""
         let actionDirective: String
         if toolCallCount.wrappedValue == 0 || effectiveAwaitingMountedToolExecution || lastToolCallFailed.wrappedValue {
-            actionDirective = "Call the mounted tool(s) to execute the requested step, switch toolkits, ask for clarification, or reply directly if the request cannot be fulfilled. \(stageHint)"
+            actionDirective = "Run the mounted tool now using sensible defaults for unmentioned options.\(stageHint.isEmpty ? "" : " \(stageHint)")"
         } else {
-            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). Check `Verified outputs:` against the user's request: if every requested part is done, STOP calling tools and reply clearly in the user's language (concisely for simple file edits, or structured detail for analysis/comparison). Never add unrequested effects or side-steps. Only call another tool if an explicit part of the user's request is still unfinished (\(stageHint.isEmpty ? "switch toolkits if needed" : stageHint.trimmingCharacters(in: .whitespaces)))."
+            actionDirective = "Completed \(toolCallCount.wrappedValue) step(s). If `Verified outputs:` satisfies the entire request, stop calling tools and reply in the user's language. Otherwise continue only the remaining requested step(s)\(stageHint.isEmpty ? "." : " — \(stageHint)")"
         }
         return """
         \(coreSystemPrompt)\(liveFilesNote)\(pendingNote)\(chainingCue)\(recoveryNote)\(duplicateNote)
