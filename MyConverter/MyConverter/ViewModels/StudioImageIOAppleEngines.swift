@@ -3561,6 +3561,411 @@ nonisolated enum StudioImageIOAppleEngines {
         )
     }
 
+    // MARK: - 33. Metal CoreImage 35mm Cinema Film Halation & Highlight Bloom
+
+    static func applyPhotoFilmHalation(
+        _ files: [IntentFile],
+        style: String = "cinestill",
+        intensity: Double = 0.6,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let norm = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = CGFloat(max(0.15, min(intensity, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        // Tint profile for 35mm film base red-orange scattering
+        let tintRGB: (CGFloat, CGFloat, CGFloat) = switch norm {
+        case "warm", "amber", "golden": (1.0, 0.54, 0.18)
+        case "subtle", "soft": (0.95, 0.42, 0.28)
+        default: (1.0, 0.24, 0.14) // cinestill 800T signature crimson-orange halo
+        }
+        let haloRadius: Float = norm == "subtle" ? 16.0 : (norm == "warm" ? 22.0 : 28.0)
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let base = CIImage(cgImage: cgImage)
+            let extent = base.extent
+
+            // 1. Isolate bright highlights via steep tone curve threshold
+            let curve = CIFilter.toneCurve()
+            curve.inputImage = base
+            curve.point0 = CGPoint(x: 0.0, y: 0.0)
+            curve.point1 = CGPoint(x: 0.55, y: 0.0)
+            curve.point2 = CGPoint(x: 0.74, y: 0.08)
+            curve.point3 = CGPoint(x: 0.88, y: 0.58)
+            curve.point4 = CGPoint(x: 1.0, y: 1.0)
+            let highlights = curve.outputImage?.cropped(to: extent) ?? base
+
+            // 2. Tint highlight layer with film halation scatter color & wide Gaussian bloom
+            let tint = CIFilter.colorMatrix()
+            tint.inputImage = highlights
+            tint.rVector = CIVector(x: tintRGB.0 * amt, y: 0, z: 0, w: 0)
+            tint.gVector = CIVector(x: 0, y: tintRGB.1 * amt, z: 0, w: 0)
+            tint.bVector = CIVector(x: 0, y: 0, z: tintRGB.2 * amt, w: 0)
+            tint.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+            let tinted = tint.outputImage?.cropped(to: extent) ?? highlights
+
+            let blur = CIFilter.gaussianBlur()
+            blur.inputImage = tinted.clampedToExtent()
+            blur.radius = haloRadius * Float(0.65 + 0.55 * amt)
+            let halo = blur.outputImage?.cropped(to: extent) ?? tinted
+
+            // 3. Screen-blend halation over original photo
+            let screen = CIFilter.screenBlendMode()
+            screen.inputImage = halo
+            screen.backgroundImage = base
+            let finalImg = screen.outputImage?.cropped(to: extent) ?? base
+
+            guard let outCG = ciContext.createCGImage(finalImg, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let outURL = outputDir.appending(path: "\(stem)_halation_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_halation.png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 34. Metal CoreImage 5-Point Filmic Tone Curve Grading
+
+    static func applyPhotoToneCurve(
+        _ files: [IntentFile],
+        preset: String = "sCurve",
+        contrast: Double = 0.65,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let norm = preset.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = max(0.15, min(contrast, 1.0))
+        var outputs: [StudioOutputFile] = []
+
+        let points: (CGPoint, CGPoint, CGPoint, CGPoint, CGPoint) = switch norm {
+        case "mattefade", "matte", "faded":
+            (
+                CGPoint(x: 0.0, y: 0.08 * amt),
+                CGPoint(x: 0.25, y: 0.26 + 0.02 * amt),
+                CGPoint(x: 0.50, y: 0.52),
+                CGPoint(x: 0.75, y: 0.76 - 0.02 * amt),
+                CGPoint(x: 1.0, y: 1.0 - 0.05 * amt)
+            )
+        case "highkey", "bright":
+            (
+                CGPoint(x: 0.0, y: 0.04 * amt),
+                CGPoint(x: 0.25, y: 0.25 + 0.11 * amt),
+                CGPoint(x: 0.50, y: 0.50 + 0.12 * amt),
+                CGPoint(x: 0.75, y: 0.75 + 0.08 * amt),
+                CGPoint(x: 1.0, y: 1.0)
+            )
+        case "lowkey", "moody", "dark":
+            (
+                CGPoint(x: 0.0, y: 0.0),
+                CGPoint(x: 0.25, y: max(0.08, 0.25 - 0.11 * amt)),
+                CGPoint(x: 0.50, y: max(0.32, 0.50 - 0.10 * amt)),
+                CGPoint(x: 0.75, y: 0.75 - 0.04 * amt),
+                CGPoint(x: 1.0, y: 0.96)
+            )
+        case "punchy", "contrast":
+            (
+                CGPoint(x: 0.0, y: 0.0),
+                CGPoint(x: 0.25, y: max(0.10, 0.25 - 0.11 * amt)),
+                CGPoint(x: 0.50, y: 0.50),
+                CGPoint(x: 0.75, y: min(0.92, 0.75 + 0.11 * amt)),
+                CGPoint(x: 1.0, y: 1.0)
+            )
+        case "filmlog", "log", "flat":
+            (
+                CGPoint(x: 0.0, y: 0.07 * amt),
+                CGPoint(x: 0.25, y: 0.25 + 0.06 * amt),
+                CGPoint(x: 0.50, y: 0.50),
+                CGPoint(x: 0.75, y: 0.75 - 0.06 * amt),
+                CGPoint(x: 1.0, y: 1.0 - 0.07 * amt)
+            )
+        default: // sCurve
+            (
+                CGPoint(x: 0.0, y: 0.0),
+                CGPoint(x: 0.25, y: max(0.14, 0.25 - 0.07 * amt)),
+                CGPoint(x: 0.50, y: 0.50),
+                CGPoint(x: 0.75, y: min(0.88, 0.75 + 0.07 * amt)),
+                CGPoint(x: 1.0, y: 1.0)
+            )
+        }
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            let base = CIImage(cgImage: cgImage)
+            let extent = base.extent
+
+            let curve = CIFilter.toneCurve()
+            curve.inputImage = base
+            curve.point0 = points.0
+            curve.point1 = points.1
+            curve.point2 = points.2
+            curve.point3 = points.3
+            curve.point4 = points.4
+
+            let graded = curve.outputImage?.cropped(to: extent) ?? base
+            guard let outCG = ciContext.createCGImage(graded, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let slug = norm.filter { $0.isLetter || $0.isNumber }
+            let outURL = outputDir.appending(path: "\(stem)_curve_\(slug.isEmpty ? "scurve" : slug)_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_curve_\(slug.isEmpty ? "scurve" : slug).png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 35. Metal CoreImage Organic Film Grain & Optical Lens Vignette
+
+    static func applyPhotoFilmGrainAndVignette(
+        _ files: [IntentFile],
+        style: String = "35mm",
+        intensity: Double = 0.6,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let norm = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let amt = Float(max(0.15, min(intensity, 1.0)))
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                    throw StudioAdvancedEngineError.imageProcessingFailed
+                }
+                return cg
+            }
+            var img = CIImage(cgImage: cgImage)
+            let extent = img.extent
+
+            // 1. Optional film stock color tint
+            if norm == "noir" || norm == "bw" || norm == "monochrome" {
+                let mono = CIFilter.photoEffectNoir()
+                mono.inputImage = img
+                if let out = mono.outputImage?.cropped(to: extent) { img = out }
+            } else if norm == "warm" || norm == "kodak" || norm == "gold" {
+                let temp = CIFilter.temperatureAndTint()
+                temp.inputImage = img
+                temp.neutral = CIVector(x: 6500, y: 0)
+                temp.targetNeutral = CIVector(x: 5600, y: 8)
+                if let out = temp.outputImage?.cropped(to: extent) { img = out }
+            }
+
+            // 2. Organic monochrome film grain via CIRandomGenerator
+            let grainScale: CGFloat = (norm == "16mm" || norm == "super16") ? 1.8 : 1.0
+            let grainAlpha = CGFloat(amt * ((norm == "16mm" || norm == "super16") ? 0.22 : 0.14))
+            if let noise = CIFilter(name: "CIRandomGenerator")?.outputImage {
+                let scaledNoise = noise
+                    .transformed(by: CGAffineTransform(scaleX: grainScale, y: grainScale))
+                    .cropped(to: extent)
+                let monoNoise = CIFilter.colorMatrix()
+                monoNoise.inputImage = scaledNoise
+                monoNoise.rVector = CIVector(x: 0.33, y: 0.33, z: 0.33, w: 0)
+                monoNoise.gVector = CIVector(x: 0.33, y: 0.33, z: 0.33, w: 0)
+                monoNoise.bVector = CIVector(x: 0.33, y: 0.33, z: 0.33, w: 0)
+                monoNoise.aVector = CIVector(x: 0, y: 0, z: 0, w: grainAlpha)
+                if let grainLayer = monoNoise.outputImage?.cropped(to: extent) {
+                    let overlay = CIFilter.softLightBlendMode()
+                    overlay.inputImage = grainLayer
+                    overlay.backgroundImage = img
+                    if let out = overlay.outputImage?.cropped(to: extent) { img = out }
+                }
+            }
+
+            // 3. Optical lens vignette falloff
+            let vig = CIFilter.vignetteEffect()
+            vig.inputImage = img
+            vig.center = CGPoint(x: extent.midX, y: extent.midY)
+            vig.radius = Float(hypot(extent.width, extent.height) * 0.48)
+            vig.intensity = amt * 0.78
+            vig.falloff = 0.55
+            if let out = vig.outputImage?.cropped(to: extent) { img = out }
+
+            guard let outCG = ciContext.createCGImage(img, from: extent) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let slug = norm.filter { $0.isLetter || $0.isNumber }
+            let outURL = outputDir.appending(path: "\(stem)_grain_\(slug.isEmpty ? "35mm" : slug)_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+            try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+            outputs.append(makeOutputFile(url: outURL, filename: "\(stem)_grain_\(slug.isEmpty ? "35mm" : slug).png"))
+            onSubProgress?(Double(index + 1) / Double(files.count))
+        }
+        return outputs
+    }
+
+    // MARK: - 36. Apple Vision Photo Composition, Rule-of-Thirds & Horizon Tilt QC
+
+    struct PhotoCompositionQCOutput: Sendable {
+        let output: StudioOutputFile
+        let reportText: String
+        let compositionScore: Int
+        let horizonAngleDegrees: Double
+    }
+
+    static func analyzePhotoCompositionQC(
+        _ file: IntentFile,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PhotoCompositionQCOutput {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = makeCIContext()
+        let src = try materialize(file, fallbackExtension: "png")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "photo")
+        let cgImage: CGImage = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let cg = loadOrientedCGImage(from: src.url, ciContext: ciContext) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            return cg
+        }
+        onSubProgress?(0.20)
+
+        let saliencyReq = VNGenerateAttentionBasedSaliencyImageRequest()
+        let horizonReq = VNDetectHorizonRequest()
+        let faceReq = VNDetectFaceRectanglesRequest()
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        try? handler.perform([saliencyReq, horizonReq, faceReq])
+        onSubProgress?(0.60)
+
+        let salientBoxes = (saliencyReq.results?.first as? VNSaliencyImageObservation)?.salientObjects?.map(\.boundingBox) ?? []
+        let faceBoxes = faceReq.results?.map(\.boundingBox) ?? []
+        let horizonDeg: Double = {
+            guard let obs = horizonReq.results?.first else { return 0.0 }
+            return Double(obs.angle) * 180.0 / Double.pi
+        }()
+
+        // Pick primary subject center (largest face if present, else largest salient object, else center)
+        let primaryBox: CGRect = faceBoxes.max(by: { $0.width * $0.height < $1.width * $1.height })
+            ?? salientBoxes.max(by: { $0.width * $0.height < $1.width * $1.height })
+            ?? CGRect(x: 0.35, y: 0.35, width: 0.3, height: 0.3)
+
+        let subjectX = Double(primaryBox.midX)
+        let subjectY = Double(primaryBox.midY)
+
+        // Compute distance to closest Rule-of-Thirds power point
+        let powerPoints: [(Double, Double)] = [
+            (1.0 / 3.0, 1.0 / 3.0),
+            (2.0 / 3.0, 1.0 / 3.0),
+            (1.0 / 3.0, 2.0 / 3.0),
+            (2.0 / 3.0, 2.0 / 3.0)
+        ]
+        let minThirdsDist = powerPoints.map { hypot(subjectX - $0.0, subjectY - $0.1) }.min() ?? 0.3
+        let thirdsScore = max(0.0, min(100.0, 100.0 - minThirdsDist * 210.0))
+        let horizonPenalty = min(30.0, abs(horizonDeg) * 4.5)
+        let subjectArea = Double(primaryBox.width * primaryBox.height)
+        let framingBonus: Double = (subjectArea >= 0.04 && subjectArea <= 0.65) ? 10.0 : 0.0
+        let compositionScore = Int(max(0.0, min(100.0, (thirdsScore * 0.85 + framingBonus + 15.0 - horizonPenalty).rounded())))
+
+        // Render annotated Composition QC Overlay PNG (max 1280px wide)
+        let origW = cgImage.width
+        let origH = cgImage.height
+        let scale = min(1.0, 1280.0 / Double(max(1, max(origW, origH))))
+        let outW = max(320, Int((Double(origW) * scale).rounded()))
+        let outH = max(240, Int((Double(origH) * scale).rounded()))
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: outW,
+            height: outH,
+            bitsPerComponent: 8,
+            bytesPerRow: outW * 4,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: outW, height: outH))
+
+        // Rule-of-Thirds grid + power points
+        ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.55))
+        ctx.setLineWidth(max(1.5, CGFloat(min(outW, outH)) * 0.0022))
+        for frac in [CGFloat(1.0 / 3.0), CGFloat(2.0 / 3.0)] {
+            ctx.move(to: CGPoint(x: CGFloat(outW) * frac, y: 0))
+            ctx.addLine(to: CGPoint(x: CGFloat(outW) * frac, y: CGFloat(outH)))
+            ctx.move(to: CGPoint(x: 0, y: CGFloat(outH) * frac))
+            ctx.addLine(to: CGPoint(x: CGFloat(outW), y: CGFloat(outH) * frac))
+        }
+        ctx.strokePath()
+
+        let dotR = max(5.0, CGFloat(min(outW, outH)) * 0.009)
+        ctx.setFillColor(CGColor(red: 0.25, green: 0.88, blue: 0.58, alpha: 0.85))
+        for (px, py) in powerPoints {
+            ctx.fillEllipse(in: CGRect(x: CGFloat(px) * CGFloat(outW) - dotR, y: CGFloat(py) * CGFloat(outH) - dotR, width: dotR * 2, height: dotR * 2))
+        }
+
+        // Draw salient / face bounding boxes (Vision bottom-left matches CoreGraphics bottom-left!)
+        ctx.setStrokeColor(CGColor(red: 1.0, green: 0.82, blue: 0.16, alpha: 0.95))
+        ctx.setLineWidth(max(2.5, CGFloat(min(outW, outH)) * 0.0038))
+        for b in salientBoxes {
+            ctx.stroke(CGRect(x: b.minX * CGFloat(outW), y: b.minY * CGFloat(outH), width: b.width * CGFloat(outW), height: b.height * CGFloat(outH)))
+        }
+        ctx.setStrokeColor(CGColor(red: 0.28, green: 0.72, blue: 1.0, alpha: 0.95))
+        for f in faceBoxes {
+            ctx.stroke(CGRect(x: f.minX * CGFloat(outW), y: f.minY * CGFloat(outH), width: f.width * CGFloat(outW), height: f.height * CGFloat(outH)))
+        }
+
+        guard let outCG = ctx.makeImage() else { throw StudioAdvancedEngineError.imageProcessingFailed }
+        let outURL = outputDir.appending(path: "\(stem)_composition_qc_\(UUID().uuidString.prefix(5)).png", directoryHint: .notDirectory)
+        try writeCGImage(outCG, to: outURL, utType: UTType.png.identifier as CFString)
+        onSubProgress?(1.0)
+
+        let horizonNote: String = abs(horizonDeg) <= 1.0
+            ? "Level horizon (\(String(format: "%+.2f°", horizonDeg)))"
+            : "Tilted by \(String(format: "%+.2f°", horizonDeg)) — recommend straightenHorizon"
+        let verdict: String = compositionScore >= 78
+            ? "Strong editorial framing & balance"
+            : (compositionScore >= 55 ? "Good composition — minor crop or horizon tweak could tighten framing" : "Off-balance framing — consider smartCrop or straightenHorizon")
+
+        let report = """
+        ### Photo Composition, Rule-of-Thirds & Horizon QC (Apple Vision)
+        - **File**: `\(file.filename)` (\(origW)×\(origH) px)
+        - **Composition Balance Score**: **\(compositionScore) / 100** (\(verdict))
+        - **Horizon Tilt**: \(horizonNote)
+        - **Primary Subject Center**: X `\(String(format: "%.1f%%", subjectX * 100))` · Y `\(String(format: "%.1f%%", (1.0 - subjectY) * 100))` (from top-left)
+        - **Detected Regions**: \(salientBoxes.count) salient object(s) · \(faceBoxes.count) face(s)
+        """
+        return PhotoCompositionQCOutput(
+            output: makeOutputFile(url: outURL, filename: outURL.lastPathComponent),
+            reportText: report,
+            compositionScore: compositionScore,
+            horizonAngleDegrees: horizonDeg
+        )
+    }
+
     private static func makeCIContext() -> CIContext {
         CIContext(options: [.useSoftwareRenderer: false])
     }

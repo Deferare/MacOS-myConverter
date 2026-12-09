@@ -299,16 +299,16 @@ nonisolated struct StudioTranscodeMediaTool: Tool {
 /// Media Inspection, Stream Indices, SSIM/PSNR Quality, EXIF & Checksum Tool
 nonisolated struct StudioMediaInspectTool: Tool {
     let name = "inspectOrCompareMedia"
-    let description = "Inspect media codecs, HDR, streams, LUFS, color scopes, bitrate/GOP, motion/exposure QC, audio phase/BPM/key/DR/speech QC, histograms, noise/sharpness/gamut QC, blackout/freeze, diff/SSIM, EXIF, tags, compatibility, or SHA-256."
+    let description = "Inspect media codecs, HDR, streams, LUFS, scopes, bitrate/GOP, video color/motion QC, audio phase/BPM/DR/speech/spectral QC, image histogram/noise/sharpness/composition QC, blackout/freeze, diff/SSIM, EXIF, tags, compatibility, or SHA-256."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Inspection operation.", .anyOf([
             "inspectBatch", "inspectStreams", "measureLoudnessLUFS", "generateColorScopes",
-            "analyzeBitrateProfile", "analyzeVideoMotionQC",
-            "analyzeAudioPhaseQC", "analyzeAudioBPMAndKey", "analyzeAudioDynamicRangeQC", "analyzeAudioSpeechQC",
-            "analyzeImageHistogramQC", "analyzePhotoSharpnessGamutQC", "analyzePhotoNoiseQC",
+            "analyzeBitrateProfile", "analyzeVideoMotionQC", "analyzeVideoColorQC",
+            "analyzeAudioPhaseQC", "analyzeAudioBPMAndKey", "analyzeAudioDynamicRangeQC", "analyzeAudioSpeechQC", "analyzeAudioSpectralQC",
+            "analyzeImageHistogramQC", "analyzePhotoSharpnessGamutQC", "analyzePhotoNoiseQC", "analyzePhotoCompositionQC",
             "detectBlackAndFreezeFrames", "compareImageDiffHeatmap", "compareQualitySSIM", "inspectPhotoEXIF",
             "tagContent", "compareFiles", "checkCompatibility", "computeChecksums"
         ]))
@@ -331,6 +331,8 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .analyzeVideoBitrateProfile
         case "analyzeVideoMotionQC":
             action = .analyzeVideoMotionAndExposureQC
+        case "analyzeVideoColorQC":
+            action = .analyzeVideoColorHistogramQC
         case "analyzeAudioPhaseQC":
             action = .analyzeAudioPhaseAndClipping
         case "analyzeAudioBPMAndKey":
@@ -339,12 +341,16 @@ nonisolated struct StudioMediaInspectTool: Tool {
             action = .analyzeAudioDynamicRangeQC
         case "analyzeAudioSpeechQC":
             action = .analyzeAudioSpeechClarityQC
+        case "analyzeAudioSpectralQC":
+            action = .analyzeAudioSpectralBalanceQC
         case "analyzeImageHistogramQC":
             action = .analyzeImageHistogramQC
         case "analyzePhotoSharpnessGamutQC":
             action = .analyzePhotoSharpnessAndGamutQC
         case "analyzePhotoNoiseQC":
             action = .analyzePhotoNoiseAndExposureQC
+        case "analyzePhotoCompositionQC":
+            action = .analyzePhotoCompositionQC
         case "detectBlackAndFreezeFrames":
             action = .detectVideoBlackAndFreezeFrames(blackDuration: 0.5, freezeDuration: 1.5)
         case "compareImageDiffHeatmap":
@@ -592,11 +598,15 @@ nonisolated struct StudioImageDesignTool: Tool {
         case "createFaviconICO":
             action = .createFaviconICO
         case "watermark":
-            let text = arguments.captionOrText?.trimmingCharacters(in: .whitespacesAndNewlines)
-            action = .watermarkImages(text: (text?.isEmpty == false) ? text! : "MyConverter Studio")
+            guard let text = arguments.captionOrText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+                return await context.markRecoverableToolFailure("watermark requires non-empty watermark text in captionOrText. Provide the requested text or ask the user.")
+            }
+            action = .watermarkImages(text: text)
         case "tiledWatermark":
-            let text = arguments.captionOrText?.trimmingCharacters(in: .whitespacesAndNewlines)
-            action = .watermarkImagesTiled(text: (text?.isEmpty == false) ? text! : "PROOF")
+            guard let text = arguments.captionOrText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+                return await context.markRecoverableToolFailure("tiledWatermark requires non-empty watermark text in captionOrText. Provide the requested text or ask the user.")
+            }
+            action = .watermarkImagesTiled(text: text)
         case "overlayLogo":
             action = .overlayLogoOnImages(corner: "bottomRight")
         case "socialCropPack":
@@ -635,7 +645,7 @@ nonisolated struct StudioImageDesignTool: Tool {
 // 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
 nonisolated struct StudioProColorAndRAWTool: Tool {
     let name = "proColorAndRAW"
-    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW lab: RAW develop, HDR/focus merge, 3D LUTs, ICC, lens/sharpen/split-tone/hue/Orton/channel-mixer grading, EXIF edit, dynamic HEIC, depth bokeh, packshot, palette, SVG, or filters."
+    let description = "CoreImage/Metal/ImageIO pro color, HDR & RAW lab: RAW develop, HDR/focus merge, 3D LUTs, ICC, lens/sharpen/split-tone/hue/Orton/halation/tone-curve/grain/channel-mixer grading, EXIF edit, dynamic HEIC, bokeh, packshot, palette, SVG, or filters."
     let context: StudioAgentContext
 
     @Generable
@@ -643,7 +653,7 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
         @Guide(description: "Pro color/RAW/HDR/Metal operation.", .anyOf([
             "developCameraRAW", "extractAuxiliaryMaps", "convertHDRGainMap", "mergeExposureHDR", "mergeFocusStack",
             "matchColorStyle", "autoWhiteBalance", "recoverShadowsHighlights", "replaceColorHue",
-            "correctLensAberration", "sharpenClarity", "splitToning", "ortonGlow", "channelMixer",
+            "correctLensAberration", "sharpenClarity", "splitToning", "ortonGlow", "halationGlow", "toneCurve", "filmGrainVignette", "channelMixer",
             "dehazeAndClarity", "simulateColorBlindness", "editPhotoMetadata",
             "extractCinematicLUT", "applyColorLUT", "inspectOrConvertICC",
             "dynamicWallpaperHEIC", "computationalLongExposure", "cinematicDepthBokeh",
@@ -736,6 +746,27 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
             action = .applyPhotoOrtonGlow(
                 radius: max(4.0, min(arguments.primaryValue ?? 18.0, 60.0)),
                 strength: max(0.15, min(normStr, 1.0))
+            )
+        case "halationGlow":
+            let rawInt = arguments.primaryValue ?? 0.6
+            let normInt = rawInt > 1.0 ? (rawInt / 100.0) : rawInt
+            action = .applyPhotoFilmHalation(
+                style: arguments.styleOrMode ?? "cinestill",
+                intensity: max(0.15, min(normInt, 1.0))
+            )
+        case "toneCurve":
+            let rawCon = arguments.primaryValue ?? arguments.contrast ?? 0.65
+            let normCon = rawCon > 1.0 ? (rawCon / 100.0) : rawCon
+            action = .applyPhotoToneCurve(
+                preset: arguments.styleOrMode ?? "sCurve",
+                contrast: max(0.15, min(normCon, 1.0))
+            )
+        case "filmGrainVignette":
+            let rawInt = arguments.primaryValue ?? 0.6
+            let normInt = rawInt > 1.0 ? (rawInt / 100.0) : rawInt
+            action = .applyPhotoFilmGrainAndVignette(
+                style: arguments.styleOrMode ?? "35mm",
+                intensity: max(0.15, min(normInt, 1.0))
             )
         case "channelMixer":
             action = .applyPhotoChannelMixer(preset: arguments.styleOrMode ?? "bwRedFilter")
@@ -1124,7 +1155,9 @@ nonisolated struct StudioVideoTimelineTool: Tool {
                 speedMultiplier: max(0.25, min(arguments.speedMultiplier ?? 0.5, 4.0))
             )
         case "fixAVSyncOffset":
-            let rawOffset = arguments.startSeconds ?? arguments.fadeInSeconds ?? 150.0
+            guard let rawOffset = arguments.startSeconds ?? arguments.fadeInSeconds, rawOffset != 0 else {
+                return await context.markRecoverableToolFailure("fixAVSyncOffset requires a non-zero offset in startSeconds (milliseconds like 150/-200 or seconds like 0.25). Provide the desired audio sync offset or ask the user.")
+            }
             let ms = abs(rawOffset) <= 2.5 ? (rawOffset * 1000.0) : rawOffset
             action = .fixAVSyncOffset(offsetMilliseconds: max(-2000.0, min(ms, 2000.0)))
         case "crossfadeMerge":
@@ -1221,9 +1254,11 @@ nonisolated struct StudioVideoFrameAndMixTool: Tool {
                 intensity: max(0.15, min(norm, 1.0))
             )
         case "addTextOverlay":
-            let text = arguments.overlayText?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let text = arguments.overlayText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+                return await context.markRecoverableToolFailure("addTextOverlay requires non-empty text in overlayText. Provide the requested overlay text or ask the user.")
+            }
             action = .addVideoTextOverlay(
-                text: (text?.isEmpty == false) ? text! : "MyConverter Studio",
+                text: text,
                 position: arguments.overlayPosition ?? "bottom"
             )
         case "burnLowerThird":
@@ -1373,15 +1408,15 @@ nonisolated struct StudioVideoVisualTool: Tool {
 // 6b. Apple Silicon VideoToolbox (VTFrameProcessor), Vision & CoreImage Video Restoration & Intelligence Tool (`videoEnhance`)
 nonisolated struct StudioVideoEnhanceTool: Tool {
     let name = "enhanceVideo"
-    let description = "VideoToolbox/Vision/CoreImage video enhancement: 2x/4x upscale, FPS interpolation, denoise/stabilize, Log-to-Rec.709, auto-WB/shadows/dehaze/color/LUT/HDR, lens fix, proxy, face/text/background edits, chroma key, smart reframe, or spatial."
+    let description = "VideoToolbox/Vision/CoreImage video lab: 2x/4x upscale, FPS interp, denoise/stabilize, Log-to-Rec.709, split-tone/clarity/tilt-shift, auto-WB/shadows/dehaze/color/LUT/HDR, lens fix, proxy, face/text/bg edits, chroma key, smart reframe, spatial."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Video restoration, Log/color/lens correction, HDR tone-mapping, NLE proxy, privacy, matting, chroma-key, LUT grading, Spatial MV-HEVC, or subject-tracking operation.", .anyOf([
+        @Guide(description: "Video restoration, Log/color/lens correction, split-tone/clarity/tilt-shift, HDR tone-mapping, NLE proxy, privacy, matting, chroma-key, LUT grading, Spatial MV-HEVC, or subject-tracking operation.", .anyOf([
             "superResolution", "frameInterpolation", "temporalDenoise", "deflicker", "deinterlace",
             "motionBlur", "stabilize", "autoEnhance", "autoWhiteBalance", "recoverShadowsHighlights", "dehaze",
-            "logToRec709", "colorCorrect", "correctLensDistortion",
+            "logToRec709", "splitToning", "sharpenClarity", "tiltShift", "colorCorrect", "correctLensDistortion",
             "toneMapHDRToSDR", "generateEditProxy",
             "blurFaces", "redactText", "blurBackground", "replaceBackground",
             "removeBackgroundAlpha", "chromaKey", "smartTrackReframe", "colorGradeLUT", "convertSpatialVideo"
@@ -1445,6 +1480,31 @@ nonisolated struct StudioVideoEnhanceTool: Tool {
             let profile = arguments.aspectOrBackdrop ?? "appleLog"
             let ev = max(-2.5, min(arguments.strength ?? 0.0, 2.5))
             action = .convertVideoLogToRec709(profile: profile, exposureEV: ev, saturation: 1.08)
+        case "splitToning":
+            let pair = (arguments.aspectOrBackdrop ?? "#FFD28A,#1D4E89")
+                .split(whereSeparator: { $0 == "," || $0 == "|" || $0 == "/" })
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let hi = pair.first.flatMap { $0.isEmpty ? nil : $0 } ?? "#FFD28A"
+            let sh = pair.count > 1 && !pair[1].isEmpty ? pair[1] : "#1D4E89"
+            action = .applyVideoSplitToning(highlightHex: hi, shadowHex: sh, balance: max(-1.0, min(arguments.strength ?? 0.0, 1.0)))
+        case "sharpenClarity":
+            action = .sharpenVideoClarity(
+                amount: max(0.1, min(arguments.strength ?? 0.55, 2.0)),
+                radius: max(0.4, min(Double(arguments.scaleOrMultiplier ?? 2), 8.0))
+            )
+        case "tiltShift":
+            let focusY: Double = {
+                switch arguments.aspectOrBackdrop?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+                case "top", "upper": return 0.72
+                case "bottom", "lower": return 0.28
+                default: return 0.50
+                }
+            }()
+            action = .applyVideoTiltShift(
+                focusY: focusY,
+                bandHeight: 0.28,
+                blurRadius: max(4.0, min(arguments.strength ?? 14.0, 40.0))
+            )
         case "generateEditProxy":
             action = .generateEditProxyVideo(profile: arguments.aspectOrBackdrop ?? "proresProxy")
         case "blurFaces":
@@ -1638,13 +1698,13 @@ nonisolated struct StudioAudioEditTool: Tool {
 // 8. Pro Audio DSP, Spatial Audio, Stems, MIDI & CoreHaptics Tool (`proAudioDSP`)
 nonisolated struct StudioProAudioDSPTool: Tool {
     let name = "proAudioDSP"
-    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: LUFS mastering, compression, gate, transient shaper, tape saturation, de-ess, hum/click repair, sub-bass, vocal FX, modulation, stereo/delay/pitch/EQ/reverb, stems, 3D HRTF, MIDI, or haptics."
+    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: LUFS master, comp, gate, transient, tape, exciter, bitcrusher, resonant filter, de-ess, hum/click fix, sub-bass, vocal FX, mod, stereo/delay/pitch/EQ/reverb, stems, 3D HRTF, MIDI, haptics."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Pro audio DSP operation.", .anyOf([
-            "masterAudio", "compressAndLimit", "applyNoiseGate", "transientShaper", "tapeSaturation", "deEssAudio", "removeMainsHum", "repairClicksAndDC",
+            "masterAudio", "compressAndLimit", "applyNoiseGate", "transientShaper", "tapeSaturation", "harmonicExciter", "bitcrusher", "resonantFilter", "deEssAudio", "removeMainsHum", "repairClicksAndDC",
             "enhanceSubBass", "applyVocalEffect", "audioModulation",
             "stereoProcessor", "applyDelayEcho",
             "pitchShiftAudio", "applyAudioEQ", "applyReverb", "separateStems", "spatial3DAudio", "spectrogram",
@@ -1692,6 +1752,27 @@ nonisolated struct StudioProAudioDSPTool: Tool {
                 style: arguments.presetOrMode ?? "warmTape",
                 drive: max(0.05, min(normDrive, 1.0)),
                 mix: max(0.05, min(normMix, 1.0))
+            )
+        case "harmonicExciter":
+            let rawDrive = arguments.targetLUFS ?? 0.5
+            let normDrive = rawDrive > 1.0 ? (rawDrive / 100.0) : rawDrive
+            let cutoff = arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 3500.0
+            action = .applyAudioHarmonicExciter(
+                drive: max(0.1, min(normDrive, 1.0)),
+                cutoffHz: max(1200.0, min(cutoff, 12000.0)),
+                mix: 0.35
+            )
+        case "bitcrusher":
+            let bits = max(2, min(Int((arguments.targetLUFS ?? 8.0).rounded()), 16))
+            let ds = max(1, min(arguments.scale.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 4, 32))
+            action = .applyAudioBitcrusher(bitDepth: bits, downsampleFactor: ds, mix: 0.75)
+        case "resonantFilter":
+            let hz = max(60.0, min(arguments.targetLUFS ?? 1200.0, 16000.0))
+            let q = max(0.4, min(arguments.scale.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 2.5, 12.0))
+            action = .applyAudioResonantFilter(
+                mode: arguments.presetOrMode ?? "lowpass",
+                cutoffHz: hz,
+                resonanceQ: q
             )
         case "deEssAudio":
             action = .applyAudioDeEsser(
@@ -1971,10 +2052,14 @@ nonisolated struct StudioPDFToolsTool: Tool {
             }
             action = .addPDFHeaderFooter(headerText: header, footerText: footer)
         case "prependCoverPage":
-            let raw = arguments.textOrPassword ?? ""
+            guard let raw = arguments.textOrPassword?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+                return await context.markRecoverableToolFailure("prependCoverPage requires a non-empty cover title in textOrPassword (e.g. 'Annual Report | Q4 2026 | midnight'). Provide the cover title or ask the user.")
+            }
             let parts = raw.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
                 .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            let title = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "Document"
+            guard let title = parts.first, !title.isEmpty else {
+                return await context.markRecoverableToolFailure("prependCoverPage requires a non-empty cover title before '|'. Provide the cover title or ask the user.")
+            }
             let subtitle = parts.count > 1 ? (parts[1].isEmpty ? nil : parts[1]) : nil
             let theme = parts.count > 2 ? (parts[2].isEmpty ? "midnight" : parts[2]) : "midnight"
             action = .prependPDFCoverPage(title: title, subtitle: subtitle, theme: theme)
@@ -1987,7 +2072,10 @@ nonisolated struct StudioPDFToolsTool: Tool {
         case "addPageNumbers":
             action = .addPDFPageNumbers
         case "watermark":
-            action = .watermarkPDF(text: arguments.textOrPassword ?? "CONFIDENTIAL")
+            guard let wm = arguments.textOrPassword?.trimmingCharacters(in: .whitespacesAndNewlines), !wm.isEmpty else {
+                return await context.markRecoverableToolFailure("watermark requires non-empty watermark text in textOrPassword. Provide the requested watermark text or ask the user.")
+            }
+            action = .watermarkPDF(text: wm)
         case "stripMetadata":
             action = .stripPDFMetadata
         case "darkModePDF":
@@ -2254,15 +2342,21 @@ nonisolated struct StudioCreativeAnd3DTool: Tool {
         case "depthCoverPoster":
             action = .generateDepthCoverPoster(headline: arguments.titleOrHint, subtitle: arguments.subtitleOrMode)
         case "gradientPoster":
+            guard let posterTitle = arguments.titleOrHint?.trimmingCharacters(in: .whitespacesAndNewlines), !posterTitle.isEmpty else {
+                return await context.markRecoverableToolFailure("gradientPoster requires a non-empty title in titleOrHint. Provide the poster headline or ask the user.")
+            }
             action = .createGradientPoster(
-                title: arguments.titleOrHint ?? "Studio Poster",
+                title: posterTitle,
                 subtitle: arguments.subtitleOrMode,
                 aspectRatio: "4:5",
                 theme: "editorial"
             )
         case "introTitleVideo":
+            guard let introTitle = arguments.titleOrHint?.trimmingCharacters(in: .whitespacesAndNewlines), !introTitle.isEmpty else {
+                return await context.markRecoverableToolFailure("introTitleVideo requires a non-empty title in titleOrHint. Provide the intro title text or ask the user.")
+            }
             action = .createIntroTitleVideo(
-                title: arguments.titleOrHint ?? "Studio Title",
+                title: introTitle,
                 subtitle: arguments.subtitleOrMode,
                 aspectRatio: "16:9",
                 theme: "sunset",
@@ -2684,8 +2778,11 @@ nonisolated struct StudioChartsAndCardsTool: Tool {
         case "walletPassPKPass":
             action = .createWalletPassPKPass(styleHint: arguments.subtitleOrOrg, titleHint: arguments.titleOrName, promptContext: context.originalPrompt)
         case "quoteCardPNG":
+            guard let quoteText = arguments.titleOrName?.trimmingCharacters(in: .whitespacesAndNewlines), !quoteText.isEmpty else {
+                return await context.markRecoverableToolFailure("quoteCardPNG requires non-empty quote text in titleOrName. Provide the quote or ask the user.")
+            }
             let aspect = ["1:1", "4:5", "9:16", "16:9"].contains(theme) ? theme : "1:1"
-            action = .createQuoteCardPNG(quote: title, author: arguments.subtitleOrOrg, aspectRatio: aspect, theme: aspect == theme ? "midnight" : theme)
+            action = .createQuoteCardPNG(quote: quoteText, author: arguments.subtitleOrOrg, aspectRatio: aspect, theme: aspect == theme ? "midnight" : theme)
         case "businessCardPNG":
             action = .createVisualBusinessCardPNG(
                 fullName: title,
@@ -2805,8 +2902,11 @@ nonisolated struct StudioPDFTemplatesTool: Tool {
                 sectionBodies: secondary
             )
         case "certificatePDF":
+            guard let recipient = arguments.title?.trimmingCharacters(in: .whitespacesAndNewlines), !recipient.isEmpty else {
+                return await context.markRecoverableToolFailure("certificatePDF requires a non-empty recipient name in title. Provide the recipient name or ask the user.")
+            }
             action = .createCertificateAwardPDF(
-                recipientName: cleanTitle,
+                recipientName: recipient,
                 awardTitle: arguments.subtitleOrMeta ?? "Certificate of Achievement",
                 descriptionText: extra.first,
                 issuer: extra.count > 1 ? extra[1] : nil,

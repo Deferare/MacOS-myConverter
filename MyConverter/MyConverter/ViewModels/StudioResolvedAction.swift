@@ -430,6 +430,18 @@ nonisolated enum StudioResolvedAction: Sendable {
     case correctPhotoPerspective(verticalTilt: Double, horizontalTilt: Double)
     case applyPhotoChannelMixer(preset: String)
     case analyzePhotoNoiseAndExposureQC
+    case applyVideoSplitToning(highlightHex: String, shadowHex: String, balance: Double)
+    case sharpenVideoClarity(amount: Double, radius: Double)
+    case applyVideoTiltShift(focusY: Double, bandHeight: Double, blurRadius: Double)
+    case analyzeVideoColorHistogramQC
+    case applyAudioHarmonicExciter(drive: Double, cutoffHz: Double, mix: Double)
+    case applyAudioBitcrusher(bitDepth: Int, downsampleFactor: Int, mix: Double)
+    case applyAudioResonantFilter(mode: String, cutoffHz: Double, resonanceQ: Double)
+    case analyzeAudioSpectralBalanceQC
+    case applyPhotoFilmHalation(style: String, intensity: Double)
+    case applyPhotoToneCurve(preset: String, contrast: Double)
+    case applyPhotoFilmGrainAndVignette(style: String, intensity: Double)
+    case analyzePhotoCompositionQC
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
 
     /// Returns `false` for standalone creation actions that work with zero attached files.
@@ -955,6 +967,18 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .correctPhotoPerspective: String(localized: "Correcting architectural perspective keystone on Metal GPU…")
         case .applyPhotoChannelMixer: String(localized: "Applying RGB channel mixer & film filter preset on Metal GPU…")
         case .analyzePhotoNoiseAndExposureQC: String(localized: "Analyzing photo ISO noise & 11-zone exposure QC with vDSP…")
+        case .applyVideoSplitToning: String(localized: "Applying cinematic dual-color split toning to video on Metal GPU…")
+        case .sharpenVideoClarity: String(localized: "Sharpening video luminance & micro-contrast clarity on Metal GPU…")
+        case .applyVideoTiltShift: String(localized: "Rendering miniature tilt-shift selective focus on video with Metal…")
+        case .analyzeVideoColorHistogramQC: String(localized: "Analyzing video Rec.709 color compliance & RGB parade QC with vDSP…")
+        case .applyAudioHarmonicExciter: String(localized: "Synthesizing harmonic exciter air & brilliance with Accelerate vDSP…")
+        case .applyAudioBitcrusher: String(localized: "Applying lo-fi bitcrusher & sample-rate decimation with Accelerate vDSP…")
+        case .applyAudioResonantFilter: String(localized: "Applying resonant frequency filter with AVAudioUnitEQ…")
+        case .analyzeAudioSpectralBalanceQC: String(localized: "Measuring 6-band FFT tonal balance & spectral centroid QC with vDSP…")
+        case .applyPhotoFilmHalation: String(localized: "Rendering 35mm film halation & highlight bloom on Metal GPU…")
+        case .applyPhotoToneCurve: String(localized: "Grading photo with 5-point filmic tone curve on Metal GPU…")
+        case .applyPhotoFilmGrainAndVignette: String(localized: "Applying organic film grain & optical lens vignette on Metal GPU…")
+        case .analyzePhotoCompositionQC: String(localized: "Analyzing photo composition, horizon tilt & Rule-of-Thirds with Vision…")
         case let .runCustomFFmpeg(request): Self.customFFmpegProgressLabel(for: request)
         }
     }
@@ -1562,6 +1586,30 @@ nonisolated enum StudioResolvedAction: Sendable {
             "slider.horizontal.3"
         case .analyzePhotoNoiseAndExposureQC:
             "chart.bar.xaxis"
+        case .applyVideoSplitToning:
+            "paintpalette.fill"
+        case .sharpenVideoClarity:
+            "wand.and.stars"
+        case .applyVideoTiltShift:
+            "camera.aperture"
+        case .analyzeVideoColorHistogramQC:
+            "chart.bar.xaxis"
+        case .applyAudioHarmonicExciter:
+            "sparkles"
+        case .applyAudioBitcrusher:
+            "waveform.path"
+        case .applyAudioResonantFilter:
+            "slider.vertical.3"
+        case .analyzeAudioSpectralBalanceQC:
+            "waveform.path.ecg"
+        case .applyPhotoFilmHalation:
+            "sun.max.fill"
+        case .applyPhotoToneCurve:
+            "chart.xyaxis.line"
+        case .applyPhotoFilmGrainAndVignette:
+            "camera.filters"
+        case .analyzePhotoCompositionQC:
+            "viewfinder"
         case .runCustomFFmpeg:
             "terminal.fill"
         default:

@@ -6898,6 +6898,212 @@ extension StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .applyVideoSplitToning(highlightHex, shadowHex, balance):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyVideoSplitToning(
+                videoFile,
+                highlightHex: highlightHex,
+                shadowHex: shadowHex,
+                balance: balance,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(res.detailLabel) to \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Split Toning"),
+                systemImage: "paintpalette.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .sharpenVideoClarity(amount, radius):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.sharpenVideoClarity(
+                videoFile,
+                amount: amount,
+                radius: radius,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(res.detailLabel) to \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Clarity"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyVideoTiltShift(focusY, bandHeight, blurRadius):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyVideoTiltShift(
+                videoFile,
+                focusY: focusY,
+                bandHeight: bandHeight,
+                blurRadius: blurRadius,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(res.detailLabel) to \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Tilt-Shift"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeVideoColorHistogramQC:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeVideoColorHistogramQC(
+                videoFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed Rec.709 legal-range color (\(String(format: "%.1f%%", res.legalRangePercent))) for \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Color QC"),
+                systemImage: "chart.bar.xaxis",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioHarmonicExciter(drive, cutoffHz, mix):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioHarmonicExciter(
+                audioFile,
+                drive: drive,
+                cutoffHz: cutoffHz,
+                mix: mix,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(audioFile.filename) with \(res.detailLabel)."),
+                actionLabel: String(localized: "Harmonic Exciter"),
+                systemImage: "sparkles",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioBitcrusher(bitDepth, downsampleFactor, mix):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioBitcrusher(
+                audioFile,
+                bitDepth: bitDepth,
+                downsampleFactor: downsampleFactor,
+                mix: mix,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(audioFile.filename) with \(res.detailLabel)."),
+                actionLabel: String(localized: "Audio Bitcrusher"),
+                systemImage: "waveform.path",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyAudioResonantFilter(mode, cutoffHz, resonanceQ):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.applyAudioResonantFilter(
+                audioFile,
+                mode: mode,
+                cutoffHz: cutoffHz,
+                resonanceQ: resonanceQ,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(audioFile.filename) with \(res.detailLabel)."),
+                actionLabel: String(localized: "Resonant Filter"),
+                systemImage: "slider.vertical.3",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .analyzeAudioSpectralBalanceQC:
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioVideoToolboxAppleEngines.analyzeAudioSpectralBalanceQC(
+                audioFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Measured spectral centroid \(String(format: "%.0f Hz", res.spectralCentroidHz)) & 85% rolloff \(String(format: "%.0f Hz", res.rolloff85Hz)) for \(audioFile.filename)."),
+                actionLabel: String(localized: "Spectral Balance QC"),
+                systemImage: "waveform.path.ecg",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyPhotoFilmHalation(style, intensity):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            let saved = try await StudioImageIOAppleEngines.applyPhotoFilmHalation(
+                targetFiles,
+                style: style,
+                intensity: intensity,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied 35mm film halation (\(style)) to \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Film Halation"),
+                systemImage: "sun.max.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyPhotoToneCurve(preset, contrast):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            let saved = try await StudioImageIOAppleEngines.applyPhotoToneCurve(
+                targetFiles,
+                preset: preset,
+                contrast: contrast,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(preset) filmic tone curve to \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Tone Curve"),
+                systemImage: "chart.xyaxis.line",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyPhotoFilmGrainAndVignette(style, intensity):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? [files[0]] : imageFiles
+            let saved = try await StudioImageIOAppleEngines.applyPhotoFilmGrainAndVignette(
+                targetFiles,
+                style: style,
+                intensity: intensity,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(style) film grain & vignette to \(saved.count) photo(s) on Metal GPU."),
+                actionLabel: String(localized: "Film Grain & Vignette"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .analyzePhotoCompositionQC:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioImageIOAppleEngines.analyzePhotoCompositionQC(
+                imageFile,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Scored composition \(res.compositionScore)/100 (horizon \(String(format: "%+.2f°", res.horizonAngleDegrees))) for \(imageFile.filename)."),
+                actionLabel: String(localized: "Composition QC"),
+                systemImage: "viewfinder",
+                textOutput: res.reportText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request, onSubProgress: onSubProgress)
             let extLabel = request.outputExtension.uppercased()
